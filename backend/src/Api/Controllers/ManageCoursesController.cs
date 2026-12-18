@@ -1,0 +1,90 @@
+using CodeForge.Application.Common;
+using CodeForge.Application.Courses;
+using CodeForge.Application.Courses.Dtos;
+using CodeForge.Application.Lessons.Dtos;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CodeForge.Api.Controllers;
+
+[ApiController]
+[Authorize(Roles = Roles.Author + "," + Roles.Admin)]
+[Route("api/manage")]
+public class ManageCoursesController(CourseManageService courses) : ControllerBase
+{
+    [HttpGet("courses")]
+    public Task<IReadOnlyList<CourseListItem>> List(CancellationToken ct) =>
+        courses.ListAsync(ct);
+
+    [HttpGet("courses/{id:guid}")]
+    public Task<CourseDetailResponse> Get(Guid id, CancellationToken ct) =>
+        courses.GetAsync(id, ct);
+
+    [HttpGet("courses/{id:guid}/learners")]
+    public Task<IReadOnlyList<CourseLearnerResponse>> Learners(Guid id, CancellationToken ct) =>
+        courses.GetLearnersAsync(id, ct);
+
+    [HttpPost("courses")]
+    public async Task<ActionResult<CourseListItem>> Create(UpsertCourseRequest request, CancellationToken ct)
+    {
+        var course = await courses.SaveCourseAsync(null, request, ct);
+        return CreatedAtAction(nameof(Get), new { id = course.Id }, course);
+    }
+
+    [HttpPut("courses/{id:guid}")]
+    public Task<CourseListItem> Update(Guid id, UpsertCourseRequest request, CancellationToken ct) =>
+        courses.SaveCourseAsync(id, request, ct);
+
+    [HttpPost("courses/{id:guid}/publish")]
+    public Task<CourseListItem> TogglePublish(Guid id, CancellationToken ct) =>
+        courses.TogglePublishAsync(id, ct);
+
+    [HttpDelete("courses/{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await courses.DeleteCourseAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("chapters")]
+    public async Task<IActionResult> CreateChapter(UpsertChapterRequest request, CancellationToken ct)
+    {
+        var id = await courses.SaveChapterAsync(null, request, ct);
+        return Created($"/api/manage/chapters/{id}", new { id });
+    }
+
+    [HttpPut("chapters/{id:guid}")]
+    public async Task<IActionResult> UpdateChapter(Guid id, UpsertChapterRequest request, CancellationToken ct)
+    {
+        await courses.SaveChapterAsync(id, request, ct);
+        return NoContent();
+    }
+
+    [HttpDelete("chapters/{id:guid}")]
+    public async Task<IActionResult> DeleteChapter(Guid id, CancellationToken ct)
+    {
+        await courses.DeleteChapterAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("lessons")]
+    public async Task<IActionResult> CreateLesson(UpsertLessonRequest request, CancellationToken ct)
+    {
+        var id = await courses.SaveLessonAsync(null, request, ct);
+        return Created($"/api/lessons/{id}", new { id });
+    }
+
+    [HttpPut("lessons/{id:guid}")]
+    public async Task<IActionResult> UpdateLesson(Guid id, UpsertLessonRequest request, CancellationToken ct)
+    {
+        await courses.SaveLessonAsync(id, request, ct);
+        return NoContent();
+    }
+
+    [HttpDelete("lessons/{id:guid}")]
+    public async Task<IActionResult> DeleteLesson(Guid id, CancellationToken ct)
+    {
+        await courses.DeleteLessonAsync(id, ct);
+        return NoContent();
+    }
+}

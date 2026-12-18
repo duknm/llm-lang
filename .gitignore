@@ -1,0 +1,32 @@
+# Dependencies & Build Outputs
+**/node_modules/
+**/dist/
+**/bin/
+**/obj/
+
+# Environment Secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Test & Debug Artifacts
+**/playwright-report/
+**/test-results/
+*.log
+*.tsbuildinfo
+
+# Local Reference Word Documents & Internal Sprint Notes
+*.doc
+*.docx
+~$*
+ke-hoach-7-ngay-web-day-code.md
+
+# Local course reference
+/Bài giảng Ngôn ngữ lập trình C - Kỹ thuật lập trình cơ bản - KQH.pdf
+
+# Backend secrets and logs (CONVENTIONS 3.11)
+appsettings.*.local.json
+*.pem
+*.pfx
+**/logs/
+tools/

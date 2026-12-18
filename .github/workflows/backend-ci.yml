@@ -1,0 +1,43 @@
+name: Backend CI
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+
+jobs:
+  build-and-test:
+    name: Build & xUnit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: 'backend/**/*.csproj'
+
+      - name: Restore
+        run: dotnet restore App.sln
+
+      # Every warning fails the build except NU1903: Microsoft.Bcl.Cryptography 10.0.2 (pulled in
+      # transitively by Microsoft.IdentityModel.JsonWebTokens) has a known advisory. Pinning a patched
+      # version is planned in its own PR; drop -warnnotaserror:NU1903 once that lands.
+      - name: Build (warnings as errors)
+        run: dotnet build App.sln --no-restore --configuration Release -warnaserror -warnnotaserror:NU1903
+
+      - name: Test
+        run: dotnet test App.sln --no-build --configuration Release

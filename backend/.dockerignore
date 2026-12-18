@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/logs/
+**/*.log
+**/.env*
+**/appsettings.*.local.json
+**/*.pem
+**/*.pfx
+tests/

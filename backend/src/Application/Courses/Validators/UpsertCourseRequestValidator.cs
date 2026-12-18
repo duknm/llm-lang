@@ -1,0 +1,22 @@
+using CodeForge.Application.Courses.Dtos;
+using FluentValidation;
+
+namespace CodeForge.Application.Courses.Validators;
+
+public class UpsertCourseRequestValidator : AbstractValidator<UpsertCourseRequest>
+{
+    public UpsertCourseRequestValidator()
+    {
+        RuleFor(x => x.Slug).NotEmpty().WithMessage("Vui lòng nhập đường dẫn khóa học.")
+            .MaximumLength(200).WithMessage("Đường dẫn khóa học tối đa 200 ký tự.")
+            .Matches("^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$")
+            .WithMessage("Đường dẫn khóa học chỉ dùng chữ, số và dấu gạch ngang.");
+        RuleFor(x => x.Title).NotEmpty().WithMessage("Vui lòng nhập tên khóa học.")
+            .MaximumLength(200).WithMessage("Tên khóa học tối đa 200 ký tự.");
+        RuleFor(x => x.Description).MaximumLength(2000).WithMessage("Mô tả khóa học tối đa 2000 ký tự.");
+        RuleFor(x => x.Level).NotNull().WithMessage("Vui lòng chọn cấp độ khóa học.")
+            .IsInEnum().WithMessage("Cấp độ khóa học không hợp lệ.");
+        RuleFor(x => x.ThumbnailUrl).MaximumLength(500).WithMessage("Đường dẫn ảnh tối đa 500 ký tự.");
+        RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0).WithMessage("Thứ tự khóa học phải từ 0 trở lên.");
+    }
+}

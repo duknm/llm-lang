@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CodeForge.Domain</RootNamespace>
+    <AssemblyName>CodeForge.Domain</AssemblyName>
+  </PropertyGroup>
+
+</Project>

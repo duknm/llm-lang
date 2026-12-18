@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-slate-200 dark:border-slate-800;
+  }
+}
+
+/* Markdown Typography for Lessons & Problem Statements */
+.markdown-body {
+  @apply text-slate-700 dark:text-slate-300 leading-relaxed text-[15px];
+  overflow-wrap: anywhere;
+}
+.markdown-body h1 {
+  @apply text-2xl font-bold text-slate-900 dark:text-white mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-800;
+}
+.markdown-body h2 {
+  @apply text-xl font-semibold text-slate-900 dark:text-white mt-5 mb-2.5;
+}
+.markdown-body h3 {
+  @apply text-lg font-semibold text-slate-900 dark:text-white mt-4 mb-2;
+}
+.markdown-body p {
+  @apply my-3;
+}
+.markdown-body ul {
+  @apply list-disc pl-6 my-3 space-y-1;
+}
+.markdown-body ol {
+  @apply list-decimal pl-6 my-3 space-y-1;
+}
+.markdown-body code {
+  @apply font-mono text-[13.5px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300;
+}
+.markdown-body pre {
+  @apply my-4 p-4 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto border border-slate-800;
+}
+.markdown-body pre code {
+  @apply bg-transparent p-0 text-slate-100 text-[13px];
+}
+.markdown-body .katex-display {
+  @apply overflow-x-auto overflow-y-hidden py-1;
+}
+.markdown-body blockquote {
+  @apply border-l-4 border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30 px-4 py-2.5 my-4 rounded-r-lg text-slate-700 dark:text-slate-300;
+}
+.markdown-body table {
+  @apply w-full border-collapse text-sm;
+  overflow-wrap: normal;
+}
+.markdown-body th {
+  @apply bg-slate-100 dark:bg-slate-800/80 font-semibold text-left px-3 py-2 border border-slate-200 dark:border-slate-700;
+}
+.markdown-body td {
+  @apply px-3 py-2 border border-slate-200 dark:border-slate-800;
+}
