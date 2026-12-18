@@ -1,15 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký IJudgeClient (Docker / LocalProcess)
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Infrastructure.Persistence;
-using CodeForge.Infrastructure.Persistence.Seed;
+using Llm.Application.Abstractions;
+using Llm.Infrastructure.Persistence;
+using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
-namespace CodeForge.Infrastructure;
+namespace Llm.Infrastructure;
 
 public static class DependencyInjection
 {

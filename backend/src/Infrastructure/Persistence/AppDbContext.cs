@@ -1,12 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ DbSet và enum conversion của bài tập, bài nộp, bình luận
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Infrastructure.Persistence;
+namespace Llm.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider clock)
     : DbContext(options), IAppDbContext

@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ DbSet của bài tập, test, bài nộp, bình luận
 
-using CodeForge.Domain.Entities;
+using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Abstractions;
+namespace Llm.Application.Abstractions;
 
 public interface IAppDbContext
 {

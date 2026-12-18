@@ -1,8 +1,11 @@
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Domain.Enums;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
-namespace CodeForge.Application.Common;
+using Llm.Application.Abstractions;
+using Llm.Application.Common.Exceptions;
+using Llm.Domain.Enums;
+
+namespace Llm.Application.Common;
 
 public static class Ownership
 {

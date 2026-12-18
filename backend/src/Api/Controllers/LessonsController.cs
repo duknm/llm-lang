@@ -1,9 +1,12 @@
-using CodeForge.Application.Lessons;
-using CodeForge.Application.Lessons.Dtos;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
+using Llm.Application.Lessons;
+using Llm.Application.Lessons.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CodeForge.Api.Controllers;
+namespace Llm.Api.Controllers;
 
 [ApiController]
 [Authorize]

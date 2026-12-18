@@ -1,7 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ ProblemId / Problem (gỡ bài tập lập trình)
 
-namespace CodeForge.Domain.Entities;
+namespace Llm.Domain.Entities;
 
 public class Lesson : Entity
 {

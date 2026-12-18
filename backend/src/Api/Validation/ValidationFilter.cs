@@ -1,8 +1,11 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
-namespace CodeForge.Api.Validation;
+namespace Llm.Api.Validation;
 
 /// <summary>
 /// Runs the FluentValidation validator of every action argument that has one, before the action.

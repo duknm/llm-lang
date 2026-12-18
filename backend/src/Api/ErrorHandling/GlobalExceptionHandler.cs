@@ -1,11 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ JudgeUnavailableException (gỡ hệ thống chấm code)
 
-using CodeForge.Application.Common.Exceptions;
+using Llm.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CodeForge.Api.ErrorHandling;
+namespace Llm.Api.ErrorHandling;
 
 /// <summary>Turns service exceptions into ProblemDetails. Controllers never catch exceptions themselves.</summary>
 public class GlobalExceptionHandler(

@@ -1,16 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bài học luôn tính xong khi người học tự đánh dấu; bỏ nhánh bài tập / bài nộp AC
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Common;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Lessons.Dtos;
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Application.Common;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses;
+using Llm.Application.Lessons.Dtos;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Lessons;
+namespace Llm.Application.Lessons;
 
 /// <summary>Lesson reading and manual completion. Callers must be logged in.</summary>
 public class LessonService(IAppDbContext db, ICurrentUser currentUser)

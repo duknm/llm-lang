@@ -13,7 +13,7 @@ Sau mở rộng lên 15–20 ngôn ngữ. Ngôn ngữ là dữ liệu trong bả
 
 **Vai trò:** học viên tự đăng ký (Learner); Author tạo khóa học và đặt Công khai / Riêng tư; Admin quản trị và cấp quyền Author.
 
-> Dự án đang chuyển từ một web dạy code (CodeForge) sang học ngoại ngữ. Code hiện tại vẫn còn phần cũ; lộ trình chuyển đổi nằm trong [docs/HANDOFF.md](docs/HANDOFF.md).
+> Dự án được chuyển từ một web dạy code cũ sang học ngoại ngữ. Code hiện tại vẫn còn phần cũ; lộ trình chuyển đổi nằm trong [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Stack
 
@@ -39,7 +39,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 
 ```powershell
 docker compose --env-file .env -f deploy/docker-compose.dev.yml up -d
-dotnet user-secrets --project backend/src/Api set "ConnectionStrings:Default" "<giống ConnectionStrings__Default trong .env>"
+dotnet user-secrets --project backend/src/Api set "ConnectionStrings:Default" "<giống ConnectionStrings__Default trong .env, bỏ dấu ngoặc kép>"
 dotnet user-secrets --project backend/src/Api set "Jwt:Secret" "<chuỗi ngẫu nhiên tối thiểu 32 ký tự>"
 dotnet run --project backend/src/Api
 ```

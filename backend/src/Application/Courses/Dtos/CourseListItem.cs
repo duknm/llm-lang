@@ -1,6 +1,9 @@
-using CodeForge.Domain.Enums;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
-namespace CodeForge.Application.Courses.Dtos;
+using Llm.Domain.Enums;
+
+namespace Llm.Application.Courses.Dtos;
 
 /// <summary>Matches `CourseSummary` in frontend/src/types/api.ts.</summary>
 public record CourseListItem

@@ -1,15 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: hồ sơ chỉ còn tài khoản và khóa đang học; tiến độ dùng LessonProgress, bỏ các ca bài nộp
 
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Application.Users;
-using CodeForge.Domain.Entities;
-using CodeForge.Infrastructure.Persistence;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses;
+using Llm.Application.Tests.TestSupport;
+using Llm.Application.Users;
+using Llm.Domain.Entities;
+using Llm.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Tests.Users;
+namespace Llm.Application.Tests.Users;
 
 public class UserProfileServiceTests
 {

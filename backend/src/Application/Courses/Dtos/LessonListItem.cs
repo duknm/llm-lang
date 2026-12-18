@@ -1,7 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ ProblemId, ProblemCode, ProblemTitle
 
-namespace CodeForge.Application.Courses.Dtos;
+namespace Llm.Application.Courses.Dtos;
 
 /// <summary>Matches `LessonSummary` in frontend/src/types/api.ts.</summary>
 public record LessonListItem(

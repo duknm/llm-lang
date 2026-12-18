@@ -1,11 +1,14 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
 using System.Security.Claims;
-using CodeForge.Application.Abstractions;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 
-namespace CodeForge.Api.Auth;
+namespace Llm.Api.Auth;
 
 /// <summary>Reads the caller's identity and current role from the authenticated principal.</summary>
 public class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser

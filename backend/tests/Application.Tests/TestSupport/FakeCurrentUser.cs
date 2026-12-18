@@ -1,7 +1,10 @@
-using CodeForge.Application.Abstractions;
-using CodeForge.Domain.Enums;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
-namespace CodeForge.Application.Tests.TestSupport;
+using Llm.Application.Abstractions;
+using Llm.Domain.Enums;
+
+namespace Llm.Application.Tests.TestSupport;
 
 public class FakeCurrentUser(Guid? id = null, UserRole? role = null) : ICurrentUser
 {

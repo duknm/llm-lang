@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: tiến độ chỉ đọc từ LessonProgress; bỏ nhánh "có bài nộp AC" và SolvedProblemIds
 
-using CodeForge.Application.Abstractions;
+using Llm.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Courses;
+namespace Llm.Application.Courses;
 
 /// <summary>
 /// Lesson order, completion and sequential locking, shared by the course and lesson services.

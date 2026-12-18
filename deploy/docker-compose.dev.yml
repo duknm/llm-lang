@@ -1,7 +1,10 @@
+# LỊCH SỬ THAY ĐỔI
+# 2026-12-18: đổi tên project compose thành llm-dev
+
 # Postgres for local development only. The API runs on the host with `dotnet run`.
 # Run from the repo root:  docker compose --env-file .env -f deploy/docker-compose.dev.yml up -d
 # Host port 5433 because 5432 is often taken by a locally installed Postgres.
-name: codeforge-dev
+name: llm-dev
 
 services:
   postgres:

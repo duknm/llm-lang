@@ -1,14 +1,15 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: thay AddAcceptedSubmissionAsync bằng AddProgressAsync (tiến độ không còn dựa vào bài nộp AC)
 
-using CodeForge.Domain.Entities;
-using CodeForge.Infrastructure.Persistence;
-using CodeForge.Infrastructure.Persistence.Seed;
+using Llm.Domain.Entities;
+using Llm.Infrastructure.Persistence;
+using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace CodeForge.Application.Tests.TestSupport;
+namespace Llm.Application.Tests.TestSupport;
 
 public static class TestDb
 {

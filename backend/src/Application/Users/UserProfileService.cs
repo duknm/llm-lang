@@ -1,15 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thống kê bài nộp và bài đã giải; hồ sơ còn tài khoản và khóa đang học (kèm tiến độ)
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Auth.Dtos;
-using CodeForge.Application.Common;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Users.Dtos;
+using Llm.Application.Abstractions;
+using Llm.Application.Auth.Dtos;
+using Llm.Application.Common;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses;
+using Llm.Application.Users.Dtos;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Users;
+namespace Llm.Application.Users;
 
 /// <summary>Data for the logged-in user's profile page.</summary>
 public class UserProfileService(IAppDbContext db, ICurrentUser currentUser, CourseService courses)

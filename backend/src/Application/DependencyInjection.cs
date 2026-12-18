@@ -1,18 +1,19 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký service bài tập, bình luận, chấm code, nộp bài, bảng xếp hạng
 
-using CodeForge.Application.Auth;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Dashboard;
-using CodeForge.Application.Lessons;
-using CodeForge.Application.Users;
-using CodeForge.Domain.Entities;
+using Llm.Application.Auth;
+using Llm.Application.Courses;
+using Llm.Application.Dashboard;
+using Llm.Application.Lessons;
+using Llm.Application.Users;
+using Llm.Domain.Entities;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CodeForge.Application;
+namespace Llm.Application;
 
 public static class DependencyInjection
 {

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi tên thành LLM, email mẫu sang @example.com, bỏ câu chữ chấm code
 // 2026-12-18: gỡ isMockMode; đăng nhập nhanh chỉ hiện khi chạy dev
 
 import React, { useState } from 'react';
@@ -10,21 +11,21 @@ import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
 const DEMO_ACCOUNTS = [
   {
     label: 'Moi (Người học)',
-    email: 'learner@bkcode.vn',
+    email: 'learner@example.com',
     password: 'Learner@123',
     role: 'Learner' as const,
-    desc: 'Học khóa học, chạy thử & nộp code chấm bài',
+    desc: 'Học khóa học & theo dõi tiến độ',
   },
   {
     label: 'Miz (Tác giả)',
-    email: 'author@bkcode.vn',
+    email: 'author@example.com',
     password: 'Author@123',
     role: 'Author' as const,
-    desc: 'Tạo/sửa khóa học, bài tập & upload bộ test .zip',
+    desc: 'Tạo/sửa khóa học, chương & bài học',
   },
   {
     label: 'Đức (Quản trị)',
-    email: 'admin@bkcode.vn',
+    email: 'admin@example.com',
     password: 'Admin@123',
     role: 'Admin' as const,
     desc: 'Toàn quyền nội dung & cấp/thu quyền Author',
@@ -75,9 +76,9 @@ export function LoginPage() {
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
           <Code2 className="w-6 h-6" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Đăng nhập vào CodeForge</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Đăng nhập vào LLM</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Học lập trình theo lộ trình &amp; luyện tập cùng máy chấm tự động
+          Học ngoại ngữ theo lộ trình, từng bài một
         </p>
       </div>
 
