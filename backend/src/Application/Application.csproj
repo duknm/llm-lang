@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>CodeForge.Application</RootNamespace>
-    <AssemblyName>CodeForge.Application</AssemblyName>
+    <RootNamespace>Llm.Application</RootNamespace>
+    <AssemblyName>Llm.Application</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

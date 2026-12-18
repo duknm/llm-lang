@@ -1,16 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thông tin bài tập trong danh sách bài học; tiến độ chỉ từ LessonProgress
 
 using System.Linq.Expressions;
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Common;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses.Dtos;
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Application.Common;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses.Dtos;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Courses;
+namespace Llm.Application.Courses;
 
 /// <summary>Course endpoints for learners and guests: reading, plus enrolling for logged-in users.</summary>
 public class CourseService(IAppDbContext db, ICurrentUser currentUser)

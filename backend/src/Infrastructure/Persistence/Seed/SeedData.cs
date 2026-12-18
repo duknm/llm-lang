@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.*, email mẫu sang @example.com, bỏ câu chữ chấm tự động / Online Judge
 // 2026-12-18: bỏ bài tập, test và ProblemId của bài học (gỡ chấm code); tài khoản và khóa học giữ nguyên
 
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 
-namespace CodeForge.Infrastructure.Persistence.Seed;
+namespace Llm.Infrastructure.Persistence.Seed;
 
 /// <summary>
 /// Demo data converted from frontend/src/api/seedData.ts (generated once; edit here from now on).
@@ -17,12 +18,12 @@ public static class SeedData
 
     public static IReadOnlyList<(User User, string Password)> Users() =>
     [
-        (new User { Id = G("10000000-0000-0000-0000-000000000001"), Email = "admin@bkcode.vn", DisplayName = "Đức (Admin)", Role = UserRole.Admin, CreatedAt = Utc("2026-12-04T08:00:00Z") }, "Admin@123"),
-        (new User { Id = G("10000000-0000-0000-0000-000000000002"), Email = "author@bkcode.vn", DisplayName = "Miz (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T08:15:00Z") }, "Author@123"),
-        (new User { Id = G("10000000-0000-0000-0000-000000000003"), Email = "learner@bkcode.vn", DisplayName = "Moi (Learner)", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T09:00:00Z") }, "Learner@123"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000001"), Email = "admin@example.com", DisplayName = "Đức (Admin)", Role = UserRole.Admin, CreatedAt = Utc("2026-12-04T08:00:00Z") }, "Admin@123"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000002"), Email = "author@example.com", DisplayName = "Miz (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T08:15:00Z") }, "Author@123"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000003"), Email = "learner@example.com", DisplayName = "Moi (Learner)", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T09:00:00Z") }, "Learner@123"),
         (new User { Id = G("10000000-0000-0000-0000-000000000004"), Email = "minh.k68@hust.edu.vn", DisplayName = "Trần Quang Minh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:00:00Z") }, "123456"),
         (new User { Id = G("10000000-0000-0000-0000-000000000005"), Email = "linh.seee@hust.edu.vn", DisplayName = "Nguyễn Phương Linh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:30:00Z") }, "123456"),
-        (new User { Id = G("10000000-0000-0000-0000-000000000006"), Email = "thaygiaotre@bkcode.vn", DisplayName = "Hoàng Nam (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T11:00:00Z") }, "Author@123"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000006"), Email = "thaygiaotre@example.com", DisplayName = "Hoàng Nam (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T11:00:00Z") }, "Author@123"),
     ];
 
     public static IReadOnlyList<Course> Courses() =>
@@ -33,7 +34,7 @@ public static class SeedData
             OwnerId = G("10000000-0000-0000-0000-000000000002"),
             Slug = "cpp-co-ban",
             Title = "C++ Cơ bản & Lập trình thi đấu nhập môn",
-            Description = "Làm chủ cú pháp C++ hiện đại, nhập xuất tốc độ cao, cấu trúc rẽ nhánh, vòng lặp, mảng và kỹ thuật tối ưu độ phức tạp qua hệ thống bài tập chấm tự động.",
+            Description = "Làm chủ cú pháp C++ hiện đại, nhập xuất tốc độ cao, cấu trúc rẽ nhánh, vòng lặp, mảng và kỹ thuật tối ưu độ phức tạp.",
             Level = CourseLevel.Beginner,
             ThumbnailUrl = null,
             Status = CourseStatus.Published,
@@ -94,7 +95,7 @@ public static class SeedData
             ContentMarkdown = """
             # Cấu trúc chương trình C++ đầu tiên
 
-            Chào mừng bạn đến với khóa học **C++ Cơ bản**! Trong hệ thống chấm tự động (Online Judge), chương trình của bạn đọc dữ liệu từ luồng vào chuẩn (`stdin`) và in kết quả ra luồng ra chuẩn (`stdout`).
+            Chào mừng bạn đến với khóa học **C++ Cơ bản**! Chương trình của bạn đọc dữ liệu từ luồng vào chuẩn (`stdin`) và in kết quả ra luồng ra chuẩn (`stdout`).
 
             ## Ví dụ mẫu
 
@@ -103,14 +104,14 @@ public static class SeedData
             using namespace std;
 
             int main() {
-                cout << "Hello, CodeForge!\n";
+                cout << "Hello, LLM!\n";
                 return 0;
             }
             ```
 
             ## Các lưu ý quan trọng khi nộp bài
 
-            1. **Không in câu nhắc thừa** như `"Nhap n: "` vì máy chấm so khớp từng dòng output với đáp án chuẩn.
+            1. **Không in câu nhắc thừa** như `"Nhap n: "` vì output được so khớp từng dòng với đáp án chuẩn.
             2. Luôn trả về `return 0;` ở cuối hàm `main()` để tránh lỗi **RE (Runtime Error)**.
 
             Hãy bấm vào bài tập đính kèm bên dưới để nộp chương trình đầu tiên của bạn!
@@ -203,7 +204,7 @@ public static class SeedData
             ContentMarkdown = """
             # Tối ưu từ $O(N)$ xuống $O(\sqrt{N})$
 
-            Máy chấm thường xử lý khoảng $10^8$ phép tính mỗi giây. Với $n \le 10^{12}$:
+            Máy tính thường xử lý khoảng $10^8$ phép tính mỗi giây. Với $n \le 10^{12}$:
             - Duyệt từ $2 \to n-1$ mất $10^{12}$ bước $\Rightarrow$ chắc chắn bị **TLE (Time Limit Exceeded)**.
             - Nhận xét: nếu $n = a \times b$ thì một trong hai ước phải $\le \sqrt{n}$. Duyệt tới $i \times i \le n$ chỉ mất tối đa $10^6$ bước (~0.01 giây)!
 
@@ -227,7 +228,7 @@ public static class SeedData
             OrderIndex = 1,
             CreatedAt = BaseTime.AddMinutes(5),
             ContentMarkdown = """
-            # Nhập xuất trong Python cho Online Judge
+            # Nhập xuất trong Python
 
             Ưu điểm lớn của Python là kiểu `int` có độ chính xác tùy ý — bạn không bao giờ lo tràn số 64-bit!
             Khi đọc dữ liệu nhiều dòng hoặc nhiều số cách nhau bởi khoảng trắng, dùng `sys.stdin.read().split()`:

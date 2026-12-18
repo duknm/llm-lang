@@ -1,6 +1,9 @@
-using CodeForge.Domain.Enums;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
-namespace CodeForge.Application.Common;
+using Llm.Domain.Enums;
+
+namespace Llm.Application.Common;
 
 /// <summary>Role names as constants, for [Authorize(Roles = ...)] and the JWT "role" claim.</summary>
 public static class Roles

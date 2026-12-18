@@ -1,3 +1,6 @@
-namespace CodeForge.Application.Lessons.Dtos;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
+namespace Llm.Application.Lessons.Dtos;
 
 public record CompleteLessonResponse(bool Completed);

@@ -1,15 +1,18 @@
-using CodeForge.Application.Auth;
-using CodeForge.Application.Auth.Dtos;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
-using CodeForge.Infrastructure.Persistence;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.*, email mẫu sang @example.com
+
+using Llm.Application.Auth;
+using Llm.Application.Auth.Dtos;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
+using Llm.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace CodeForge.Application.Tests.Auth;
+namespace Llm.Application.Tests.Auth;
 
 public class AuthServiceTests
 {
@@ -44,7 +47,7 @@ public class AuthServiceTests
         await using var db = await TestDb.CreateSeededAsync();
 
         await Assert.ThrowsAsync<ConflictException>(() =>
-            CreateService(db).RegisterAsync(new RegisterRequest(" ADMIN@bkcode.vn ", "secret123", null), CancellationToken.None));
+            CreateService(db).RegisterAsync(new RegisterRequest(" ADMIN@example.com ", "secret123", null), CancellationToken.None));
     }
 
     [Fact]
@@ -69,7 +72,7 @@ public class AuthServiceTests
         await using var db = await TestDb.CreateSeededAsync();
 
         await Assert.ThrowsAsync<UnauthorizedException>(() =>
-            CreateService(db).LoginAsync(new LoginRequest("admin@bkcode.vn", "wrong-password"), CancellationToken.None));
+            CreateService(db).LoginAsync(new LoginRequest("admin@example.com", "wrong-password"), CancellationToken.None));
     }
 
     [Fact]
@@ -77,7 +80,7 @@ public class AuthServiceTests
     {
         await using var db = await TestDb.CreateSeededAsync();
 
-        var response = await CreateService(db).LoginAsync(new LoginRequest("Admin@BKCode.vn", "Admin@123"), CancellationToken.None);
+        var response = await CreateService(db).LoginAsync(new LoginRequest("Admin@Example.com", "Admin@123"), CancellationToken.None);
 
         Assert.Equal(SeedIds.Admin, response.User.Id);
         Assert.Equal(UserRole.Admin, response.User.Role);

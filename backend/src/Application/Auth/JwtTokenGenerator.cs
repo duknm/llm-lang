@@ -1,11 +1,14 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
 using System.Security.Claims;
 using System.Text;
-using CodeForge.Domain.Entities;
+using Llm.Domain.Entities;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace CodeForge.Application.Auth;
+namespace Llm.Application.Auth;
 
 public class JwtTokenGenerator(IOptions<JwtOptions> options, TimeProvider clock)
 {

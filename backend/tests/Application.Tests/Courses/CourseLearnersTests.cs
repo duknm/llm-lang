@@ -1,13 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.*, email mẫu sang @example.com
 // 2026-12-18: tiến độ học viên tính từ LessonProgress; bỏ kiểm tra bài nộp gần nhất
 
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Entities;
-using CodeForge.Infrastructure.Persistence;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Entities;
+using Llm.Infrastructure.Persistence;
 
-namespace CodeForge.Application.Tests.Courses;
+namespace Llm.Application.Tests.Courses;
 
 public class CourseLearnersTests
 {
@@ -68,7 +69,7 @@ public class CourseLearnersTests
         Assert.All(learners, l => Assert.Equal(5, l.TotalLessons));
 
         var learner = learners[0];
-        Assert.Equal("learner@bkcode.vn", learner.Email);
+        Assert.Equal("learner@example.com", learner.Email);
         Assert.Equal(T0, learner.EnrolledAt);
         Assert.Equal(2, learner.CompletedLessons);
         Assert.Equal(40, learner.ProgressPercent);

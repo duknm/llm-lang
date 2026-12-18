@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ câu chữ chấm tự động trong mô tả trang
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -36,7 +39,7 @@ export function CoursesPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Danh sách khóa học</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Học lý thuyết Markdown kết hợp video và giải bài tập chấm tự động ngay trong từng bài học
+            Học lý thuyết Markdown kết hợp video ngay trong từng bài học
           </p>
         </div>
 

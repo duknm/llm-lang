@@ -1,10 +1,13 @@
-using CodeForge.Application.Common;
-using CodeForge.Application.Dashboard;
-using CodeForge.Application.Dashboard.Dtos;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
+using Llm.Application.Common;
+using Llm.Application.Dashboard;
+using Llm.Application.Dashboard.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CodeForge.Api.Controllers;
+namespace Llm.Api.Controllers;
 
 [ApiController]
 [Authorize(Roles = Roles.Author + "," + Roles.Admin)]

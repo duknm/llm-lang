@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi logo chữ và footer thành LLM (LLM — Last-minute Language Model)
 // 2026-12-18: gỡ menu Bài tập / Lịch sử nộp / Xếp hạng, nút chuyển Mock/Live và nút khôi phục dữ liệu mẫu
 
 /**
@@ -52,7 +53,7 @@ export function AppLayout() {
                 <Code2 className="w-5 h-5" />
               </div>
               <span className="text-slate-900 dark:text-white">
-                Code<span className="text-indigo-600 dark:text-indigo-400">Forge</span>
+                <span className="text-indigo-600 dark:text-indigo-400">LLM</span>
               </span>
             </Link>
 
@@ -175,7 +176,7 @@ export function AppLayout() {
 
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>CodeForge — Nền tảng học trực tuyến</span>
+          <span>LLM — Last-minute Language Model</span>
           <span>ASP.NET Core 10 · React + TypeScript</span>
         </div>
       </footer>

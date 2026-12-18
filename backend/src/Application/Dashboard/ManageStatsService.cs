@@ -1,13 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ phần đếm bài tập, test, bài nộp, verdict; giữ người dùng, khóa học, bài học
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Common;
-using CodeForge.Application.Dashboard.Dtos;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Application.Common;
+using Llm.Application.Dashboard.Dtos;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Dashboard;
+namespace Llm.Application.Dashboard;
 
 /// <summary>
 /// Dashboard numbers for the management area. Admin sees the whole system; an Author sees only

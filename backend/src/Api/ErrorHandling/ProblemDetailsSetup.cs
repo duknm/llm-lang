@@ -1,6 +1,9 @@
-using CodeForge.Application.Common;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
-namespace CodeForge.Api.ErrorHandling;
+using Llm.Application.Common;
+
+namespace Llm.Api.ErrorHandling;
 
 public static class ProblemDetailsSetup
 {

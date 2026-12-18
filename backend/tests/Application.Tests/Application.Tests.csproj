@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>CodeForge.Application.Tests</RootNamespace>
-    <AssemblyName>CodeForge.Application.Tests</AssemblyName>
+    <RootNamespace>Llm.Application.Tests</RootNamespace>
+    <AssemblyName>Llm.Application.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

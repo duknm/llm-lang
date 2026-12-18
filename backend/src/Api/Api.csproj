@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <RootNamespace>CodeForge.Api</RootNamespace>
-    <AssemblyName>CodeForge.Api</AssemblyName>
-    <UserSecretsId>codeforge-api-dev</UserSecretsId>
+    <RootNamespace>Llm.Api</RootNamespace>
+    <AssemblyName>Llm.Api</AssemblyName>
+    <UserSecretsId>llm-api-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

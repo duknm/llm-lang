@@ -1,16 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ phần bài tập: kiểm tra bài tập khi xuất bản / lưu bài học, bài nộp gần nhất của học viên
 
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Common;
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses.Dtos;
-using CodeForge.Application.Lessons.Dtos;
-using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
+using Llm.Application.Abstractions;
+using Llm.Application.Common;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses.Dtos;
+using Llm.Application.Lessons.Dtos;
+using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Courses;
+namespace Llm.Application.Courses;
 
 public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseService courses)
 {

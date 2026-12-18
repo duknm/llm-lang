@@ -1,8 +1,11 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
 using System.Text;
-using CodeForge.Application.Lessons.Dtos;
+using Llm.Application.Lessons.Dtos;
 using FluentValidation;
 
-namespace CodeForge.Application.Lessons.Validators;
+namespace Llm.Application.Lessons.Validators;
 
 public class UpsertLessonRequestValidator : AbstractValidator<UpsertLessonRequest>
 {

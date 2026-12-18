@@ -1,8 +1,11 @@
-using CodeForge.Application.Auth.Dtos;
-using CodeForge.Application.Common;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
+using Llm.Application.Auth.Dtos;
+using Llm.Application.Common;
 using FluentValidation;
 
-namespace CodeForge.Application.Auth.Validators;
+namespace Llm.Application.Auth.Validators;
 
 public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {

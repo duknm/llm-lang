@@ -1,12 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: tiến độ chỉ từ LessonProgress; bỏ dữ liệu bài nộp
 
-using CodeForge.Application.Courses;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Entities;
+using Llm.Application.Courses;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Tests.Courses;
+namespace Llm.Application.Tests.Courses;
 
 public class CourseOutlineTests
 {

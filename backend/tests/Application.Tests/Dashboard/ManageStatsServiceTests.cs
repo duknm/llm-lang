@@ -1,13 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ kiểm tra số liệu bài tập, test, bài nộp, verdict, ngôn ngữ; giữ người dùng, khóa, bài học
 
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Dashboard;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Entities;
-using CodeForge.Infrastructure.Persistence;
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Dashboard;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Entities;
+using Llm.Infrastructure.Persistence;
 
-namespace CodeForge.Application.Tests.Dashboard;
+namespace Llm.Application.Tests.Dashboard;
 
 public class ManageStatsServiceTests
 {

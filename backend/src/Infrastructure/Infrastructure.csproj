@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>CodeForge.Infrastructure</RootNamespace>
-    <AssemblyName>CodeForge.Infrastructure</AssemblyName>
+    <RootNamespace>Llm.Infrastructure</RootNamespace>
+    <AssemblyName>Llm.Infrastructure</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

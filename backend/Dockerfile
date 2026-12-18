@@ -1,4 +1,5 @@
 # LỊCH SỬ THAY ĐỔI
+# 2026-12-18: ENTRYPOINT chạy Llm.Api.dll (đổi tên dự án thành LLM)
 # 2026-12-18: gỡ stage docker:29-cli và Docker CLI trong image (không còn chấm code)
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -16,4 +17,4 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app/publish .
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "CodeForge.Api.dll"]
+ENTRYPOINT ["dotnet", "Llm.Api.dll"]

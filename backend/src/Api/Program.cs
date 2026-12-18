@@ -1,17 +1,18 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: gỡ JudgeWorker, rate limiter run/submit/comment, nạp khóa từ SQL (Database:ImportCourses) và phục vụ SPA từ wwwroot
 
 using System.Text;
 using System.Text.Json.Serialization;
-using CodeForge.Api.Auth;
-using CodeForge.Api.ErrorHandling;
-using CodeForge.Api.Validation;
-using CodeForge.Application;
-using CodeForge.Application.Abstractions;
-using CodeForge.Application.Auth;
-using CodeForge.Infrastructure;
-using CodeForge.Infrastructure.Persistence;
-using CodeForge.Infrastructure.Persistence.Seed;
+using Llm.Api.Auth;
+using Llm.Api.ErrorHandling;
+using Llm.Api.Validation;
+using Llm.Application;
+using Llm.Application.Abstractions;
+using Llm.Application.Auth;
+using Llm.Infrastructure;
+using Llm.Infrastructure.Persistence;
+using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -73,7 +74,7 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString(CodeForge.Infrastructure.DependencyInjection.ConnectionStringName)))
+if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString(Llm.Infrastructure.DependencyInjection.ConnectionStringName)))
 {
     throw new InvalidOperationException(
         "ConnectionStrings:Default is not set. Set it with dotnet user-secrets or the ConnectionStrings__Default environment variable (see .env.example).");

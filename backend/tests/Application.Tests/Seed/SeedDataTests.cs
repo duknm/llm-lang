@@ -1,13 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đếm bài tập và test
 
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Entities;
-using CodeForge.Infrastructure.Persistence.Seed;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Entities;
+using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Tests.Seed;
+namespace Llm.Application.Tests.Seed;
 
 public class SeedDataTests
 {

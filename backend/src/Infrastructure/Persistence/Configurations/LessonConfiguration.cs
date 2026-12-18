@@ -1,11 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ quan hệ Lesson → Problem
 
-using CodeForge.Domain.Entities;
+using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace CodeForge.Infrastructure.Persistence.Configurations;
+namespace Llm.Infrastructure.Persistence.Configurations;
 
 public class LessonConfiguration : IEntityTypeConfiguration<Lesson>
 {

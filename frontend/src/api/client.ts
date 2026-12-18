@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi khóa localStorage và sự kiện unauthorized sang tiền tố llm
 // 2026-12-18: gỡ chế độ Mock (isMockMode, setApiMode, isP2Enabled) và mọi API bài tập, chạy thử, nộp bài, bảng xếp hạng, bình luận; chuyển ApiError từ mockEngine sang đây
 
 /**
@@ -34,9 +35,9 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_STORAGE_KEY = 'codeforge_access_token';
+const TOKEN_STORAGE_KEY = 'llm_access_token';
 
-export const AUTH_UNAUTHORIZED_EVENT = 'codeforge:unauthorized';
+export const AUTH_UNAUTHORIZED_EVENT = 'llm:unauthorized';
 
 export function isEndpointUnavailableError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;

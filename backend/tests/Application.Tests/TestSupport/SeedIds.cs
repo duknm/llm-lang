@@ -1,7 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ id bài tập HELLO, SUM2
 
-namespace CodeForge.Application.Tests.TestSupport;
+namespace Llm.Application.Tests.TestSupport;
 
 /// <summary>Fixed ids from Infrastructure/Persistence/Seed/SeedData.cs.</summary>
 public static class SeedIds

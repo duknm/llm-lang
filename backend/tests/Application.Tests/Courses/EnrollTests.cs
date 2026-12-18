@@ -1,10 +1,13 @@
-using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Courses;
-using CodeForge.Application.Tests.TestSupport;
-using CodeForge.Domain.Enums;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
+
+using Llm.Application.Common.Exceptions;
+using Llm.Application.Courses;
+using Llm.Application.Tests.TestSupport;
+using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace CodeForge.Application.Tests.Courses;
+namespace Llm.Application.Tests.Courses;
 
 public class EnrollTests
 {
