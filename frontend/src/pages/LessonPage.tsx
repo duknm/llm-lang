@@ -1,6 +1,9 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ thẻ bài tập đính kèm và nhánh "chưa AC"; bấm hoàn thành luôn ghi tiến độ rồi chuyển bài
+
 /**
  * Trang học bài giảng chi tiết trong khóa học (F2, F7, F12):
- * - Hiển thị nội dung Markdown (hỗ trợ GFM + nút Copy code), video bài giảng YouTube nhúng và bài tập gắn kèm.
+ * - Hiển thị nội dung Markdown (hỗ trợ GFM + nút Copy code) và video bài giảng YouTube nhúng.
  * - Thanh điều hướng nhanh ở đầu trang + thẻ chuyển Bài trước / Bài tiếp theo ở cuối bài (hỗ trợ phím tắt Alt + ←/→).
  * - Tự động đánh dấu hoàn thành bài hiện tại khi người học bấm "Hoàn thành & Qua bài tiếp theo".
  */
@@ -15,8 +18,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
-  Code2,
-  ExternalLink,
   Lock,
   Sparkles,
 } from 'lucide-react';
@@ -56,13 +57,9 @@ export function LessonPage() {
 
   const completeMutation = useMutation({
     mutationFn: () => apiClient.completeLesson(id),
-    onSuccess: (res) => {
+    onSuccess: () => {
       invalidateCourseProgress();
-      if (!res.completed) {
-        setCompletionNotice('Bài học này có bài tập đính kèm. Hãy nộp bài tập đạt AC để hoàn thành bài học.');
-      } else {
-        setCompletionNotice(null);
-      }
+      setCompletionNotice(null);
     },
     onError: (err) => {
       setCompletionNotice(err instanceof Error ? err.message : 'Không thể cập nhật tiến độ bài học.');
@@ -70,28 +67,14 @@ export function LessonPage() {
   });
 
   const completeAndAdvanceMutation = useMutation({
-    mutationFn: async (nextId: string): Promise<{ nextId: string; blockedByProblem: boolean }> => {
+    mutationFn: async (nextId: string): Promise<string> => {
       if (!lesson?.isCompleted) {
-        const res = await apiClient.completeLesson(id);
-        if (!res.completed) {
-          const isSequential =
-            course?.sequentialLock ??
-            (lesson?.courseSlug
-              ? (await apiClient.getCourseBySlug(lesson.courseSlug)).sequentialLock
-              : false);
-          if (isSequential) {
-            return { nextId, blockedByProblem: true };
-          }
-        }
+        await apiClient.completeLesson(id);
       }
-      return { nextId, blockedByProblem: false };
+      return nextId;
     },
-    onSuccess: ({ nextId, blockedByProblem }) => {
+    onSuccess: (nextId) => {
       invalidateCourseProgress();
-      if (blockedByProblem) {
-        setCompletionNotice('Cần nộp bài tập đính kèm đạt AC trước khi mở khóa bài học tiếp theo.');
-        return;
-      }
       navigate(`/lessons/${nextId}`);
     },
     onError: (err) => {
@@ -319,14 +302,6 @@ export function LessonPage() {
                 className="px-4 py-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2"
               >
                 <span>{completionNotice}</span>
-                {lesson.problemCode && (
-                  <Link
-                    to={`/problems/${lesson.problemCode}?lesson=${lesson.id}`}
-                    className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0"
-                  >
-                    Làm bài {lesson.problemCode} →
-                  </Link>
-                )}
               </div>
             )}
 
@@ -343,32 +318,6 @@ export function LessonPage() {
             )}
 
             <MarkdownRenderer content={lesson.contentMarkdown} />
-
-            {/* Attached Problem Card */}
-            {lesson.problemCode && (
-              <div className="mt-6 p-5 rounded-xl border-2 border-indigo-200 dark:border-indigo-900/80 bg-indigo-50/50 dark:bg-indigo-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    <Code2 className="w-4 h-4" />
-                    Bài tập thực hành đính kèm
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    [{lesson.problemCode}] {lesson.problemTitle}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Nộp code đạt kết quả <b>AC</b> sẽ tự động đánh dấu hoàn thành bài học này và cho phép chuyển thẳng
-                    sang bài tiếp theo!
-                  </p>
-                </div>
-
-                <Link to={`/problems/${lesson.problemCode}?lesson=${lesson.id}`} className="shrink-0">
-                  <Button size="lg">
-                    Mở trình soạn code
-                    <ExternalLink className="w-4 h-4" />
-                  </Button>
-                </Link>
-              </div>
-            )}
 
             {/* Rich Bottom Prev / Next Lesson Cards */}
             <div className="pt-6 border-t border-slate-200 dark:border-slate-800 grid sm:grid-cols-2 gap-4">

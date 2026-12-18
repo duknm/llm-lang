@@ -1,3 +1,6 @@
+/* LỊCH SỬ THAY ĐỔI
+   2026-12-18: bỏ nhắc đề bài tập trong comment markdown */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,7 +11,7 @@
   }
 }
 
-/* Markdown Typography for Lessons & Problem Statements */
+/* Markdown Typography for Lessons */
 .markdown-body {
   @apply text-slate-700 dark:text-slate-300 leading-relaxed text-[15px];
   overflow-wrap: anywhere;

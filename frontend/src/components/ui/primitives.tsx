@@ -1,7 +1,10 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ DifficultyBadge và VerdictBadge
+
 import React from 'react';
 import { Check, Copy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Difficulty, SubmissionStatus, UserRole, Verdict } from '@/types/api';
+import type { UserRole } from '@/types/api';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -153,29 +156,6 @@ export function ProgressBar({ value, className }: { value: number; className?: s
   );
 }
 
-export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
-  const map: Record<Difficulty, { label: string; cls: string }> = {
-    Easy: {
-      label: 'Dễ',
-      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
-    },
-    Medium: {
-      label: 'Trung bình',
-      cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
-    },
-    Hard: {
-      label: 'Khó',
-      cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
-    },
-  };
-  const cfg = map[difficulty] || map.Easy;
-  return (
-    <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border', cfg.cls)}>
-      {cfg.label}
-    </span>
-  );
-}
-
 export function RoleBadge({ role }: { role: UserRole }) {
   const map: Record<UserRole, { label: string; cls: string }> = {
     Learner: {
@@ -195,61 +175,6 @@ export function RoleBadge({ role }: { role: UserRole }) {
   return (
     <span className={cn('inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium', cfg.cls)}>
       {cfg.label}
-    </span>
-  );
-}
-
-export function VerdictBadge({
-  status,
-  verdict,
-}: {
-  status: SubmissionStatus;
-  verdict: Verdict | null;
-}) {
-  if (status !== 'Done' || !verdict) {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800">
-        <span className="h-2 w-2 rounded-full bg-sky-500 animate-ping" />
-        {status === 'Pending' ? 'Đang chờ chấm...' : 'Đang chấm...'}
-      </span>
-    );
-  }
-
-  const styles: Record<Verdict, { text: string; cls: string }> = {
-    AC: {
-      text: 'AC · Đúng hoàn toàn',
-      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-    },
-    WA: {
-      text: 'WA · Sai kết quả',
-      cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-    },
-    TLE: {
-      text: 'TLE · Quá thời gian',
-      cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-    },
-    MLE: {
-      text: 'MLE · Vượt bộ nhớ',
-      cls: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800',
-    },
-    RE: {
-      text: 'RE · Lỗi thực thi',
-      cls: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
-    },
-    CE: {
-      text: 'CE · Lỗi biên dịch',
-      cls: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-    },
-    IE: {
-      text: 'IE · Lỗi máy chấm',
-      cls: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-800',
-    },
-  };
-
-  const cfg = styles[verdict];
-  return (
-    <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border', cfg.cls)}>
-      {cfg.text}
     </span>
   );
 }

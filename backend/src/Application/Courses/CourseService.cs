@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ thông tin bài tập trong danh sách bài học; tiến độ chỉ từ LessonProgress
+
 using System.Linq.Expressions;
 using CodeForge.Application.Abstractions;
 using CodeForge.Application.Common;
@@ -44,11 +47,11 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
         var courseIds = courses.Select(c => c.Id).ToList();
         var lessons = await db.Lessons.AsNoTracking()
             .Where(l => courseIds.Contains(l.Chapter.CourseId))
-            .Select(l => new { l.Id, l.ProblemId, l.Chapter.CourseId })
+            .Select(l => new { l.Id, l.Chapter.CourseId })
             .ToListAsync(ct);
 
         var completed = await CourseOutline.GetCompletedLessonIdsAsync(
-            db, userId, lessons.Select(l => (l.Id, l.ProblemId)).ToList(), ct);
+            db, userId, lessons.Select(l => l.Id).ToList(), ct);
         var completedByCourse = lessons
             .Where(l => completed.Contains(l.Id))
             .GroupBy(l => l.CourseId)
@@ -129,8 +132,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
                 ch.OrderIndex,
                 lessonsByChapter[ch.Id]
                     .Select(l => new LessonListItem(
-                        l.Id, l.ChapterId, l.Title, l.VideoUrl, l.ProblemId, l.ProblemCode, l.ProblemTitle,
-                        l.OrderIndex, completed.Contains(l.Id), locked.Contains(l.Id)))
+                        l.Id, l.ChapterId, l.Title, l.VideoUrl, l.OrderIndex,
+                        completed.Contains(l.Id), locked.Contains(l.Id)))
                     .ToList()))
             .ToList();
 

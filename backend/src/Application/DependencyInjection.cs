@@ -1,12 +1,10 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ đăng ký service bài tập, bình luận, chấm code, nộp bài, bảng xếp hạng
+
 using CodeForge.Application.Auth;
-using CodeForge.Application.Comments;
 using CodeForge.Application.Courses;
 using CodeForge.Application.Dashboard;
-using CodeForge.Application.Judging;
-using CodeForge.Application.Leaderboard;
 using CodeForge.Application.Lessons;
-using CodeForge.Application.Problems;
-using CodeForge.Application.Submissions;
 using CodeForge.Application.Users;
 using CodeForge.Domain.Entities;
 using FluentValidation;
@@ -31,17 +29,10 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<AuthService>();
 
         services.AddScoped<AuthService>();
-        services.AddScoped<CommentService>();
         services.AddScoped<CourseService>();
         services.AddScoped<CourseManageService>();
-        services.AddScoped<LeaderboardService>();
         services.AddScoped<LessonService>();
         services.AddScoped<ManageStatsService>();
-        services.AddScoped<ProblemService>();
-        services.AddScoped<ProblemManageService>();
-        services.AddScoped<RunService>();
-        services.AddScoped<SubmissionService>();
-        services.AddScoped<SubmissionJudge>();
         services.AddScoped<UserProfileService>();
 
         return services;

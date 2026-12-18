@@ -10,13 +10,13 @@ Dự án: **LLM (Last-minute Language Model)**, web học ngoại ngữ. Một n
 1. `docs/HANDOFF.md`: dự án là gì, quyết định đã chốt, trạng thái hiện tại, giai đoạn đang làm.
 2. `CONTEXT.md`: thuật ngữ và các bẫy đã biết. Đọc trước khi đụng tới tiến độ, phân quyền hoặc dữ liệu.
 3. `docs/CONVENTIONS.md`: cấu trúc thư mục, đặt tên, API, xử lý lỗi, phân quyền. **Bắt buộc.**
-   File này vẫn còn phần chấm code và chế độ Mock của dự án cũ (CodeForge), sẽ sửa ở giai đoạn 3. Chỗ nào mâu thuẫn với `docs/HANDOFF.md` hoặc `CONTEXT.md` thì theo hai file đó.
+   Chỗ nào mâu thuẫn với `docs/HANDOFF.md` hoặc `CONTEXT.md` thì theo hai file đó.
 4. Mô tả task: phạm vi, tiêu chí xong.
 
 ## Nguyên tắc code
 
 - **Bớt trước khi thêm.** Trước khi tạo file, class hay package mới, hỏi theo thứ tự: có cần thật không → service hoặc component hiện có nhận thêm được không → thư viện chuẩn hoặc tính năng sẵn của .NET / React / SQL có làm được không → chỉ khi cả ba đều không thì mới viết mới, với diff ngắn nhất.
-- **Không tạo interface chỉ có một implementation**, trừ các boundary đã liệt kê trong `docs/CONVENTIONS.md` (`IAppDbContext`, `ICurrentUser`; `IJudgeClient` sẽ gỡ ở giai đoạn 3).
+- **Không tạo interface chỉ có một implementation**, trừ các boundary đã liệt kê trong `docs/CONVENTIONS.md` (`IAppDbContext`, `ICurrentUser`).
 - **Không thêm package NuGet / npm** khi người dùng chưa đồng ý.
 - **Sửa ở gốc lỗi**, không vá ở từng nơi gọi.
 - **Dọn code chết ngay trong cùng thay đổi**: method không còn ai gọi, import thừa, file cũ đã được thay thế.
@@ -74,7 +74,7 @@ Mỗi file code được sửa có một khối comment ở đầu file, ghi l�
 - Backend: `dotnet build backend/App.sln` và `dotnet test backend/App.sln` (chỉ sửa một phần thì dùng `--filter`). Đổi entity thì tạo migration và áp lên database local.
 - Frontend (trong `frontend/`): `npm run lint`, `npm test`, `npm run build`.
 - Báo đúng lệnh đã chạy và kết quả (vd: "dotnet test: 118 passed, 0 failed"). **Chưa chạy thì không được nói là đã test.**
-- **Thử trên chế độ Mock của frontend không tính là đã thử thật.** Chỉ tính khi chạy với backend thật và database thật.
+- **Test với `fetch` giả không tính là đã thử thật.** Chỉ tính khi chạy với backend thật và database thật.
 
 ## Ngôn ngữ và cách trả lời
 

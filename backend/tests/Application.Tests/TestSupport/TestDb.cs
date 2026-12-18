@@ -1,5 +1,7 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: thay AddAcceptedSubmissionAsync bằng AddProgressAsync (tiến độ không còn dựa vào bài nộp AC)
+
 using CodeForge.Domain.Entities;
-using CodeForge.Domain.Enums;
 using CodeForge.Infrastructure.Persistence;
 using CodeForge.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Identity;
@@ -22,17 +24,10 @@ public static class TestDb
         return db;
     }
 
-    public static async Task AddAcceptedSubmissionAsync(AppDbContext db, Guid userId, Guid problemId)
+    /// <summary>Marks a lesson as completed for a user (one LessonProgress row).</summary>
+    public static async Task AddProgressAsync(AppDbContext db, Guid userId, Guid lessonId)
     {
-        db.Submissions.Add(new Submission
-        {
-            UserId = userId,
-            ProblemId = problemId,
-            Language = ProgrammingLanguage.Cpp,
-            SourceCode = "int main() {}",
-            Status = SubmissionStatus.Done,
-            Verdict = Verdict.AC,
-        });
+        db.LessonProgress.Add(new LessonProgress { UserId = userId, LessonId = lessonId });
         await db.SaveChangesAsync();
     }
 }

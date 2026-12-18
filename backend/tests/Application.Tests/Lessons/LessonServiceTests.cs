@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ các ca bài học có bài tập; thêm ca tự đánh dấu xong mở khóa bài kế tiếp
+
 using CodeForge.Application.Common.Exceptions;
 using CodeForge.Application.Lessons;
 using CodeForge.Application.Tests.TestSupport;
@@ -70,7 +73,6 @@ public class LessonServiceTests
         Assert.Equal(5, lesson.TotalCourseLessons);
         Assert.Null(lesson.PrevLessonId);
         Assert.Equal(SeedIds.CppLesson2, lesson.NextLessonId);
-        Assert.Equal("HELLO", lesson.ProblemCode);
         Assert.False(lesson.IsCompleted);
     }
 
@@ -79,7 +81,7 @@ public class LessonServiceTests
     {
         await using var db = await TestDb.CreateSeededAsync();
         await EnrollAsync(db, SeedIds.Learner, SeedIds.CppCourse);
-        await TestDb.AddAcceptedSubmissionAsync(db, SeedIds.Learner, SeedIds.Sum2Problem);
+        await TestDb.AddProgressAsync(db, SeedIds.Learner, SeedIds.CppLesson2);
         var chapterId = await db.Lessons.Where(l => l.Id == SeedIds.CppLesson2).Select(l => l.ChapterId).SingleAsync();
         var theory = new Lesson { ChapterId = chapterId, Title = "Lý thuyết", ContentMarkdown = "# Lý thuyết", OrderIndex = 9 };
         db.Lessons.Add(theory);
@@ -88,48 +90,25 @@ public class LessonServiceTests
 
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAsync(theory.Id, CancellationToken.None));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.CompleteAsync(theory.Id, CancellationToken.None));
-        Assert.Empty(await db.LessonProgress.ToListAsync());
+        Assert.DoesNotContain(await db.LessonProgress.ToListAsync(), p => p.LessonId == theory.Id);
     }
 
     [Fact]
-    public async Task Complete_ReturnsFalseAndWritesNothing_WhenLessonHasProblemWithoutAc()
+    public async Task Complete_MarksFirstLessonDone_AndUnlocksNext_WhenSequentialLock()
     {
         await using var db = await TestDb.CreateSeededAsync();
         await EnrollAsync(db, SeedIds.Learner, SeedIds.CppCourse);
-
-        var result = await new LessonService(db, FakeCurrentUser.Learner).CompleteAsync(SeedIds.CppLesson1, CancellationToken.None);
-
-        Assert.False(result.Completed);
-        Assert.Empty(await db.LessonProgress.ToListAsync());
-    }
-
-    [Fact]
-    public async Task Complete_ReturnsTrue_WhenLessonHasProblemWithAc()
-    {
-        await using var db = await TestDb.CreateSeededAsync();
-        await EnrollAsync(db, SeedIds.Learner, SeedIds.CppCourse);
-        await TestDb.AddAcceptedSubmissionAsync(db, SeedIds.Learner, SeedIds.HelloProblem);
-
-        var result = await new LessonService(db, FakeCurrentUser.Learner).CompleteAsync(SeedIds.CppLesson1, CancellationToken.None);
-
-        Assert.True(result.Completed);
-    }
-
-    [Fact]
-    public async Task Get_IgnoresManualProgress_WhenLessonHasProblemWithoutAc()
-    {
-        await using var db = await TestDb.CreateSeededAsync();
-        await EnrollAsync(db, SeedIds.Learner, SeedIds.CppCourse);
-        db.LessonProgress.Add(new LessonProgress { UserId = SeedIds.Learner, LessonId = SeedIds.CppLesson1 });
-        await db.SaveChangesAsync();
         var service = new LessonService(db, FakeCurrentUser.Learner);
 
-        Assert.False((await service.GetAsync(SeedIds.CppLesson1, CancellationToken.None)).IsCompleted);
-        Assert.False((await service.CompleteAsync(SeedIds.CppLesson1, CancellationToken.None)).Completed);
+        var result = await service.CompleteAsync(SeedIds.CppLesson1, CancellationToken.None);
+
+        Assert.True(result.Completed);
+        Assert.True((await service.GetAsync(SeedIds.CppLesson1, CancellationToken.None)).IsCompleted);
+        Assert.Equal(SeedIds.CppLesson2, (await service.GetAsync(SeedIds.CppLesson2, CancellationToken.None)).Id);
     }
 
     [Fact]
-    public async Task Complete_WritesProgressOnce_WhenLessonHasNoProblem()
+    public async Task Complete_WritesProgressOnce_WhenCalledTwice()
     {
         await using var db = await TestDb.CreateSeededAsync();
         await EnrollAsync(db, SeedIds.Learner, PythonCourse);

@@ -14,7 +14,7 @@ npm run build   # build production vào dist/
 
 ## Cấu hình
 
-Tạo `.env` từ `.env.example`. Chạy với backend local thì giữ `VITE_USE_MOCK=false` và `VITE_PROXY_TARGET=http://localhost:5000`. Không đưa bí mật nào vào biến `VITE_*`: mọi biến này đều lộ ra trình duyệt.
+Tạo `.env` từ `.env.example`. Chạy với backend local thì giữ `VITE_PROXY_TARGET=http://localhost:5000`. Không đưa bí mật nào vào biến `VITE_*`: mọi biến này đều lộ ra trình duyệt.
 
 ## Hợp đồng API
 

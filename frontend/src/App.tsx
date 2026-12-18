@@ -1,6 +1,9 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
+
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiError } from '@/api/mockEngine';
+import { ApiError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -11,10 +14,6 @@ import { RegisterPage } from '@/pages/RegisterPage';
 import { CoursesPage } from '@/pages/CoursesPage';
 import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
-import { ProblemsPage } from '@/pages/ProblemsPage';
-import { ProblemDetailPage } from '@/pages/ProblemDetailPage';
-import { SubmissionsPage } from '@/pages/SubmissionsPage';
-import { LeaderboardPage } from '@/pages/LeaderboardPage';
 import { ManagePage } from '@/pages/ManagePage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
@@ -68,24 +67,6 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route path="/problems" element={<ProblemsPage />} />
-                <Route
-                  path="/problems/:code"
-                  element={
-                    <ProtectedRoute>
-                      <ProblemDetailPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/submissions"
-                  element={
-                    <ProtectedRoute>
-                      <SubmissionsPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/leaderboard" element={<LeaderboardPage />} />
                 <Route
                   path="/profile"
                   element={

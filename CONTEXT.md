@@ -2,7 +2,7 @@
 
 Dùng đúng các tên dưới đây trong code, test và tài liệu. Muốn đổi tên một khái niệm thì sửa file này trước.
 
-Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã chốt nhưng chưa code; **sẽ gỡ** = còn từ CodeForge, gỡ ở giai đoạn 3.
+Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã chốt nhưng chưa code.
 
 ## Thuật ngữ
 
@@ -16,24 +16,11 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Từ vựng | `Word` | dự kiến | Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, nếu có), phiên âm, nghĩa, ví dụ. |
 | Thẻ ôn tập | `ReviewCard` | dự kiến | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
 | Đăng ký khóa | `Enrollment` | có | Người học tham gia một khóa. |
-| Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. **Bài học có quiz chỉ tính xong khi đạt quiz** (thay cho quy tắc "có bài nộp AC" của CodeForge). |
+| Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. Hiện tại người học tự đánh dấu xong (`POST /api/lessons/{id}/complete`). Dự kiến: **bài học có quiz chỉ tính xong khi đạt quiz**. |
 | Người học | `Learner` | có | Role mặc định. Học viên **tự đăng ký** tài khoản. |
 | Tác giả | `Author` | có | Được Admin cấp quyền. Tạo và sửa khóa học **của chính mình**. |
 | Quản trị | `Admin` | có | Mọi quyền, kể cả sửa nội dung của người khác và cấp quyền Author. |
 | Chủ sở hữu | `OwnerId` | có | Người tạo khóa học. Quyết định ai được sửa. |
-
-### Sẽ gỡ ở giai đoạn 3 (chấm code của CodeForge)
-
-Không dùng các khái niệm này cho tính năng mới, không viết thêm code dựa vào chúng.
-
-| Thuật ngữ | Trong code |
-| --- | --- |
-| Bài tập lập trình | `Problem` |
-| Test | `TestCase`, `SubmissionTestResult` |
-| Bài nộp | `Submission`, `SubmissionStatus` |
-| Kết quả chấm | `Verdict` |
-| Hệ thống chấm | Judge: `IJudgeClient`, `DockerJudgeClient`, `LocalProcessJudgeClient`, `JudgeWorker`, Run |
-| Bình luận bài tập, bảng xếp hạng | `ProblemComment`, Leaderboard (phụ thuộc bài tập và bài nộp) |
 
 ## Quyết định đã chốt
 

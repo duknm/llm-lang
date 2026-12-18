@@ -1,12 +1,14 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: tiến độ chỉ đọc từ LessonProgress; bỏ nhánh "có bài nộp AC" và SolvedProblemIds
+
 using CodeForge.Application.Abstractions;
-using CodeForge.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace CodeForge.Application.Courses;
 
 /// <summary>
-/// Lesson order, completion and sequential locking, shared by the course, lesson and problem services.
-/// Lessons with problems require an AC submission. Theory lessons use manual progress.
+/// Lesson order, completion and sequential locking, shared by the course and lesson services.
+/// A lesson is completed when the learner has a LessonProgress row for it.
 /// </summary>
 public static class CourseOutline
 {
@@ -14,83 +16,47 @@ public static class CourseOutline
         db.Lessons.AsNoTracking()
             .Where(l => l.Chapter.CourseId == courseId)
             .OrderBy(l => l.Chapter.OrderIndex).ThenBy(l => l.Chapter.Id).ThenBy(l => l.OrderIndex).ThenBy(l => l.Id)
-            .Select(l => new OutlineLesson(
-                l.Id,
-                l.ChapterId,
-                l.Title,
-                l.VideoUrl,
-                l.ProblemId,
-                l.Problem != null ? l.Problem.Code : null,
-                l.Problem != null ? l.Problem.Title : null,
-                l.OrderIndex))
+            .Select(l => new OutlineLesson(l.Id, l.ChapterId, l.Title, l.VideoUrl, l.OrderIndex))
             .ToListAsync(ct);
 
-    /// <summary>Problem ids the user has solved (at least one finished AC submission). Empty for guests.</summary>
-    public static IQueryable<Guid> SolvedProblemIds(IAppDbContext db, Guid? userId) =>
-        db.Submissions
-            .Where(s => userId != null && s.UserId == userId && s.Status == SubmissionStatus.Done && s.Verdict == Verdict.AC)
-            .Select(s => s.ProblemId);
-
     public static async Task<HashSet<Guid>> GetCompletedLessonIdsAsync(
-        IAppDbContext db,
-        Guid? userId,
-        IReadOnlyCollection<(Guid LessonId, Guid? ProblemId)> lessons,
-        CancellationToken ct)
+        IAppDbContext db, Guid? userId, IReadOnlyCollection<Guid> lessonIds, CancellationToken ct)
     {
-        if (userId is not { } uid || lessons.Count == 0)
+        if (userId is not { } uid || lessonIds.Count == 0)
             return [];
 
-        var byUser = await GetCompletedLessonIdsByUserAsync(db, [uid], lessons, ct);
+        var byUser = await GetCompletedLessonIdsByUserAsync(db, [uid], lessonIds, ct);
         return byUser[uid];
     }
 
+    public static Task<HashSet<Guid>> GetCompletedLessonIdsAsync(
+        IAppDbContext db, Guid? userId, IReadOnlyList<OutlineLesson> lessons, CancellationToken ct) =>
+        GetCompletedLessonIdsAsync(db, userId, lessons.Select(l => l.Id).ToList(), ct);
+
     /// <summary>
-    /// Completed lessons for many users at once, in at most two queries (no query per user).
+    /// Completed lessons for many users at once, in one query (no query per user).
     /// Every requested user has an entry, possibly empty.
     /// </summary>
     public static async Task<Dictionary<Guid, HashSet<Guid>>> GetCompletedLessonIdsByUserAsync(
         IAppDbContext db,
         IReadOnlyCollection<Guid> userIds,
-        IReadOnlyCollection<(Guid LessonId, Guid? ProblemId)> lessons,
+        IReadOnlyCollection<Guid> lessonIds,
         CancellationToken ct)
     {
         var result = userIds.Distinct().ToDictionary(id => id, _ => new HashSet<Guid>());
-        if (result.Count == 0 || lessons.Count == 0)
+        if (result.Count == 0 || lessonIds.Count == 0)
             return result;
 
         var uids = result.Keys.ToList();
-        var theoryLessonIds = lessons.Where(l => l.ProblemId == null).Select(l => l.LessonId).ToList();
-        var problemIds = lessons.Where(l => l.ProblemId.HasValue).Select(l => l.ProblemId!.Value).Distinct().ToList();
-
-        if (theoryLessonIds.Count > 0)
-        {
-            var completed = await db.LessonProgress.AsNoTracking()
-                .Where(p => uids.Contains(p.UserId) && theoryLessonIds.Contains(p.LessonId))
-                .Select(p => new { p.UserId, p.LessonId })
-                .ToListAsync(ct);
-            foreach (var row in completed)
-                result[row.UserId].Add(row.LessonId);
-        }
-
-        if (problemIds.Count > 0)
-        {
-            var solved = await db.Submissions.AsNoTracking()
-                .Where(s => uids.Contains(s.UserId) && s.Status == SubmissionStatus.Done && s.Verdict == Verdict.AC
-                    && problemIds.Contains(s.ProblemId))
-                .Select(s => new { s.UserId, s.ProblemId })
-                .Distinct()
-                .ToListAsync(ct);
-            var lessonsByProblem = lessons.Where(l => l.ProblemId.HasValue).ToLookup(l => l.ProblemId!.Value, l => l.LessonId);
-            foreach (var row in solved)
-                result[row.UserId].UnionWith(lessonsByProblem[row.ProblemId]);
-        }
+        var completed = await db.LessonProgress.AsNoTracking()
+            .Where(p => uids.Contains(p.UserId) && lessonIds.Contains(p.LessonId))
+            .Select(p => new { p.UserId, p.LessonId })
+            .ToListAsync(ct);
+        foreach (var row in completed)
+            result[row.UserId].Add(row.LessonId);
 
         return result;
     }
-
-    public static Task<HashSet<Guid>> GetCompletedLessonIdsAsync(
-        IAppDbContext db, Guid? userId, IReadOnlyList<OutlineLesson> lessons, CancellationToken ct) =>
-        GetCompletedLessonIdsAsync(db, userId, lessons.Select(l => (l.Id, l.ProblemId)).ToList(), ct);
 
     /// <summary>With sequential lock, every lesson after the first incomplete one is locked.</summary>
     public static HashSet<Guid> GetLockedLessonIds(IReadOnlyList<OutlineLesson> lessons, IReadOnlySet<Guid> completed)

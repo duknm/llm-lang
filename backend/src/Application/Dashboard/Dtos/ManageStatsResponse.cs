@@ -1,4 +1,5 @@
-using CodeForge.Application.Users.Dtos;
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ số liệu bài tập, test, bài nộp, verdict, ngôn ngữ lập trình
 
 namespace CodeForge.Application.Dashboard.Dtos;
 
@@ -10,11 +11,4 @@ public record ManageStatsResponse(
     int TotalAuthors,
     int PublishedCourses,
     int DraftCourses,
-    int TotalLessons,
-    int TotalProblems,
-    int TotalTestCases,
-    int TotalSubmissions,
-    int AcRatePercent,
-    VerdictCounts VerdictBreakdown,
-    LanguageCounts LanguageBreakdown,
-    IReadOnlyList<ProblemStatItem> ProblemStats);
+    int TotalLessons);

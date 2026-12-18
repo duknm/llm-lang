@@ -10,7 +10,6 @@
 !**/.env.example
 
 # Test & Debug Artifacts
-**/playwright-report/
 **/test-results/
 *.log
 *.tsbuildinfo

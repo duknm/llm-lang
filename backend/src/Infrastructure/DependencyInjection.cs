@@ -1,5 +1,7 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ đăng ký IJudgeClient (Docker / LocalProcess)
+
 using CodeForge.Application.Abstractions;
-using CodeForge.Infrastructure.Judging;
 using CodeForge.Infrastructure.Persistence;
 using CodeForge.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
@@ -23,11 +25,6 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<DbSeeder>();
-
-        if (string.Equals(config["Judge:Provider"], "LocalProcess", StringComparison.OrdinalIgnoreCase))
-            services.AddSingleton<IJudgeClient, LocalProcessJudgeClient>();
-        else
-            services.AddSingleton<IJudgeClient, DockerJudgeClient>();
 
         return services;
     }

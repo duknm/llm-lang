@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ DbSet và enum conversion của bài tập, bài nộp, bình luận
+
 using CodeForge.Application.Abstractions;
 using CodeForge.Domain.Entities;
 using CodeForge.Domain.Enums;
@@ -12,27 +15,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<Chapter> Chapters => Set<Chapter>();
     public DbSet<Lesson> Lessons => Set<Lesson>();
-    public DbSet<Problem> Problems => Set<Problem>();
-    public DbSet<TestCase> TestCases => Set<TestCase>();
-    public DbSet<Submission> Submissions => Set<Submission>();
-    public DbSet<SubmissionTestResult> SubmissionTestResults => Set<SubmissionTestResult>();
     public DbSet<LessonProgress> LessonProgress => Set<LessonProgress>();
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
-    public DbSet<ProblemComment> ProblemComments => Set<ProblemComment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-    /// <summary>Enums are stored as their names, e.g. "Published", "AC".</summary>
+    /// <summary>Enums are stored as their names, e.g. "Published", "Learner".</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         builder.Properties<UserRole>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<CourseStatus>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<CourseLevel>().HaveConversion<string>().HaveMaxLength(20);
-        builder.Properties<Difficulty>().HaveConversion<string>().HaveMaxLength(20);
-        builder.Properties<SubmissionStatus>().HaveConversion<string>().HaveMaxLength(20);
-        builder.Properties<Verdict>().HaveConversion<string>().HaveMaxLength(10);
-        builder.Properties<ProgrammingLanguage>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     /// <summary>Fills CreatedAt (when not set, so seed data keeps its dates) and UpdatedAt in UTC.</summary>

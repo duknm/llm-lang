@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bài đầu tính xong bằng LessonProgress thay cho bài nộp AC
+
 using CodeForge.Application.Common.Exceptions;
 using CodeForge.Application.Courses;
 using CodeForge.Application.Tests.TestSupport;
@@ -39,7 +42,7 @@ public class CourseServiceTests
     public async Task GetBySlug_LocksLessonsAfterFirstIncomplete_WhenSequentialLock()
     {
         await using var db = await TestDb.CreateSeededAsync();
-        await TestDb.AddAcceptedSubmissionAsync(db, SeedIds.Learner, SeedIds.HelloProblem);
+        await TestDb.AddProgressAsync(db, SeedIds.Learner, SeedIds.CppLesson1);
 
         var course = await new CourseService(db, FakeCurrentUser.Learner).GetBySlugAsync(SeedIds.CppCourseSlug, CancellationToken.None);
         var lessons = course.Chapters.SelectMany(ch => ch.Lessons).ToList();
