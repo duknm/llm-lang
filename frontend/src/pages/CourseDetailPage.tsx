@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ link và nút làm bài tập trong danh sách bài học
+
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -5,7 +8,6 @@ import {
   BookOpen,
   CheckCircle2,
   Circle,
-  Code2,
   Lock,
   PlayCircle,
   Sparkles,
@@ -203,7 +205,6 @@ export function CourseDetailPage() {
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {chapter.lessons.map((lesson) => {
                   const requiresEnrollment = !canAccessLessons;
-                  const blocked = requiresEnrollment || lesson.isLocked;
                   const isCurrentUpNext = canAccessLessons && currentTargetLesson?.id === lesson.id;
                   return (
                     <div
@@ -262,19 +263,6 @@ export function CourseDetailPage() {
                                 <Video className="w-3 h-3" /> Video bài giảng
                               </span>
                             )}
-                            {lesson.problemCode && !blocked && (
-                              <Link
-                                to={`/problems/${lesson.problemCode}?lesson=${lesson.id}`}
-                                className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-                              >
-                                <Code2 className="w-3 h-3" /> Bài tập: {lesson.problemCode}
-                              </Link>
-                            )}
-                            {lesson.problemCode && requiresEnrollment && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                                <Code2 className="w-3 h-3" /> Bài tập: {lesson.problemCode}
-                              </span>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -292,14 +280,6 @@ export function CourseDetailPage() {
                           </Button>
                         ) : (
                           <>
-                            {lesson.problemCode && (
-                              <Link to={`/problems/${lesson.problemCode}?lesson=${lesson.id}`}>
-                                <Button variant="outline" size="sm">
-                                  <Code2 className="w-3.5 h-3.5" />
-                                  Làm bài {lesson.problemCode}
-                                </Button>
-                              </Link>
-                            )}
                             <Link to={`/lessons/${lesson.id}`}>
                               <Button variant={isCurrentUpNext ? 'primary' : 'secondary'} size="sm">
                                 {isCurrentUpNext ? 'Học tiếp' : 'Đọc bài'}

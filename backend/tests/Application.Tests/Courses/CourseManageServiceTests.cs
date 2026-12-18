@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: UpsertLessonRequest không còn ProblemId
+
 using CodeForge.Application.Common.Exceptions;
 using CodeForge.Application.Courses;
 using CodeForge.Application.Courses.Dtos;
@@ -25,7 +28,7 @@ public class CourseManageServiceTests
 
         await service.SaveCourseAsync(course.Id, request with { Title = "Loops updated" }, ct);
         var chapterId = await service.SaveChapterAsync(null, new(course.Id, "First chapter", 1), ct);
-        var lesson = new UpsertLessonRequest(chapterId, "First lesson", "# Lesson", null, SeedIds.Sum2Problem, 1);
+        var lesson = new UpsertLessonRequest(chapterId, "First lesson", "# Lesson", null, 1);
         var lessonId = await service.SaveLessonAsync(null, lesson, ct);
         await service.SaveChapterAsync(chapterId, new(course.Id, "Updated chapter", 1), ct);
         await service.SaveLessonAsync(lessonId, lesson with { Title = "Updated lesson" }, ct);
@@ -51,7 +54,7 @@ public class CourseManageServiceTests
 
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAsync(SeedIds.CppCourse, ct));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.SaveLessonAsync(
-            SeedIds.CppLesson1, new(chapterId, "Moved lesson", "", null, null, 1), ct));
+            SeedIds.CppLesson1, new(chapterId, "Moved lesson", "", null, 1), ct));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.DeleteCourseAsync(SeedIds.CppCourse, ct));
 
         var demoted = new FakeCurrentUser(author.Id, UserRole.Learner);

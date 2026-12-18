@@ -1,30 +1,27 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ menu Bài tập / Lịch sử nộp / Xếp hạng, nút chuyển Mock/Live và nút khôi phục dữ liệu mẫu
+
 /**
  * Khung bố cục chung toàn trang (Navbar + Nội dung chính + Footer):
  * - Tự động ẩn/hiện mục "Quản lý nội dung" (Author/Admin) và "Cấp quyền" (chỉ Admin) theo role.
- * - Hỗ trợ chuyển đổi giao diện Sáng/Tối (Light/Dark mode), chuyển chế độ Mock/Live API và menu di động.
+ * - Hỗ trợ chuyển đổi giao diện Sáng/Tối (Light/Dark mode) và menu di động.
  */
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Code2,
-  Database,
   FolderKanban,
-  History,
   LogOut,
   Menu,
   Moon,
-  RotateCcw,
   ShieldCheck,
   Sun,
-  Trophy,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import { canSwitchApiMode, isMockMode, setApiMode, setStoredToken } from '@/api/client';
-import { resetMockDb } from '@/api/mockEngine';
 import { Button, RoleBadge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
@@ -32,8 +29,6 @@ export function AppLayout() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const mock = isMockMode();
-  const allowApiSwitch = canSwitchApiMode();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const canManage = user?.role === 'Author' || user?.role === 'Admin';
@@ -46,20 +41,6 @@ export function AppLayout() {
         ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
     );
-
-  const handleToggleApiMode = () => {
-    const next = mock ? 'live' : 'mock';
-    setStoredToken(null);
-    setApiMode(next);
-    window.location.reload();
-  };
-
-  const handleResetDemo = () => {
-    if (window.confirm('Khôi phục dữ liệu mẫu ban đầu (2 khóa học, 7 bài tập, bảng xếp hạng)?')) {
-      resetMockDb();
-      window.location.reload();
-    }
-  };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
@@ -80,20 +61,6 @@ export function AppLayout() {
                 <BookOpen className="w-4 h-4" />
                 Khóa học
               </NavLink>
-              <NavLink to="/problems" className={navClass}>
-                <Code2 className="w-4 h-4" />
-                Bài tập
-              </NavLink>
-              {user && (
-                <NavLink to="/submissions" className={navClass}>
-                  <History className="w-4 h-4" />
-                  Lịch sử nộp
-                </NavLink>
-              )}
-              <NavLink to="/leaderboard" className={navClass}>
-                <Trophy className="w-4 h-4" />
-                Xếp hạng
-              </NavLink>
               {canManage && (
                 <NavLink to="/manage" className={navClass}>
                   <FolderKanban className="w-4 h-4" />
@@ -110,32 +77,6 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-2">
-            {allowApiSwitch && (
-              <button
-                onClick={handleToggleApiMode}
-                title="Bấm để chuyển đổi giữa Mock API (chạy độc lập) và Live API (.NET Backend)"
-                className={cn(
-                  'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
-                  mock
-                    ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
-                )}
-              >
-                <Database className="w-3.5 h-3.5" />
-                {mock ? 'Mock API' : 'Live API'}
-              </button>
-            )}
-
-            {allowApiSwitch && mock && (
-              <button
-                onClick={handleResetDemo}
-                title="Khôi phục dữ liệu mẫu ban đầu"
-                className="hidden sm:inline-flex p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            )}
-
             <button
               onClick={toggleTheme}
               title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
@@ -149,7 +90,7 @@ export function AppLayout() {
                 <Link
                   to="/profile"
                   className="hidden sm:flex flex-col items-end leading-tight hover:opacity-80 transition-opacity"
-                  title="Xem hồ sơ cá nhân & thống kê AC"
+                  title="Xem hồ sơ cá nhân"
                 >
                   <span className="max-w-28 truncate text-xs font-semibold text-slate-900 dark:text-slate-100 xl:max-w-40">
                     {user.displayName}
@@ -200,17 +141,6 @@ export function AppLayout() {
             <NavLink to="/courses" className={navClass} onClick={() => setMobileMenuOpen(false)}>
               <BookOpen className="w-4 h-4" /> Khóa học
             </NavLink>
-            <NavLink to="/problems" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-              <Code2 className="w-4 h-4" /> Bài tập
-            </NavLink>
-            {user && (
-              <NavLink to="/submissions" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-                <History className="w-4 h-4" /> Lịch sử nộp
-              </NavLink>
-            )}
-            <NavLink to="/leaderboard" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-              <Trophy className="w-4 h-4" /> Xếp hạng
-            </NavLink>
             {user && (
               <NavLink to="/profile" className={navClass} onClick={() => setMobileMenuOpen(false)}>
                 <UserIcon className="w-4 h-4" /> Hồ sơ ({user.displayName})
@@ -235,15 +165,6 @@ export function AppLayout() {
                 Đăng ký
               </NavLink>
             )}
-            {allowApiSwitch && mock && (
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                className={cn(navClass({ isActive: false }), 'sm:hidden')}
-              >
-                <RotateCcw className="w-4 h-4" /> Khôi phục dữ liệu mẫu
-              </button>
-            )}
           </div>
         )}
       </header>
@@ -254,8 +175,8 @@ export function AppLayout() {
 
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>CodeForge — Nền tảng học lập trình trực tuyến &amp; Chấm bài tự động (Đồ án I - HUST)</span>
-          <span>ASP.NET Core 10 · React + TypeScript · Monaco · Docker Judge</span>
+          <span>CodeForge — Nền tảng học trực tuyến</span>
+          <span>ASP.NET Core 10 · React + TypeScript</span>
         </div>
       </footer>
     </div>

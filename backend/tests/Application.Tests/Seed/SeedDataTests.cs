@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ đếm bài tập và test
+
 using CodeForge.Application.Tests.TestSupport;
 using CodeForge.Domain.Entities;
 using CodeForge.Infrastructure.Persistence.Seed;
@@ -23,7 +26,7 @@ public class SeedDataTests
     }
 
     [Fact]
-    public async Task Seed_LoadsAllFrontendDemoData()
+    public async Task Seed_LoadsAllDemoData()
     {
         await using var db = await TestDb.CreateSeededAsync();
 
@@ -31,7 +34,5 @@ public class SeedDataTests
         Assert.Equal(3, await db.Courses.CountAsync());
         Assert.Equal(6, await db.Chapters.CountAsync());
         Assert.Equal(8, await db.Lessons.CountAsync());
-        Assert.Equal(7, await db.Problems.CountAsync());
-        Assert.Equal(27, await db.TestCases.CountAsync());
     }
 }

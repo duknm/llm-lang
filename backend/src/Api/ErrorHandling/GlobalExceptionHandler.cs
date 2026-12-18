@@ -1,5 +1,7 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ JudgeUnavailableException (gỡ hệ thống chấm code)
+
 using CodeForge.Application.Common.Exceptions;
-using CodeForge.Application.Judging;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,7 +22,6 @@ public class GlobalExceptionHandler(
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Chưa xác thực"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền"),
             ConflictException => (StatusCodes.Status409Conflict, "Dữ liệu bị trùng"),
-            JudgeUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Hệ thống chấm chưa sẵn sàng"),
             _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống"),
         };
 

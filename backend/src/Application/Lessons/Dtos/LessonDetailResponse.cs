@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ ProblemId, ProblemCode, ProblemTitle
+
 namespace CodeForge.Application.Lessons.Dtos;
 
 /// <summary>Matches `LessonDetail` in frontend/src/types/api.ts.</summary>
@@ -12,9 +15,6 @@ public record LessonDetailResponse
     public string Title { get; init; } = string.Empty;
     public string ContentMarkdown { get; init; } = string.Empty;
     public string? VideoUrl { get; init; }
-    public Guid? ProblemId { get; init; }
-    public string? ProblemCode { get; init; }
-    public string? ProblemTitle { get; init; }
     public int OrderIndex { get; init; }
     public bool IsCompleted { get; init; }
     public int LessonPosition { get; init; }

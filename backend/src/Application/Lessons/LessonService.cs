@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bài học luôn tính xong khi người học tự đánh dấu; bỏ nhánh bài tập / bài nộp AC
+
 using CodeForge.Application.Abstractions;
 using CodeForge.Application.Common;
 using CodeForge.Application.Common.Exceptions;
@@ -31,9 +34,6 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
                 l.Title,
                 l.ContentMarkdown,
                 l.VideoUrl,
-                l.ProblemId,
-                ProblemCode = l.Problem != null ? l.Problem.Code : null,
-                ProblemTitle = l.Problem != null ? l.Problem.Title : null,
                 l.OrderIndex,
             })
             .FirstOrDefaultAsync(ct);
@@ -62,9 +62,6 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
             Title = lesson.Title,
             ContentMarkdown = lesson.ContentMarkdown,
             VideoUrl = lesson.VideoUrl,
-            ProblemId = lesson.ProblemId,
-            ProblemCode = lesson.ProblemCode,
-            ProblemTitle = lesson.ProblemTitle,
             OrderIndex = lesson.OrderIndex,
             IsCompleted = completed.Contains(lesson.Id),
             LessonPosition = neighbours.Position,
@@ -76,10 +73,7 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
         };
     }
 
-    /// <summary>
-    /// A lesson with a problem is completed only by an AC submission, so nothing is written here:
-    /// the response just reports whether it is already completed. Other lessons get a LessonProgress row.
-    /// </summary>
+    /// <summary>The learner marks the lesson as done: writes one LessonProgress row (idempotent).</summary>
     public async Task<CompleteLessonResponse> CompleteAsync(Guid id, CancellationToken ct)
     {
         var userId = RequireUserId();
@@ -87,7 +81,7 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
             .Where(l => l.Id == id)
             .Select(l => new
             {
-                l.Id, l.ProblemId, l.Chapter.CourseId, l.Chapter.Course.Status, l.Chapter.Course.OwnerId,
+                l.Id, l.Chapter.CourseId, l.Chapter.Course.Status, l.Chapter.Course.OwnerId,
                 l.Chapter.Course.SequentialLock,
             })
             .FirstOrDefaultAsync(ct);
@@ -106,14 +100,6 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
             EnsureUnlocked(outline, position, completed);
             if (completed.Contains(lesson.Id))
                 return new CompleteLessonResponse(true);
-            if (lesson.ProblemId.HasValue)
-                return new CompleteLessonResponse(false);
-        }
-
-        if (lesson.ProblemId is { } problemId)
-        {
-            var solved = await CourseOutline.SolvedProblemIds(db, userId).AnyAsync(p => p == problemId, ct);
-            return new CompleteLessonResponse(solved);
         }
 
         var exists = await db.LessonProgress.AnyAsync(p => p.UserId == userId && p.LessonId == id, ct);

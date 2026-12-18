@@ -1,8 +1,10 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: gỡ isMockMode; đăng nhập nhanh chỉ hiện khi chạy dev
+
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Code2, Sparkles } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { isMockMode } from '@/api/client';
 import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
 
 const DEMO_ACCOUNTS = [
@@ -126,13 +128,11 @@ export function LoginPage() {
         </p>
       </Card>
 
-      {(isMockMode() || import.meta.env.DEV) && (
+      {import.meta.env.DEV && (
         <Card className="mt-5 p-4 bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200/80 dark:border-indigo-900/60">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 mb-2.5">
             <Sparkles className="w-3.5 h-3.5" />
-            {isMockMode()
-              ? 'Đăng nhập nhanh kịch bản Demo (1-Click)'
-              : 'Đăng nhập nhanh tài khoản Seed (Backend Development DB)'}
+            Đăng nhập nhanh tài khoản Seed (Backend Development DB)
           </div>
           <div className="space-y-2">
             {DEMO_ACCOUNTS.map((acc) => (

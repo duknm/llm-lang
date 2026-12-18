@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ LastSubmission (bài nộp gần nhất)
+
 namespace CodeForge.Application.Courses.Dtos;
 
 /// <summary>Matches `CourseLearnerProgress` in frontend/src/types/api.ts.</summary>
@@ -8,5 +11,4 @@ public record CourseLearnerResponse(
     DateTime EnrolledAt,
     int CompletedLessons,
     int TotalLessons,
-    int ProgressPercent,
-    LearnerLastSubmission? LastSubmission);
+    int ProgressPercent);

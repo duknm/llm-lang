@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ quan hệ Lesson → Problem
+
 using CodeForge.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,6 +16,5 @@ public class LessonConfiguration : IEntityTypeConfiguration<Lesson>
         builder.Property(l => l.VideoUrl).HasMaxLength(500);
 
         builder.HasOne(l => l.Chapter).WithMany(c => c.Lessons).HasForeignKey(l => l.ChapterId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne(l => l.Problem).WithMany().HasForeignKey(l => l.ProblemId).OnDelete(DeleteBehavior.SetNull);
     }
 }

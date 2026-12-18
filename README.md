@@ -55,7 +55,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 npm run dev
 ```
 
-Trong `frontend/.env`, giữ `VITE_USE_MOCK=false` và `VITE_PROXY_TARGET=http://localhost:5000` để Vite chuyển các yêu cầu `/api` sang backend. Mở [http://localhost:5173](http://localhost:5173).
+Trong `frontend/.env`, giữ `VITE_PROXY_TARGET=http://localhost:5000` để Vite chuyển các yêu cầu `/api` sang backend. Mở [http://localhost:5173](http://localhost:5173).
 
 ## Kiểm thử
 

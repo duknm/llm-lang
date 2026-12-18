@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ thông báo lỗi của bài tập, lời giải, bình luận
+
 namespace CodeForge.Application.Common;
 
 /// <summary>User-facing error messages (Vietnamese).</summary>
@@ -12,13 +15,6 @@ public static class ErrorMessages
     public const string CourseNotFound = "Không tìm thấy khóa học.";
     public const string CourseNotEnrolled = "Bạn cần đăng ký khóa học trước khi học bài này.";
     public const string LessonNotFound = "Không tìm thấy bài học.";
-    public const string ProblemNotFound = "Không tìm thấy bài tập.";
-
-    public const string EditorialNotFound = "Bài tập này chưa có lời giải.";
-    public const string EditorialLocked = "Bạn cần nộp bài đạt kết quả AC trước khi xem lời giải chi tiết của bài này.";
-
-    public const string CommentNotFound = "Không tìm thấy bình luận.";
-    public const string CommentDeleteForbidden = "Bạn không có quyền xóa bình luận này.";
 
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
 

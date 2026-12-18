@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-18: bỏ nạp bài tập và test
+
 using CodeForge.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,11 +24,9 @@ public class DbSeeder(AppDbContext db, IPasswordHasher<User> hasher, ILogger<DbS
 
         db.Courses.AddRange(SeedData.Courses());
         db.Chapters.AddRange(SeedData.Chapters());
-        db.Problems.AddRange(SeedData.Problems());
         db.Lessons.AddRange(SeedData.Lessons());
-        db.TestCases.AddRange(SeedData.TestCases());
 
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded demo data: users, courses, chapters, lessons, problems, test cases.");
+        logger.LogInformation("Seeded demo data: users, courses, chapters, lessons.");
     }
 }
