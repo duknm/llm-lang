@@ -2,39 +2,50 @@
 
 Dùng đúng các tên dưới đây trong code, test và tài liệu. Muốn đổi tên một khái niệm thì sửa file này trước.
 
+Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã chốt nhưng chưa code; **sẽ gỡ** = còn từ CodeForge, gỡ ở giai đoạn 3.
+
 ## Thuật ngữ
 
-| Thuật ngữ | Trong code | Nghĩa |
-| --- | --- | --- |
-| Khóa học | `Course` | Một lộ trình học, gồm nhiều chương. Có chủ sở hữu (`OwnerId`) và trạng thái `Draft` / `Published`. |
-| Chương | `Chapter` | Nhóm bài học trong một khóa, có thứ tự (`OrderIndex`). |
-| Bài học | `Lesson` | Nội dung Markdown, có thể kèm video và gắn tối đa một bài tập. |
-| Bài tập | `Problem` | Đề bài chấm tự động. Có mã ngắn dễ đọc (`Code`, vd `SUM2`), giới hạn thời gian (ms) và bộ nhớ (KB). |
-| Test | `TestCase` | Một cặp input / output mong đợi. `IsSample = true` thì hiện trong đề; còn lại là **test ẩn**. |
-| Chạy thử | Run | Chạy code với input người học tự nhập. **Không lưu DB, không tính điểm.** |
-| Bài nộp | `Submission` | Một lần nộp code để chấm với toàn bộ test. Luôn được lưu lại. |
-| Trạng thái bài nộp | `SubmissionStatus` | `Pending` → `Judging` → `Done`. Chỉ đi một chiều. |
-| Kết quả | `Verdict` | `AC`, `WA`, `TLE`, `MLE`, `RE`, `CE`, `IE` (lỗi hệ thống chấm, không phải lỗi của người học). |
-| Người học | `Learner` | Role mặc định khi đăng ký. |
-| Tác giả | `Author` | Được Admin cấp quyền. Tạo và sửa nội dung **của chính mình**. |
-| Quản trị | `Admin` | Mọi quyền, kể cả sửa nội dung của người khác và cấp quyền Author. |
-| Chủ sở hữu | `OwnerId` | Người tạo khóa học / bài tập. Quyết định ai được sửa. |
-| Tiến độ | `LessonProgress` | Bài học đã hoàn thành. Bài học có gắn bài tập thì chỉ tính xong khi có bài nộp `AC`. |
-| Đăng ký khóa | `Enrollment` | Người học tham gia một khóa (P1). |
-| Bình luận | `ProblemComment` | Thảo luận một cấp dưới bài tập (P2). Người viết, chủ bài tập hoặc Admin được xóa. |
+| Thuật ngữ | Trong code | Trạng thái | Nghĩa |
+| --- | --- | --- | --- |
+| Ngôn ngữ | `Language` | dự kiến | Một ngôn ngữ để học, là **một dòng dữ liệu** trong bảng `Language` (mã, tên, hệ chữ...). Không viết cứng. Bắt đầu với tiếng Trung (`zh`) và tiếng Anh (`en`). |
+| Khóa học | `Course` | có | Một lộ trình học thuộc một `Language`, gồm nhiều chương. Có chủ sở hữu (`OwnerId`). Code hiện có trạng thái `Draft` / `Published`; dự kiến thêm chế độ **Công khai / Riêng tư** do Author đặt. |
+| Chương | `Chapter` | có | Nhóm bài học trong một khóa, có thứ tự (`OrderIndex`). |
+| Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
+| Bài kiểm tra | `Quiz` | dự kiến | Bộ câu hỏi cuối một bài học, có ngưỡng đạt. Đạt quiz thì bài học tính là xong. |
+| Từ vựng | `Word` | dự kiến | Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, nếu có), phiên âm, nghĩa, ví dụ. |
+| Thẻ ôn tập | `ReviewCard` | dự kiến | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
+| Đăng ký khóa | `Enrollment` | có | Người học tham gia một khóa. |
+| Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. **Bài học có quiz chỉ tính xong khi đạt quiz** (thay cho quy tắc "có bài nộp AC" của CodeForge). |
+| Người học | `Learner` | có | Role mặc định. Học viên **tự đăng ký** tài khoản. |
+| Tác giả | `Author` | có | Được Admin cấp quyền. Tạo và sửa khóa học **của chính mình**. |
+| Quản trị | `Admin` | có | Mọi quyền, kể cả sửa nội dung của người khác và cấp quyền Author. |
+| Chủ sở hữu | `OwnerId` | có | Người tạo khóa học. Quyết định ai được sửa. |
+
+### Sẽ gỡ ở giai đoạn 3 (chấm code của CodeForge)
+
+Không dùng các khái niệm này cho tính năng mới, không viết thêm code dựa vào chúng.
+
+| Thuật ngữ | Trong code |
+| --- | --- |
+| Bài tập lập trình | `Problem` |
+| Test | `TestCase`, `SubmissionTestResult` |
+| Bài nộp | `Submission`, `SubmissionStatus` |
+| Kết quả chấm | `Verdict` |
+| Hệ thống chấm | Judge: `IJudgeClient`, `DockerJudgeClient`, `LocalProcessJudgeClient`, `JudgeWorker`, Run |
+| Bình luận bài tập, bảng xếp hạng | `ProblemComment`, Leaderboard (phụ thuộc bài tập và bài nộp) |
+
+## Quyết định đã chốt
+
+- **Giản thể / phồn thể là hai biến thể chữ của cùng một `Language` (`zh`)**, không phải hai Language. Mỗi `Word` lưu cả hai dạng: `Text` và `TextAlt`. Người học chọn dạng hiển thị trong hồ sơ của mình.
 
 ## Bẫy và quy tắc bất biến
 
-- **Test ẩn không bao giờ rời khỏi server khi người xem không phải chủ bài hoặc Admin.** Mọi DTO trả cho Learner chỉ chứa test có `IsSample = true`. Viết DTO mới thì kiểm tra lại điểm này.
-- **API không bao giờ tự chạy code của người học.** Mọi lần chạy đều đi qua `IJudgeClient`. Bản hiện tại là `DockerJudgeClient`: mỗi lần chấm tạo một container riêng rồi xóa.
-- **Mọi container chấm đều có đủ giới hạn:** không mạng, RAM 256 MB (Java: `-Xmx192m`), tối đa 64 tiến trình, giới hạn thời gian mỗi test, output tối đa 1 MB. Thiếu một giới hạn là lỗ hổng. Thêm ngôn ngữ mới thì kiểm tra lại đủ danh sách này.
-- **Container luôn bị xóa**, kể cả khi chấm lỗi hoặc timeout (xóa trong `finally`). Sau một buổi test mà `docker ps -a` còn container chấm sót lại là bug.
-- **Một bài nộp chỉ được chấm một lần.** Worker chuyển `Pending → Judging` bằng một câu update có điều kiện `WHERE Status = Pending`. Không bật retry tự động cho việc chấm.
-- **Verdict tổng** = verdict của test sai **đầu tiên** theo `OrderIndex`, hoặc `AC` nếu qua hết. Gặp `CE` thì dừng, không chạy test nào.
-- **So output:** đổi `\r\n` thành `\n`, bỏ khoảng trắng cuối mỗi dòng và các dòng trống ở cuối, rồi so chính xác. Không bỏ qua chữ hoa / chữ thường.
-- **Đọc verdict từ mã thoát của từng test** (script chấm ghi lại): biên dịch lỗi → `CE`; mã 124 (bị `timeout` ngắt) → `TLE`; mã 137 (bị ngắt vì vượt RAM) → `MLE`; mã khác 0 → `RE`; còn lại so output → `AC` / `WA`. Mã 137 cũng có thể do bị ngắt vì lý do khác, chấp nhận được với đồ án.
-- **Thời gian chạy đo trong container** (script ghi lại thời điểm trước và sau mỗi test), không đo từ phía API, vì thời gian mở container không phải lỗi của người học.
-- **Lần chấm đầu sau khi khởi động có thể chậm** nếu image chưa có sẵn. Luôn `docker pull` trước, không để lần nộp đầu tiên phải đi tải image.
-- **Giờ trong DB luôn là UTC.** Frontend đổi sang giờ Việt Nam khi hiển thị. Không dựa vào múi giờ của container.
-- **Khóa `Draft` không hiện với Learner**, kể cả khi gọi thẳng API bằng slug.
-- **Bảng xếp hạng:** đếm số bài **khác nhau** đã AC (nộp AC 5 lần một bài vẫn tính 1). Bằng điểm thì ai đạt AC cuối cùng sớm hơn đứng trên.
+- **Không viết cứng ngôn ngữ.** Không `enum`, `switch` hay `if` theo mã ngôn ngữ. Thêm ngôn ngữ thứ 3 đến thứ 20 chỉ là thêm dữ liệu.
+- **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`.
+- **`ReviewCard` là dữ liệu của từng người.** Không bao giờ trả thẻ ôn của người này cho người khác, kể cả Author của khóa học.
+- **Giờ trong DB luôn là UTC**, kể cả hạn ôn của FSRS. Frontend đổi sang giờ địa phương khi hiển thị.
+- **Khóa `Draft` / Riêng tư không hiện với người không có quyền**, kể cả khi gọi thẳng API bằng slug: trả 404, không trả 403.
+- **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.
+- **Tiến độ chỉ ghi khi đạt quiz**, kiểm tra ở backend. Frontend gửi "đã xong" không đủ để ghi tiến độ cho bài có quiz.
+- **Gemini API (nếu có) chỉ gọi từ backend.** Key không bao giờ ra frontend.
