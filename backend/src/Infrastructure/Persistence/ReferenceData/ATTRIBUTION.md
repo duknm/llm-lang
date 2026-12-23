@@ -8,20 +8,31 @@
 | Commit | `7ac65bf1a6387d35f1ade478906172a19311c7f9` |
 | Lấy phần nào | Các mục có nhãn `newest-1` (nguồn ghi là danh sách theo đề cương 2026): **294 mục** |
 | Giấy phép của nguồn | MIT, toàn văn ở cuối file |
-| Nghĩa tiếng Anh, pinyin, chữ phồn thể, lượng từ | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Nghĩa tiếng Anh, pinyin, chữ phồn thể, lượng từ | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) do MDBG phát hành, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-Vì chứa nội dung từ CC-CEDICT, `hsk3-2026-1.json` được phân phối theo **CC BY-SA 4.0**. Trang Ôn tập có dòng ghi công CC-CEDICT; giữ dòng này khi sửa giao diện.
+Vì chứa nội dung đã chỉnh sửa từ CC-CEDICT và nghĩa tiếng Việt soạn có tham khảo CVDICT, `hsk3-2026-1.json` được phân phối theo **CC BY-SA 4.0**. Trang Ôn tập có dòng ghi công CC-CEDICT và CVDICT; giữ dòng này khi sửa giao diện.
 
 Đề cương thường được nhắc tới với 300 từ, còn nguồn có 294 mục chữ khác nhau. File chỉ chứa những gì nguồn có, không tự thêm.
 
+### Nghĩa tiếng Việt
+
+| | |
+| --- | --- |
+| File soạn | `scripts/hsk3-2026-1.vi.tsv` (mỗi từ một dòng: chữ, pinyin, nghĩa), được script gộp vào `meaningVi` |
+| Nguồn tham khảo | [CVDICT](https://github.com/ph0ngp/CVDICT), tác giả Phong Phan, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). CVDICT dịch từ CC-CEDICT |
+| Commit | `c379d909e308343a247e51619f7839a2060a271c` |
+| Giấy phép của file soạn | CC BY-SA 4.0 |
+
+Nghĩa **đã được viết lại**, có **AI hỗ trợ**, không chép nguyên CVDICT: rút còn 1 đến 3 nghĩa hay gặp ở HSK 1, chọn theo âm của từ trong bộ, thêm ghi chú để phân biệt các từ gần nghĩa. Lỗi nếu có là của bản viết lại, không phải của CVDICT. Repo không chứa file CVDICT.
+
 ### Đã thay đổi gì so với nguồn
 
-File do `scripts/build-hsk-word-list.mjs` sinh ra. Muốn sửa thì sửa script rồi chạy lại, không sửa tay.
+File do `scripts/build-hsk-word-list.mjs` sinh ra, không sửa tay. Sửa nghĩa tiếng Việt thì sửa `scripts/hsk3-2026-1.vi.tsv`, sửa phần khác thì sửa script, rồi chạy lại script (cần mạng để tải nguồn).
 
 - Chỉ giữ cấp `newest-1`, xếp theo tần suất (từ hay gặp trước), bỏ bộ thủ và các kiểu phiên âm khác pinyin.
 - `textAlt` là `null` khi chữ phồn thể giống hệt chữ giản thể (你, 年, 玩, 回...).
 - Mỗi mục chỉ giữ **một** dạng. Bỏ họ người, dị thể và dạng chỉ trỏ sang từ khác ("used in...", "see..."); mục nào vẫn còn nhiều âm thì chọn theo bảng `READINGS` trong script.
-- Không có nghĩa tiếng Việt: `MeaningVi` để trống trong DB và sẽ bổ sung sau.
+- Thêm `meaningVi`, xem mục Nghĩa tiếng Việt ở trên.
 
 ### Lý do chọn âm
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: WordItem thêm MeaningVi
 // 2026-12-23: tạo file
 
 using System.Text.Json;
@@ -19,7 +20,8 @@ public record ReferenceDataSet(
     public record WordListItem(
         string Code, string LanguageCode, string Name, string Description, int OrderIndex, IReadOnlyList<WordItem> Words);
 
-    public record WordItem(string Text, string? TextAlt, string? Reading, Domain.Entities.WordExtra Extra);
+    public record WordItem(
+        string Text, string? TextAlt, string? Reading, Domain.Entities.WordExtra Extra, string? MeaningVi = null);
 
     /// <summary>Every embedded JSON file other than languages.json is a word list.</summary>
     public static ReferenceDataSet ReadEmbedded()

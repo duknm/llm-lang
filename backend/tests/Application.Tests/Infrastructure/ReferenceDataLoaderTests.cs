@@ -1,9 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm test MeaningVi (đủ 294 nghĩa, điền, cập nhật, giữ, không ghi lại, thẻ ôn giữ nguyên)
 // 2026-12-23: thêm test thứ tự chèn theo khóa và thử lại khi trùng khóa, deadlock
 // 2026-12-23: tạo file
 
+using System.Text.Json;
 using Llm.Application.Tests.TestSupport;
 using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Llm.Infrastructure.Persistence;
 using Llm.Infrastructure.Persistence.ReferenceData;
 using Microsoft.EntityFrameworkCore;
@@ -24,12 +27,23 @@ public class ReferenceDataLoaderTests
         db.ChangeTracker.Clear();
     }
 
+    /// <summary>Loads the data and returns how many rows were written.</summary>
+    private static async Task<int> LoadAndCountChangesAsync(AppDbContext db, ReferenceDataSet data)
+    {
+        var written = 0;
+        void Count(object? sender, SavedChangesEventArgs e) => written += e.EntitiesSavedCount;
+        db.SavedChanges += Count;
+        await LoadAsync(db, data);
+        db.SavedChanges -= Count;
+        return written;
+    }
+
     private static ReferenceDataSet Data(params ReferenceDataSet.WordItem[] words) => new(
         [new("zh", "Tiếng Trung", "中文", "ltr", "sans-serif", "zh-CN", true)],
         [new("test", "zh", "Bộ thử", "", 1, words)]);
 
-    private static ReferenceDataSet.WordItem Word(string text, string? textAlt, string? reading, string meaning = "x") =>
-        new(text, textAlt, reading, new WordExtra { MeaningsEn = [meaning] });
+    private static ReferenceDataSet.WordItem Word(string text, string? textAlt, string? reading, string meaning = "x", string? meaningVi = null) =>
+        new(text, textAlt, reading, new WordExtra { MeaningsEn = [meaning] }, meaningVi);
 
     [Fact]
     public void EmbeddedData_HasTwoLanguagesAndTheWholeHskList_WithoutDuplicates()
@@ -46,6 +60,8 @@ public class ReferenceDataLoaderTests
         {
             Assert.False(string.IsNullOrWhiteSpace(w.Reading));
             Assert.NotEmpty(w.Extra.MeaningsEn);
+            Assert.False(string.IsNullOrWhiteSpace(w.MeaningVi), $"{w.Text} has no Vietnamese meaning");
+            Assert.True(w.MeaningVi.EnumerateRunes().Count() <= 80, $"{w.Text} has a meaning over 80 characters");
         });
     }
 
@@ -154,8 +170,11 @@ public class ReferenceDataLoaderTests
         }
     }
 
-    [Fact]
-    public async Task Load_UpdatesExtra_ButKeepsMeaningViAndIsActive()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Load_UpdatesExtra_ButKeepsIsActive_AndMeaningViWhenTheSourceHasNone(string? sourceMeaningVi)
     {
         await using var db = TestDb.CreateEmpty();
         await LoadAsync(db, Data(Word("爱", "愛", "ài", "old")));
@@ -163,11 +182,98 @@ public class ReferenceDataLoaderTests
         (await db.Languages.SingleAsync()).IsActive = false;
         await db.SaveChangesAsync();
 
-        await LoadAsync(db, Data(Word("爱", "愛", "ài", "new")));
+        await LoadAsync(db, Data(Word("爱", "愛", "ài", "new", sourceMeaningVi)));
 
         var word = await db.Words.SingleAsync();
         Assert.Equal("yêu", word.MeaningVi);
         Assert.Equal(["new"], word.Extra.MeaningsEn);
         Assert.False((await db.Languages.SingleAsync()).IsActive);
+    }
+
+    [Fact]
+    public async Task Load_FillsMeaningVi_InADatabaseLoadedBeforeTheMeaningsExisted_ThenWritesNothing()
+    {
+        await using var db = TestDb.CreateEmpty();
+        var data = ReferenceDataSet.ReadEmbedded();
+        var withoutMeanings = data with
+        {
+            WordLists = [.. data.WordLists.Select(l => l with { Words = [.. l.Words.Select(w => w with { MeaningVi = null })] })],
+        };
+        await LoadAsync(db, withoutMeanings);
+        Assert.Equal(294, await db.Words.CountAsync(w => w.MeaningVi == null));
+
+        Assert.Equal(294, await LoadAndCountChangesAsync(db, data));
+        Assert.Equal(294, await db.Words.CountAsync());
+        Assert.False(await db.Words.AnyAsync(w => w.MeaningVi == null));
+        Assert.StartsWith("alo", (await db.Words.SingleAsync(w => w.Text == "喂")).MeaningVi);
+
+        Assert.Equal(0, await LoadAndCountChangesAsync(db, data));
+    }
+
+    [Fact]
+    public async Task Load_OverwritesMeaningVi_WhenTheSourceChanges()
+    {
+        await using var db = TestDb.CreateEmpty();
+        await LoadAsync(db, Data(Word("爱", "愛", "ài", meaningVi: "yêu"), Word("书", "書", "shū", meaningVi: "sách")));
+
+        var changes = await LoadAndCountChangesAsync(
+            db, Data(Word("爱", "愛", "ài", meaningVi: "yêu; rất thích"), Word("书", "書", "shū", meaningVi: "sách")));
+
+        Assert.Equal(1, changes);
+        Assert.Equal("yêu; rất thích", (await db.Words.SingleAsync(w => w.Text == "爱")).MeaningVi);
+    }
+
+    [Theory]
+    [InlineData("từ a", "từ b", "từ a")]
+    [InlineData(null, "từ b", "từ b")]
+    [InlineData("từ a", null, "từ a")]
+    public async Task Load_TakesTheFirstMeaningViByListCode_WhenListsShareAWord(string? inA, string? inB, string expected)
+    {
+        ReferenceDataSet.WordListItem List(string code, string? meaningVi) =>
+            new(code, "zh", code, "", 1, [Word("爱", "愛", "ài", meaningVi: meaningVi)]);
+        var data = Data() with { WordLists = [List("b", inB), List("a", inA)] };
+        await using var db = TestDb.CreateEmpty();
+
+        await LoadAsync(db, data);
+        Assert.Equal(expected, (await db.Words.SingleAsync()).MeaningVi);
+
+        Assert.Equal(0, await LoadAndCountChangesAsync(db, data));
+        Assert.Equal(0, await LoadAndCountChangesAsync(db, data with { WordLists = [.. data.WordLists.Reverse()] }));
+    }
+
+    [Fact]
+    public async Task Load_LeavesReviewCardsAndLogsAlone_WhenItFillsMeaningVi()
+    {
+        await using var db = TestDb.CreateEmpty();
+        await LoadAsync(db, Data(Word("爱", "愛", "ài")));
+        var user = new User { Email = "learner@example.com", DisplayName = "Learner", PasswordHash = "x" };
+        var card = new ReviewCard
+        {
+            UserId = user.Id,
+            WordId = (await db.Words.SingleAsync()).Id,
+            State = ReviewState.Review,
+            DueAt = new DateTime(2027, 1, 5, 0, 0, 0, DateTimeKind.Utc),
+            LastReviewAt = new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc),
+            Stability = 8.2956,
+            Difficulty = 1,
+            ScheduledDays = 12,
+            Reps = 3,
+            Lapses = 1,
+        };
+        db.Users.Add(user);
+        db.ReviewCards.Add(card);
+        db.ReviewLogs.Add(new ReviewLog { ReviewCardId = card.Id, Rating = ReviewRating.Good, StateAfter = ReviewState.Review });
+        await db.SaveChangesAsync();
+        async Task<string> ReviewsAsync() => JsonSerializer.Serialize(new
+        {
+            Cards = await db.ReviewCards.AsNoTracking().ToListAsync(),
+            Logs = await db.ReviewLogs.AsNoTracking().ToListAsync(),
+        });
+        var before = await ReviewsAsync();
+
+        Assert.Equal(1, await LoadAndCountChangesAsync(db, Data(Word("爱", "愛", "ài", meaningVi: "yêu"))));
+
+        Assert.Equal(before, await ReviewsAsync());
+        Assert.Equal("yêu", (await db.ReviewCards.Include(c => c.Word).SingleAsync()).Word.MeaningVi);
     }
 }

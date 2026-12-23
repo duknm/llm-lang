@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ghi MeaningVi khi nguồn có nghĩa, nguồn trống thì giữ giá trị trong DB
 // 2026-12-23: chèn theo thứ tự khóa cố định và thử lại khi trùng khóa hoặc deadlock (nhiều instance cùng khởi động)
 // 2026-12-23: tạo file
 
@@ -11,7 +12,8 @@ namespace Llm.Infrastructure.Persistence.ReferenceData;
 
 /// <summary>
 /// Brings the database in line with the reference data. Safe to run at every startup: adds what is missing,
-/// updates names and Extra, never deletes, and leaves MeaningVi and Language.IsActive to whoever edits them.
+/// updates names, Extra and MeaningVi, and never deletes. A word without MeaningVi in the source keeps the one in the
+/// database, and Language.IsActive is left to whoever edits it.
 /// </summary>
 /// <remarks>
 /// EF inserts in Id order, so new rows get growing ids in the order of their unique key. Instances starting together
@@ -99,6 +101,10 @@ public class ReferenceDataLoader(AppDbContext db, ILogger<ReferenceDataLoader> l
 
             // When lists share a word, the first list decides its Extra; otherwise they would overwrite each other forever.
             word.Extra = source.First().Extra;
+
+            // Same rule for MeaningVi, except that lists without one are passed over.
+            if (source.FirstOrDefault(w => !string.IsNullOrWhiteSpace(w.MeaningVi)) is { MeaningVi: var meaningVi })
+                word.MeaningVi = meaningVi;
         }
 
         foreach (var item in items)

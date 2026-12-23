@@ -1,16 +1,22 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: báo lỗi khi file nghĩa có ký tự điều khiển
+// 2026-12-24: gộp nghĩa tiếng Việt từ hsk3-2026-1.vi.tsv, dừng khi file nghĩa có lỗi
 // 2026-12-23: tạo file, sinh danh sách từ HSK 3.0 cấp 1 (đề cương 2026)
 
 // Regenerates backend/src/Infrastructure/Persistence/ReferenceData/hsk3-2026-1.json.
 // Run from the repo root: node scripts/build-hsk-word-list.mjs
+// Vietnamese meanings are edited in hsk3-2026-1.vi.tsv next to this script; run it again after every edit.
 // Sources, licenses and the reasons behind READINGS are in ATTRIBUTION.md next to the output file.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 export const SOURCE_COMMIT = '7ac65bf1a6387d35f1ade478906172a19311c7f9';
 const SOURCE_URL = `https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/${SOURCE_COMMIT}/complete.json`;
 const SOURCE_LEVEL = 'newest-1';
 const OUTPUT = new URL('../backend/src/Infrastructure/Persistence/ReferenceData/hsk3-2026-1.json', import.meta.url);
+const MEANINGS = new URL('./hsk3-2026-1.vi.tsv', import.meta.url);
+const MEANINGS_HEADER = 'chữ\tpinyin\tnghĩa';
+const MAX_MEANING_LENGTH = 80;
 
 /**
  * Which form to learn when an entry still has several: [traditional, source pinyin, corrected pinyin?].
@@ -115,10 +121,48 @@ export function buildWords(entries, level = SOURCE_LEVEL) {
     .map((entry) => toWord(entry));
 }
 
+/** Adds meaningVi to every word. Reports all problems of the TSV at once, and changes nothing else in the words. */
+export function addMeanings(words, tsv) {
+  const [header, ...lines] = tsv.replace(/\r?\n$/, '').split(/\r?\n/);
+  const errors = [];
+  if (header.normalize('NFC') !== MEANINGS_HEADER) errors.push('line 1: the header must be chữ, pinyin, nghĩa');
+
+  const readings = new Map(words.map((word) => [word.text, word.reading.normalize('NFC')]));
+  const meanings = new Map();
+  lines.forEach((line, index) => {
+    const columns = line.normalize('NFC').split('\t');
+    const [text, reading, meaning] = columns;
+    const report = (problem) => errors.push(`line ${index + 2} (${text}): ${problem}`);
+
+    // PostgreSQL cannot store \0, so one that gets through would stop the API at startup.
+    if (/\p{Cc}/u.test(columns.join(''))) report('control character in a column');
+    if (columns.length !== 3) return report(`expected 3 columns, found ${columns.length}`);
+    if (columns.some((column) => column !== column.trim())) report('extra spaces around a column');
+    if (!readings.has(text)) return report('not in the word list');
+    if (meanings.has(text)) return report('duplicate line');
+    meanings.set(text, meaning);
+
+    if (reading !== readings.get(text)) report(`pinyin is ${reading}, the word list has ${readings.get(text)}`);
+    if (!meaning.trim()) report('empty meaning');
+    const length = [...meaning].length;
+    if (length > MAX_MEANING_LENGTH) report(`meaning has ${length} characters, the limit is ${MAX_MEANING_LENGTH}`);
+  });
+  for (const { text } of words) if (!meanings.has(text)) errors.push(`${text}: no meaning`);
+
+  if (errors.length > 0) throw new Error(`Vietnamese meanings need fixing:\n${errors.join('\n')}`);
+  return words.map(({ text, textAlt, reading, extra }) => ({
+    text,
+    textAlt,
+    reading,
+    meaningVi: meanings.get(text),
+    extra,
+  }));
+}
+
 async function main() {
   const response = await fetch(SOURCE_URL);
   if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
-  const words = buildWords(await response.json());
+  const words = addMeanings(buildWords(await response.json()), await readFile(MEANINGS, 'utf8'));
 
   const list = {
     code: 'hsk3-2026-1',

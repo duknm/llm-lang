@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: dòng ghi công nói rõ dữ liệu CC-CEDICT đã chỉnh sửa, thêm link chi tiết nguồn
+// 2026-12-24: dòng ghi công thêm nguồn nghĩa tiếng Việt (CVDICT)
 // 2026-12-24: màu theo vai trò cho bốn nút chấm; mèo khi trống và khi ôn xong; câu báo lỗi có icon
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem (danh sách bộ từ)
 // 2026-12-23: mất kết nối khi chấm thẻ thì báo chưa chắc đã lưu
@@ -346,15 +348,28 @@ export function ReviewPage() {
       )}
 
       <p className="text-xs text-center text-ink-muted">
-        Nghĩa tiếng Anh từ{' '}
+        Nghĩa tiếng Việt do LLMoon biên soạn với AI hỗ trợ, tham khảo{' '}
+        <a href="https://github.com/ph0ngp/CVDICT" target="_blank" rel="noreferrer" className="underline">
+          CVDICT
+        </a>{' '}
+        của Phong Phan. Chữ, pinyin và nghĩa tiếng Anh từ{' '}
         <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noreferrer" className="underline">
           CC-CEDICT
-        </a>{' '}
-        (
+        </a>
+        , đã chọn lọc và chỉnh sửa. Giấy phép:{' '}
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
           CC BY-SA 4.0
         </a>
-        ).
+        .{' '}
+        <a
+          href="https://github.com/duknm/llm-lang/blob/main/backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          Chi tiết nguồn
+        </a>
+        .
       </p>
     </div>
   );
