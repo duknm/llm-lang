@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm thông báo từ vựng và ôn tập
 // 2026-12-23: thêm thông báo vượt giới hạn yêu cầu (429)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thông báo lỗi của bài tập, lời giải, bình luận
@@ -21,6 +22,15 @@ public static class ErrorMessages
     public const string LessonNotFound = "Không tìm thấy bài học.";
 
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
+
+    public const string WordListNotFound = "Không tìm thấy bộ từ.";
+    public const string ReviewCardNotFound = "Không tìm thấy thẻ ôn tập.";
+    public const string ReviewCardChanged = "Thẻ này vừa được ôn ở nơi khác. Vui lòng tải lại danh sách.";
+    public const string ReviewStateInvalid = "Kết quả ôn tập không hợp lệ.";
+    public const string ReviewInFuture = "Thời điểm ôn đang ở tương lai. Hãy kiểm tra đồng hồ trên thiết bị.";
+    public const string ReviewTooEarly = "Thời điểm ôn sớm hơn lần ôn trước. Hãy kiểm tra đồng hồ trên thiết bị.";
+    public const string LocalDayRequired = "Thiếu mốc thời gian của ngày hôm nay.";
+    public const string LocalDayInvalid = "Mốc thời gian của ngày hôm nay không hợp lệ. Hãy kiểm tra đồng hồ trên thiết bị.";
 
     public const string EmailInvalid = "Email không đúng định dạng.";
     public const string EmailRequired = "Vui lòng nhập email.";

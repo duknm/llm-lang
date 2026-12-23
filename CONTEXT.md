@@ -8,13 +8,15 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 
 | Thuật ngữ | Trong code | Trạng thái | Nghĩa |
 | --- | --- | --- | --- |
-| Ngôn ngữ | `Language` | dự kiến | Một ngôn ngữ để học, là **một dòng dữ liệu** trong bảng `Language` (mã, tên, hệ chữ...). Không viết cứng. Bắt đầu với tiếng Trung (`zh`) và tiếng Anh (`en`). |
+| Ngôn ngữ | `Language` | có | Một ngôn ngữ để học, là **một dòng dữ liệu** trong bảng `languages` (mã, tên, chiều chữ, font, giọng đọc). Không viết cứng. Bắt đầu với tiếng Trung (`zh`) và tiếng Anh (`en`). |
 | Khóa học | `Course` | có | Một lộ trình học thuộc một `Language`, gồm nhiều chương. Có chủ sở hữu (`OwnerId`). Code hiện có trạng thái `Draft` / `Published`; dự kiến thêm chế độ **Công khai / Riêng tư** do Author đặt. |
 | Chương | `Chapter` | có | Nhóm bài học trong một khóa, có thứ tự (`OrderIndex`). |
 | Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
 | Bài kiểm tra | `Quiz` | dự kiến | Bộ câu hỏi cuối một bài học, có ngưỡng đạt. Đạt quiz thì bài học tính là xong. |
-| Từ vựng | `Word` | dự kiến | Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, nếu có), phiên âm, nghĩa, ví dụ. |
-| Thẻ ôn tập | `ReviewCard` | dự kiến | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
+| Từ vựng | `Word` | có | Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, `null` khi giống `Text`), `Reading` (phiên âm), `MeaningVi`, `Extra` (jsonb: nghĩa tiếng Anh, từ loại, lượng từ, cấp, tần suất). Từ đồng tự khác âm là các `Word` khác nhau. |
+| Bộ từ | `WordList`, `WordListEntry` | có | Danh sách từ có thứ tự để học, vd HSK 3.0 cấp 1. Một `Word` nằm được trong nhiều bộ và vẫn chỉ có một thẻ cho mỗi người. |
+| Thẻ ôn tập | `ReviewCard` | có | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
+| Nhật ký ôn | `ReviewLog` | có | Mỗi lần ôn một dòng: mức đánh giá, thời điểm, trạng thái thẻ trước và sau. Chỉ thêm, không sửa: cần đủ lịch sử để tính lại lịch ôn khi đổi mô hình FSRS. |
 | Đăng ký khóa | `Enrollment` | có | Người học tham gia một khóa. |
 | Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. Hiện tại người học tự đánh dấu xong (`POST /api/lessons/{id}/complete`). Dự kiến: **bài học có quiz chỉ tính xong khi đạt quiz**. |
 | Người học | `Learner` | có | Role mặc định. Học viên **tự đăng ký** tài khoản. |
@@ -24,7 +26,8 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 
 ## Quyết định đã chốt
 
-- **Giản thể / phồn thể là hai biến thể chữ của cùng một `Language` (`zh`)**, không phải hai Language. Mỗi `Word` lưu cả hai dạng: `Text` và `TextAlt`. Người học chọn dạng hiển thị trong hồ sơ của mình.
+- **Giản thể / phồn thể là hai biến thể chữ của cùng một `Language` (`zh`)**, không phải hai Language. Mỗi `Word` lưu cả hai dạng: `Text` và `TextAlt`. Người học chọn dạng hiển thị trong hồ sơ của mình (chưa làm: trang Ôn tập đang hiện cả hai dạng).
+- **Kỳ thi (HSK, TOCFL, TOEIC, IELTS) là nhãn trên khóa học** (`Course.Track`, dự kiến), không phải bảng riêng.
 
 ## Bẫy và quy tắc bất biến
 
@@ -32,6 +35,9 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`.
 - **`ReviewCard` là dữ liệu của từng người.** Không bao giờ trả thẻ ôn của người này cho người khác, kể cả Author của khóa học.
 - **Giờ trong DB luôn là UTC**, kể cả hạn ôn của FSRS. Frontend đổi sang giờ địa phương khi hiển thị.
+- **"Hôm nay" là ngày địa phương của người học.** Frontend gửi mốc đầu ngày / cuối ngày dạng UTC (`localDay`), backend kiểm tra mốc trong khoảng 25 giờ (cộng 1 phút lệch đồng hồ). Không dùng nửa đêm UTC, không lưu múi giờ.
+- **Lịch ôn đang dùng mô hình FSRS-6.** Đổi sang FSRS-7 phải chạy lại toàn bộ `ReviewLog`, không chỉ đổi `version` trong `frontend/src/lib/fsrs.ts`.
+- **Không đọc `Word.Extra.<trường>` trong truy vấn EF.** Trên PostgreSQL nó âm thầm trả `null`, còn EF InMemory trong test lại trả đúng. Lấy cả cột `Extra` rồi đọc ở C# (xem `ReviewService.MeaningsOf`).
 - **Khóa `Draft` / Riêng tư không hiện với người không có quyền**, kể cả khi gọi thẳng API bằng slug: trả 404, không trả 403.
 - **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.
 - **Tiến độ chỉ ghi khi đạt quiz**, kiểm tra ở backend. Frontend gửi "đã xong" không đủ để ghi tiến độ cho bài có quiz.

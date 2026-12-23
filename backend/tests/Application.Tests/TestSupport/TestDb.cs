@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: CreateEmpty nhận interceptor để giả lỗi khi lưu
 // 2026-12-23: thêm CreateEmpty
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: thay AddAcceptedSubmissionAsync bằng AddProgressAsync (tiến độ không còn dựa vào bài nộp AC)
@@ -8,6 +9,7 @@ using Llm.Infrastructure.Persistence;
 using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Llm.Application.Tests.TestSupport;
@@ -15,8 +17,12 @@ namespace Llm.Application.Tests.TestSupport;
 public static class TestDb
 {
     /// <summary>A fresh in-memory database without any rows.</summary>
-    public static AppDbContext CreateEmpty() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, TimeProvider.System);
+    public static AppDbContext CreateEmpty(params IInterceptor[] interceptors) => new(
+        new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(interceptors)
+            .Options,
+        TimeProvider.System);
 
     /// <summary>A fresh in-memory database filled with the demo seed data.</summary>
     public static async Task<AppDbContext> CreateSeededAsync()

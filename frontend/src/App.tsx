@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm route /review
 // 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
 
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
@@ -17,6 +18,7 @@ import { LessonPage } from '@/pages/LessonPage';
 import { ManagePage } from '@/pages/ManagePage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { ReviewPage } from '@/pages/ReviewPage';
 import { Button } from '@/components/ui/primitives';
 
 const queryClient = new QueryClient({
@@ -64,6 +66,14 @@ export default function App() {
                   element={
                     <ProtectedRoute>
                       <LessonPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/review"
+                  element={
+                    <ProtectedRoute>
+                      <ReviewPage />
                     </ProtectedRoute>
                   }
                 />

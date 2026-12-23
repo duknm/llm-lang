@@ -1,4 +1,5 @@
 # LỊCH SỬ THAY ĐỔI
+# 2026-12-23: Node 24 (ts-fsrs 6 yêu cầu Node >= 24)
 # 2026-12-18: đổi tên bước test (không còn chạy trên Mock)
 
 name: Frontend CI
@@ -27,10 +28,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22 LTS
+      - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 

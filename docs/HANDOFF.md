@@ -1,6 +1,6 @@
 # Handoff: LLM (Last-minute Language Model)
 
-Cập nhật: 23/12/2026, sau giai đoạn 5 (bảo mật trước khi deploy).
+Cập nhật: 23/12/2026, sau giai đoạn 6 (lõi từ vựng + ôn tập FSRS).
 
 Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent. Thứ tự đọc tiếp theo: `AGENTS.md` → `CONTEXT.md` → `docs/CONVENTIONS.md`.
 
@@ -26,7 +26,7 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 | D5 | 3 role: **Learner**, **Author**, **Admin**. Học viên **tự đăng ký**. Author tạo khóa học và đặt **Công khai / Riêng tư**; Author chỉ sửa khóa có `OwnerId` là mình; Admin sửa tất cả và cấp quyền Author |
 | D6 | **Ngôn ngữ là dữ liệu** (bảng `Language`), không viết cứng |
 | D7 | Giản thể / phồn thể là hai biến thể chữ của cùng `Language` `zh`. Mỗi `Word` lưu `Text` + `TextAlt`; người học chọn dạng hiển thị trong hồ sơ |
-| D8 | Flashcard dùng **FSRS** qua thư viện `ts-fsrs` |
+| D8 | Flashcard dùng **FSRS** qua thư viện `ts-fsrs` (6.0.1), mô hình **FSRS-6**. Frontend tính lịch, backend kiểm tra và lưu trạng thái + log |
 | D9 | **Bài học tính là xong khi đạt quiz của bài**, thay cho "có bài nộp AC" |
 | D10 | Deploy: **Cloudflare Pages** (frontend) + **Render** (API) + **Neon** (PostgreSQL) |
 | D11 | Gemini API (nếu thêm) **chỉ gọi từ backend**, key không ra frontend |
@@ -34,12 +34,21 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 | D13 | Quy tắc cho AI agent nằm trong `AGENTS.md`; `CLAUDE.md` chỉ chứa `@AGENTS.md`. Agent không commit, push, tạo nhánh hay thao tác GitHub |
 | D14 | Mỗi file code được sửa có khối "LỊCH SỬ THAY ĐỔI" ở đầu file (chi tiết trong `AGENTS.md`) |
 | D15 | Line ending LF cho mọi file text (`.gitattributes`: `* text=auto eol=lf`) |
+| D16 | **"Hôm nay cần ôn" theo múi giờ người học.** Frontend gửi mốc đầu/cuối ngày địa phương dạng UTC; backend không lưu múi giờ |
+| D17 | **Kỳ thi là nhãn `Course.Track`**, không phải bảng riêng (chưa code) |
+| D18 | Từ vựng gom theo **bộ từ** (`WordList` + `WordListEntry`). HSK 3.0 cấp 1 theo đề cương **2026** (294 mục). Tối đa **10 thẻ mới mỗi ngày** cho mỗi người, tính chung mọi bộ |
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `fix/auth-security`.
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `feat/vocab-fsrs`.
 
-**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, tiến độ (người học tự đánh dấu xong, có khóa tuần tự), trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền. Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** chỉ một `InitialCreate` (6 bảng: `users`, `courses`, `chapters`, `lessons`, `enrollments`, `lesson_progress`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java..."). Chưa có `Language`, `Word`, `ReviewCard`, `Quiz`.
+**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, tiến độ (người học tự đánh dấu xong, có khóa tuần tự), trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng) và `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java..."). Chưa có `Quiz`, `Course.Track`.
+
+**Từ vựng và ôn tập (giai đoạn 6):**
+- Dữ liệu tham chiếu nạp mỗi lần khởi động, ở mọi môi trường: 2 ngôn ngữ (`zh`, `en`), bộ HSK 3.0 cấp 1. DB còn migration chưa áp thì bỏ qua cả dữ liệu tham chiếu lẫn tạo Admin đầu tiên, và log cảnh báo `Database has pending migrations`: bật `Database__AutoMigrate` hoặc chạy migration rồi khởi động lại. Nguồn, giấy phép, cách chọn âm: `backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md`.
+- `MeaningVi` của mọi từ đang trống; giao diện hiện nghĩa tiếng Anh từ CC-CEDICT.
+- API: `GET /api/languages`, `GET /api/word-lists`, `POST /api/word-lists/{id}/start`, `GET /api/review-cards/due`, `POST /api/review-cards/{id}/reviews`. Thẻ của người khác luôn trả 404, kể cả với Admin; gửi lại một lần ôn đã lưu trả 409.
+- Thẻ đang học (1, 10 phút) hiện khi tới giờ hoặc còn dưới 20 phút; thẻ ôn hiện bất cứ lúc nào trong ngày đến hạn.
 
 **Bảo mật (giai đoạn 5):**
 - `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
@@ -48,17 +57,20 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh �
 
 **Chạy thử thật (23/12/2026, Postgres dev):** Development trên DB `llm` giữ nguyên dữ liệu, trên DB trống seed đủ 6 user / 3 khóa; Production trên DB trống với `AutoMigrate` + `Bootstrap__*` chỉ có đúng 1 Admin và 0 khóa, đăng nhập được, khởi động lại không tạo thêm; đăng nhập sai liên tục nhận 429 tiếng Việt cả qua API lẫn giao diện. Lần khởi động đầu trên DB trống có một dòng `ERR Failed executing DbCommand ... __EFMigrationsHistory`; đây là log bình thường của EF khi bảng lịch sử chưa có.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 5.
+**Chạy thử thật giai đoạn 6 (23/12/2026):** trên DB `llm`, migration giữ nguyên 7 user / 4 khóa / 8 bài học cũ; có 2 ngôn ngữ, 294 từ, 294 dòng trong bộ, 0 từ có `TextAlt` trùng `Text`; khởi động lại không đổi số dòng. Một Learner ôn trên trình duyệt bằng cả 4 nút, thẻ và log khớp; Learner khác không thấy và không chấm được thẻ đó; nhiều request đồng thời chỉ lưu một lần. Production trên Postgres tạm: `AutoMigrate=false` với DB trống thì cảnh báo và vẫn chạy, `AutoMigrate=true` có đủ dữ liệu tham chiếu, 0 user, 0 khóa.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 6.
 
 **Build/test (23/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 4 | Sau giai đoạn 5 |
+| Lệnh | Sau giai đoạn 5 | Sau giai đoạn 6 |
 | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 8 warning (`NU1903`) | 0 lỗi, 0 warning |
-| `dotnet test backend/App.sln` | 42 passed | 77 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | `Microsoft.Bcl.Cryptography` 10.0.2 (high) | Không có |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 77 passed | 121 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | Không chạy lại (không thêm package NuGet) |
+| `node --test scripts/*.test.mjs` | Chưa có | 8 passed, 0 failed |
 | `npm run lint` (frontend) | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 14 passed | 2 file, 15 passed, 0 failed |
+| `npm test` (frontend) | 2 file, 15 passed | 3 file, 34 passed, 0 failed |
 | `npm run build` (frontend) | Thành công | Thành công |
 
 ### Biến môi trường khi deploy API (Render)
@@ -70,6 +82,12 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh �
 | `Database__AutoMigrate` | `true` để tự áp migration. Không seed dữ liệu mẫu |
 | `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | Admin đầu tiên, mật khẩu 12–100 ký tự. Chỉ có tác dụng khi DB chưa có Admin; tạo xong nên xóa biến mật khẩu. Không thấy Admin thì xem cảnh báo `First admin not created` trong log |
 | `Proxy__ForwardLimit` | Số proxy đứng trước API, số nguyên >= 1. Không đặt thì là `1`; giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động |
+
+### Build frontend (Cloudflare Pages)
+
+**Phải đặt biến môi trường build `NODE_VERSION=24`**: `ts-fsrs` 6 yêu cầu Node >= 24. CI frontend cũng dùng Node 24.
+
+### Kiểm tra proxy sau khi deploy API
 
 **ForwardedHeaders chỉ an toàn khi API chỉ truy cập được qua proxy.** Với `Proxy__ForwardLimit = N`, API lấy mục thứ N tính từ phải của `X-Forwarded-For` làm IP của client (N = 1 là mục ngoài cùng bên phải), vì N mục cuối do N proxy đứng trước API ghi. Header có ít hơn N mục thì lấy mục ngoài cùng bên trái. Nếu API lộ trực tiếp ra Internet, client tự ghi được header này, giả mạo IP và vượt qua rate limit. Đặt `Proxy__ForwardLimit` cao hơn số proxy thật cũng gây lỗi tương tự.
 
@@ -85,9 +103,9 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 | 3 (xong) | Gỡ chấm code + Mock: `Problem`, `TestCase`, `Submission`, `SubmissionTestResult`, `Verdict`, Judge (`IJudgeClient`, `DockerJudgeClient`, `LocalProcessJudgeClient`, `JudgeWorker`, Run), `ProblemComment`, Leaderboard, chống sao chép code mẫu, Monaco Editor; chế độ Mock (`mockEngine.ts`, `seedData.ts`, cờ `VITE_USE_MOCK`, `VITE_ENABLE_P2`); test liên quan; file chỉ phục vụ chấm/demo cũ (`docker-compose.yml`, `Dockerfile`, `run_demo.py`, `start-tunnel.ps1`, `stop-tunnel.ps1`, `backend/data/*.sql`, `frontend/e2e/codeforge.spec.ts`) ; sửa `docs/CONVENTIONS.md` cho khớp |
 | 4 (xong) | Đổi tên thành LLM (namespace, assembly, package, `.env.example`, compose, README, câu chữ chấm code trên giao diện và seed); email mẫu chuyển sang `example.com`; tạo lại migration thành một `InitialCreate`; chạy thử thật lần đầu với Postgres dev |
 | 5 (xong) | Bảo mật trước khi deploy: không seed tài khoản mẫu ở Production; Admin đầu tiên lấy từ biến môi trường; rate limit đăng nhập / đăng ký; email mẫu còn lại sang `example.com`; vá `NU1903` |
-| **6** | **Lõi từ vựng + FSRS:** `Language`, `Word`, `ReviewCard`, `ts-fsrs` |
+| 6 (xong) | Lõi từ vựng + FSRS: `Language`, `Word`, `WordList`, `ReviewCard`, `ReviewLog`, dữ liệu HSK 3.0 cấp 1, trang Ôn tập dùng `ts-fsrs` |
 
-Sau giai đoạn 6 (chưa xếp thứ tự): `Quiz` và quy tắc tiến độ mới, Công khai / Riêng tư cho khóa học, chọn dạng chữ trong hồ sơ, giao diện mèo mun, deploy Cloudflare Pages + Render + Neon, Gemini.
+Sau giai đoạn 6 (chưa xếp thứ tự): nghĩa tiếng Việt cho từ vựng, `Course.Track`, `Quiz` và quy tắc tiến độ mới, Công khai / Riêng tư cho khóa học, chọn dạng chữ trong hồ sơ, giao diện mèo mun, deploy Cloudflare Pages + Render + Neon, Gemini.
 
 ## 5. Hạn chế / nợ đã biết
 
@@ -100,7 +118,17 @@ Sau giai đoạn 6 (chưa xếp thứ tự): `Quiz` và quy tắc tiến độ m
 - `localStorage` đổi khóa sang `llm_*`: trình duyệt từng chạy bản cũ sẽ mất phiên đăng nhập và lựa chọn giao diện một lần.
 - API chưa có CORS. Khi tách frontend (Cloudflare Pages) và API (Render), cần cấu hình CORS với danh sách origin lấy từ biến môi trường.
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend mỏng:** 2 file, 15 ca (utils, HTTP client, vài luồng UI bằng `fetch` giả). Chưa có test cho trang quản lý, hồ sơ, cấp quyền.
+- **Test frontend mỏng:** 3 file, 34 ca (utils, HTTP client, luồng ôn tập, vài luồng UI bằng `fetch` giả). Chưa có test cho trang quản lý, hồ sơ, cấp quyền.
+
+- **EF InMemory khác Postgres:** không kiểm tra unique, `jsonb`, deadlock, và đọc `Word.Extra` khác Postgres. Hai lỗi của giai đoạn 6 chỉ lộ khi chạy thật; chưa có test tự động với Postgres.
+- **FSRS-6 đếm số ngày theo ngày UTC** (cách của `ts-fsrs`), tức đổi ngày lúc 7 giờ sáng giờ Việt Nam. Chỉ ảnh hưởng nhẹ tới độ dài khoảng ôn, không ảnh hưởng danh sách "hôm nay".
+- **Giới hạn 10 thẻ mới/ngày** là hằng số trong `ReviewService`, chưa cho người học tự chỉnh; bắt đầu hai bộ khác nhau đúng cùng lúc có thể vượt giới hạn.
+- **Giới hạn 10 thẻ mới/ngày và kiểm tra trạng thái FSRS chỉ chặn lỗi, không chặn gian lận:** người gọi API trực tiếp vẫn tự gửi được `dayStart` hay trạng thái thẻ lạ cho chính mình. Chỉ ảnh hưởng thẻ của họ, không ảnh hưởng người khác.
+- **Khi bổ sung `MeaningVi`:** 喂 (`wèi`) cần có nghĩa "alo" (nghe điện thoại), không chỉ dịch theo nghĩa tiếng Anh của nguồn.
+- **Danh sách HSK 1 của nguồn có 294 mục**, đề cương thường được nhắc với 300 từ. Chưa đối chiếu với văn bản chính thức.
+- **DB dev `llm`** có thêm 2 tài khoản thử `gd6-learner-a@example.com`, `gd6-learner-b@example.com` cùng thẻ của chúng.
+- `npm audit` báo 14 lỗ hổng ở các package frontend có từ trước, không phải từ `ts-fsrs`. Chưa xử lý.
+- CI chưa chạy test của `scripts/`.
 
 ## 6. Lưu ý quan trọng
 
@@ -110,8 +138,6 @@ Sau giai đoạn 6 (chưa xếp thứ tự): `Quiz` và quy tắc tiến độ m
 
 ## 7. Câu hỏi còn mở
 
-- [ ] Kỳ thi (HSK 3.0, TOCFL, TOEIC, IELTS) lưu thế nào: nhãn trên khóa học, hay bảng riêng?
-- [ ] "Hôm nay cần ôn" của FSRS tính theo múi giờ của người học hay giờ server?
 - [ ] Bài học không có quiz thì tính xong thế nào: người học tự đánh dấu như hiện tại, hay bắt buộc mọi bài có quiz?
 
 ## 8. Cập nhật file này thế nào

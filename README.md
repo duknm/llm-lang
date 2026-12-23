@@ -21,13 +21,13 @@ Sau mở rộng lên 15–20 ngôn ngữ. Ngôn ngữ là dữ liệu trong bả
 | --- | --- |
 | Backend | ASP.NET Core 10, EF Core, PostgreSQL. 4 project: Api / Application / Domain / Infrastructure |
 | Frontend | React, Vite, TypeScript, Tailwind CSS, TanStack Query |
-| Flashcard | FSRS qua thư viện `ts-fsrs` (dự kiến) |
+| Flashcard | FSRS-6 qua thư viện `ts-fsrs` |
 | AI | Gemini API, chỉ gọi từ backend (dự kiến) |
 | Deploy | Cloudflare Pages (frontend), Render (API), Neon (PostgreSQL) |
 
 ## Chạy local
 
-Cần .NET SDK 10, Node.js 22 và Docker Desktop (chỉ để chạy PostgreSQL). Chạy từ thư mục gốc của repo.
+Cần .NET SDK 10, Node.js 24 và Docker Desktop (chỉ để chạy PostgreSQL). Chạy từ thư mục gốc của repo.
 
 **Cửa sổ 1: PostgreSQL và backend**
 
@@ -62,6 +62,7 @@ Trong `frontend/.env`, giữ `VITE_PROXY_TARGET=http://localhost:5000` để Vit
 ```powershell
 dotnet build backend/App.sln
 dotnet test backend/App.sln
+node --test scripts/*.test.mjs
 ```
 
 ```powershell
@@ -80,6 +81,14 @@ Dừng API đang chạy bằng `dotnet run` trước khi build backend, vì ti�
 | [backend/](backend/) | ASP.NET Core API, `App.sln` |
 | [frontend/](frontend/) | React + Vite |
 | [deploy/](deploy/) | Docker Compose cho PostgreSQL local |
+| [scripts/](scripts/) | Script sinh dữ liệu từ vựng (`node scripts/build-hsk-word-list.mjs`) |
 | [docs/](docs/) | Bàn giao, quy ước |
+
+## Ghi công
+
+- Từ vựng HSK 3.0 cấp 1: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) (MIT); nghĩa tiếng Anh từ [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0).
+- Lịch ôn: [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs) (MIT) và phụ thuộc `@open-spaced-repetition/srs-kit` (BSD-3-Clause).
+
+Chi tiết và các thay đổi so với nguồn: [ATTRIBUTION.md](backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md).
 
 [Bàn giao dự án](docs/HANDOFF.md) · [Thuật ngữ](CONTEXT.md) · [Quy ước code](docs/CONVENTIONS.md) · [Quy tắc cho AI agent](AGENTS.md)

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm API ngôn ngữ, bộ từ, thẻ ôn tập
 // 2026-12-23: ghi chú lỗi 429 của register / login
 // 2026-12-18: đổi khóa localStorage và sự kiện unauthorized sang tiền tố llm
 // 2026-12-18: gỡ chế độ Mock (isMockMode, setApiMode, isP2Enabled) và mọi API bài tập, chạy thử, nộp bài, bảng xếp hạng, bình luận; chuyển ApiError từ mockEngine sang đây
@@ -12,14 +13,20 @@ import type {
   CourseDetail,
   CourseLearnerProgress,
   CourseSummary,
+  DueCards,
+  Language,
   LessonDetail,
   ManageDashboardStats,
+  ReviewCard,
+  StartWordListResult,
+  SubmitReviewInput,
   UpsertChapterInput,
   UpsertCourseInput,
   UpsertLessonInput,
   User,
   UserProfileStats,
   UserRole,
+  WordList,
 } from '@/types/api';
 
 export class ApiError extends Error {
@@ -210,6 +217,36 @@ export const apiClient = {
 
   getMyProfile(): Promise<UserProfileStats> {
     return requestJson<UserProfileStats>('/api/users/me/profile');
+  },
+
+  // Vocabulary and reviews. Day boundaries are the learner's local day (see `localDay`).
+  getLanguages(): Promise<Language[]> {
+    return requestJson<Language[]>('/api/languages');
+  },
+
+  getWordLists(dayEnd: Date): Promise<WordList[]> {
+    const query = new URLSearchParams({ dueBefore: dayEnd.toISOString() });
+    return requestJson<WordList[]>(`/api/word-lists?${query}`);
+  },
+
+  /** Creates new cards up to the daily limit; repeating it on the same day adds nothing more. */
+  startWordList(id: string, dayStart: Date): Promise<StartWordListResult> {
+    return requestJson<StartWordListResult>(`/api/word-lists/${encodeURIComponent(id)}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ dayStart: dayStart.toISOString() }),
+    });
+  },
+
+  getDueCards(wordListId: string, dayEnd: Date): Promise<DueCards> {
+    const query = new URLSearchParams({ dueBefore: dayEnd.toISOString(), wordListId });
+    return requestJson<DueCards>(`/api/review-cards/due?${query}`);
+  },
+
+  submitReview(cardId: string, input: SubmitReviewInput): Promise<ReviewCard> {
+    return requestJson<ReviewCard>(`/api/review-cards/${encodeURIComponent(cardId)}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   // Content management (Author / Admin)
