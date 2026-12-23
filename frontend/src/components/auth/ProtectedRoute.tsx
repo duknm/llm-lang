@@ -1,3 +1,7 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-24: kiểm tra phiên ở nền thì giữ trang đang mở; đổi người thì mở lại trang từ đầu
+// 2026-12-23: chưa kiểm tra được phiên thì không chuyển về /login
+
 /**
  * Route Guard bảo vệ các trang yêu cầu đăng nhập hoặc phân quyền vai trò (Learner / Author / Admin):
  * - Chưa đăng nhập: chuyển hướng về `/login` kèm đường dẫn gốc trong `location.state.from`.
@@ -15,16 +19,19 @@ export function ProtectedRoute({
   children: React.ReactNode;
   roles?: UserRole[];
 }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, sessionError } = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  if (!user && isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh] text-sm text-slate-500">
         Đang kiểm tra phiên đăng nhập...
       </div>
     );
   }
+
+  // AppLayout says so and offers a retry. After that the user is still on this page.
+  if (!user && sessionError) return null;
 
   if (!user) {
     const from = location.pathname + location.search + location.hash;
@@ -43,5 +50,6 @@ export function ProtectedRoute({
     );
   }
 
-  return <>{children}</>;
+  // The key: nothing typed or opened by one user stays on the page of the next.
+  return <React.Fragment key={user.id}>{children}</React.Fragment>;
 }

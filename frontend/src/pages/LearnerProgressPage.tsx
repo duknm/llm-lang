@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: đóng lần làm mở từ trong trang thì lùi lại, để Back một lần là về trang lớp; chữ dài không tràn ngang
 // 2026-12-23: tạo file
 
@@ -8,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { AttemptDetail } from '@/components/AttemptDetail';
-import { QueryStatus } from '@/components/QueryStatus';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { WeakItemText } from '@/components/WeakItemText';
 import { Card, Modal, ProgressBar } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
@@ -196,6 +197,8 @@ export function LearnerProgressPage() {
     queryFn: () => apiClient.getLearnerProgress(courseId, userId),
   });
 
+  const data = shownData(query);
+
   // Closing leaves no trace in the history, so one Back is enough to return to the class.
   const closeAttempt = () => {
     if (!location.state?.openedFromPage) {
@@ -223,7 +226,7 @@ export function LearnerProgressPage() {
           fallback="Không tải được tiến độ của người học."
           notFound="Không tìm thấy người học này trong khóa học."
         />
-        {query.data && <LearnerDetails data={query.data} />}
+        {data && <LearnerDetails data={data} />}
       </div>
 
       {/* Outside the block above: its space-y margin would push the backdrop down. */}

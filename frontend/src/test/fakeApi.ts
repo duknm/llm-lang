@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: request bị hủy thì báo lỗi như fetch thật
 // 2026-12-23: route có thể trả Promise
 // 2026-12-18: tạo file, fetch giả theo bảng "METHOD /path" cho test UI
 
@@ -40,7 +41,11 @@ export function fakeApi(routes: Record<string, FakeRoute>): FakeRequest[] {
       return jsonResponse(404, { title: 'Not Found', status: 404 });
     }
     const route = routes[key];
-    const result = await (typeof route === 'function' ? route(req) : route);
+    // Like the real fetch, an aborted request fails even when the route never answers.
+    const aborted = new Promise<never>((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    });
+    const result = await Promise.race([typeof route === 'function' ? route(req) : route, aborted]);
     if (result instanceof Response) return result;
     if (result === undefined) return new Response(null, { status: 204 });
     return jsonResponse(200, result);

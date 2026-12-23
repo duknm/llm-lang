@@ -1,21 +1,30 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-24: theo kịp khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
+// 2026-12-23: chỉ đăng xuất khi API trả 401; lỗi khác giữ phiên và cho thử lại (sessionError)
+
 /**
  * Context quản lý phiên đăng nhập JWT & thông tin người dùng hiện tại (F1):
  * - Khởi tạo phiên bằng cách đọc `accessToken` từ `localStorage` và gọi `GET /api/auth/me`.
  * - Xóa toàn bộ cache TanStack Query khi đăng nhập hoặc đăng xuất để tránh rò rỉ dữ liệu giữa các vai trò.
  */
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AUTH_UNAUTHORIZED_EVENT,
+  TOKEN_STORAGE_KEY,
   apiClient,
   getStoredToken,
+  getUserErrorMessage,
   setStoredToken,
 } from '@/api/client';
 import type { User } from '@/types/api';
 
 interface AuthContextValue {
   user: User | null;
+  /** The session is being checked. Also true for a check in the background, while `user` is already known. */
   isLoading: boolean;
+  /** Why the stored session could not be checked. It has not ended; `refreshMe` tries again. */
+  sessionError: string | null;
   login: (email: string, password: string) => Promise<User>;
   register: (email: string, password: string, displayName: string) => Promise<User>;
   logout: () => void;
@@ -24,66 +33,124 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+/** Whose token it is, or null when it cannot be read. Only a hint: `GET /api/auth/me` decides. */
+function readUserId(token: string): string | null {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.sub === 'string' ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  // Refs, because the answer to a check needs the values of now, not those of when it was sent.
+  const shownUser = useRef<User | null>(null);
+  /** The token this tab works with. Another tab can replace the stored one at any time. */
+  const sessionToken = useRef(getStoredToken());
+  const tokenBeingChecked = useRef<string | null>(null);
 
-  const refreshMe = useCallback(async () => {
+  /** Starts a session with the stored token, or ends it with null. A check that is still running is dropped. */
+  const changeSession = useCallback(
+    (next: User | null) => {
+      sessionToken.current = getStoredToken();
+      tokenBeingChecked.current = null;
+      shownUser.current = next;
+      queryClient.clear();
+      setUser(next);
+      setSessionError(null);
+      setIsLoading(false);
+    },
+    [queryClient]
+  );
+
+  const refreshMe = useCallback(async (): Promise<void> => {
     const token = getStoredToken();
+    if (token !== sessionToken.current) {
+      const current = shownUser.current;
+      const owner = token && readUserId(token);
+      // Waiting for the answer would leave one person's page open while its requests already use the other's token.
+      if (!token || !current || (owner && owner !== current.id)) changeSession(null);
+      sessionToken.current = token;
+    }
     if (!token) {
-      setUser(null);
       setIsLoading(false);
       return;
     }
+    if (tokenBeingChecked.current === token) return;
+
+    tokenBeingChecked.current = token;
+    setIsLoading(true);
+    let me: User | null = null;
+    let failure: unknown;
     try {
-      const me = await apiClient.me();
-      setUser(me);
-    } catch {
-      setStoredToken(null);
-      setUser(null);
-    } finally {
-      setIsLoading(false);
+      me = await apiClient.me();
+    } catch (error) {
+      failure = error;
     }
-  }, []);
+
+    // The answer can take minutes. By then a login, a logout, a 401 or a check of a newer token has taken over.
+    if (tokenBeingChecked.current !== token) return;
+    tokenBeingChecked.current = null;
+    // Replaced by another tab, whose event is still on its way. Only a new token leads here, so this ends.
+    if (getStoredToken() !== token) return refreshMe();
+
+    setIsLoading(false);
+    if (!me) {
+      setSessionError(getUserErrorMessage(failure, 'Vui lòng thử lại.'));
+      return;
+    }
+    if (shownUser.current && shownUser.current.id !== me.id) queryClient.clear();
+    shownUser.current = me;
+    setUser(me);
+    setSessionError(null);
+    // What failed together with the session check works again now.
+    void queryClient.refetchQueries({ type: 'active', predicate: (query) => query.state.status === 'error' });
+  }, [changeSession, queryClient]);
 
   useEffect(() => {
-    refreshMe();
+    void refreshMe();
   }, [refreshMe]);
 
   useEffect(() => {
-    const handleUnauthorized = () => {
-      setUser(null);
-      queryClient.clear();
+    const handleUnauthorized = () => changeSession(null);
+    // Only sent for changes made by other tabs. The key is null after localStorage.clear().
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === TOKEN_STORAGE_KEY) void refreshMe();
     };
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
-    return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
-  }, [queryClient]);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [changeSession, refreshMe]);
 
   const login = async (email: string, password: string): Promise<User> => {
     const res = await apiClient.login(email, password);
     setStoredToken(res.accessToken);
-    setUser(res.user);
-    queryClient.clear();
+    changeSession(res.user);
     return res.user;
   };
 
   const register = async (email: string, password: string, displayName: string): Promise<User> => {
     const res = await apiClient.register(email, password, displayName);
     setStoredToken(res.accessToken);
-    setUser(res.user);
-    queryClient.clear();
+    changeSession(res.user);
     return res.user;
   };
 
   const logout = () => {
     setStoredToken(null);
-    setUser(null);
-    queryClient.clear();
+    changeSession(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, refreshMe }}>
+    <AuthContext.Provider value={{ user, isLoading, sessionError, login, register, logout, refreshMe }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-23: hiện ngôn ngữ và nhãn kỳ thi của khóa học
 // 2026-12-18: bỏ câu chữ chấm tự động trong mô tả trang
 
@@ -6,8 +7,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Layers, Search, User as UserIcon } from 'lucide-react';
-import { apiClient, getUserErrorMessage } from '@/api/client';
+import { apiClient } from '@/api/client';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, Input, ProgressBar, Select } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
 import type { CourseLevel } from '@/types/api';
 
 const LEVEL_LABELS: Record<CourseLevel, string> = {
@@ -20,12 +23,11 @@ export function CoursesPage() {
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<string>('');
 
-  const { data: courses = [], isLoading, error, isFetching, refetch } = useQuery({
-    queryKey: ['courses'],
-    queryFn: () => apiClient.getCourses(),
-  });
+  // Renders again when the user changes, so the courses and progress of the previous one are replaced.
+  useAuth();
+  const query = useQuery({ queryKey: ['courses'], queryFn: () => apiClient.getCourses() });
 
-  const filtered = courses.filter((c) => {
+  const filtered = shownData(query)?.filter((c) => {
     if (level && c.level !== level) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -63,18 +65,8 @@ export function CoursesPage() {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="py-16 text-center text-sm text-slate-500">Đang tải danh sách khóa học...</div>
-      ) : error ? (
-        <Card className="p-10 text-center space-y-3">
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
-            {getUserErrorMessage(error, 'Không tải được danh sách khóa học.')}
-          </p>
-          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-            Tải lại
-          </Button>
-        </Card>
-      ) : filtered.length === 0 ? (
+      <QueryStatus query={query} loading="Đang tải danh sách khóa học..." fallback="Không tải được danh sách khóa học." />
+      {filtered && (filtered.length === 0 ? (
         <Card className="p-12 text-center text-sm text-slate-500">
           Không tìm thấy khóa học đã xuất bản nào phù hợp với bộ lọc.
         </Card>
@@ -143,7 +135,7 @@ export function CoursesPage() {
             </Card>
           ))}
         </div>
-      )}
+      ))}
     </div>
   );
 }

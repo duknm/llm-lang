@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm nút Tải lại khi lần tải đầu bị lỗi
+// 2026-12-23: mục lục nằm dưới dòng báo chờ (--notice-height)
 // 2026-12-23: hiện bảng từ của bài giữa nội dung và quiz
 // 2026-12-23: tải lại nền bị lỗi mạng hoặc 5xx thì giữ nguyên trang
 // 2026-12-23: thêm quiz cuối bài; bài có quiz chưa đạt thì mọi nút hoàn thành dẫn tới quiz
@@ -25,7 +27,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
-import { ApiError, apiClient } from '@/api/client';
+import { ApiError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizSection } from '@/components/QuizSection';
@@ -43,7 +45,7 @@ export function LessonPage() {
     setCompletionNotice(null);
   }, [id]);
 
-  const { data: lesson, isLoading, error } = useQuery({
+  const { data: lesson, isPending, error, refetch } = useQuery({
     queryKey: ['lesson', id],
     queryFn: () => apiClient.getLesson(id),
     enabled: Boolean(id),
@@ -121,22 +123,26 @@ export function LessonPage() {
     return () => window.removeEventListener('keydown', handler);
   }, [lesson, needsQuiz, course?.sequentialLock, navigate, completeAndAdvanceMutation]);
 
-  if (isLoading) {
+  if (isPending) {
     return <div className="py-16 text-center text-sm text-slate-500">Đang tải nội dung bài học...</div>;
   }
 
   // A failed background reload keeps the page and the answers being typed, unless the lesson is no longer accessible.
-  const isLessonLost = error instanceof ApiError && (error.status === 403 || error.status === 404);
-  if (!lesson || isLessonLost) {
+  if (!lesson || isAccessLost(error)) {
     return (
       <div className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Không thể mở bài học</h2>
-        <p className="text-sm text-slate-500">
-          {error instanceof Error ? error.message : 'Bài học không tồn tại.'}
+        <p role="alert" className="text-sm text-slate-500">
+          {getUserErrorMessage(error, 'Không tải được bài học.')}
         </p>
-        <Link to="/courses">
-          <Button variant="outline">Quay lại khóa học</Button>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-2">
+          {!isAccessLost(error) && (
+            <Button onClick={() => void refetch()}>Tải lại</Button>
+          )}
+          <Link to="/courses">
+            <Button variant="outline">Quay lại khóa học</Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -217,7 +223,7 @@ export function LessonPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Sidebar Curriculum */}
         <aside className="min-w-0 space-y-4 lg:col-span-4 xl:col-span-3">
-          <Card className="p-4 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          <Card className="p-4 space-y-3 lg:sticky lg:top-[calc(5rem+var(--notice-height))] lg:max-h-[calc(100vh-6rem-var(--notice-height))] lg:overflow-y-auto">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Mục lục khóa học

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ca lỗi tải bộ từ dùng 429 (404 thì không có nút Tải lại)
 // 2026-12-23: thêm test đồng hồ thiết bị chạy chậm và lỗi bất ngờ khi lật, chấm thẻ
 // 2026-12-23: tạo file, luồng ôn tập với fetch giả và ts-fsrs thật
 
@@ -270,7 +271,10 @@ describe('review page', () => {
 
   it('shows an error with a retry button when the lists cannot be loaded', async () => {
     setStoredToken('jwt-learner');
-    fakeApi({ 'GET /api/auth/me': createLearner() });
+    fakeApi({
+      'GET /api/auth/me': createLearner(),
+      'GET /api/word-lists': () => new Response(JSON.stringify({ detail: 'Quá nhiều yêu cầu.' }), { status: 429 }),
+    });
     window.history.pushState({}, '', '/review');
     render(<App />);
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: networkMode đặt chung trong App
 // 2026-12-23: khóa cửa sổ khi đang lưu; không lưu khi khung Nhập nhanh còn nội dung
 // 2026-12-23: tạo file
 
@@ -136,8 +137,6 @@ function WordsForm({
 
   const save = useMutation({
     mutationKey: saveKey(lessonId),
-    // Offline must be an error: a save waiting for the network would keep the dialog locked.
-    networkMode: 'always',
     mutationFn: () => apiClient.saveLessonWords(lessonId, { version: saved.version, words: rows.map(toWord) }),
     onSuccess: () => onDone('Đã lưu từ vựng.'),
   });

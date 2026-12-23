@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm ResizeObserver giả
+
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
@@ -23,6 +26,13 @@ class MemoryStorage implements Storage {
     this.store.set(key, String(value));
   }
 }
+
+// Every browser has this, but jsdom does not. Nothing has a size there anyway.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 const memStorage = new MemoryStorage();
 Object.defineProperty(globalThis, 'localStorage', {

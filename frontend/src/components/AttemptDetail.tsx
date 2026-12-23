@@ -1,11 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: danh sách câu nhận focus để cuộn được bằng bàn phím
 // 2026-12-23: tạo file
 
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { apiClient } from '@/api/client';
-import { QueryStatus } from '@/components/QueryStatus';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { cn, formatDateTime, languageTextProps } from '@/lib/utils';
 import type { Language, LearnerAnswer } from '@/types/api';
 
@@ -78,6 +79,7 @@ export function AttemptDetail({ courseId, userId, attemptId }: { courseId: strin
     queryKey: ['manage-learner-attempt', courseId, userId, attemptId],
     queryFn: () => apiClient.getLearnerAttempt(courseId, userId, attemptId),
   });
+  const data = shownData(query);
 
   return (
     <div className="space-y-4">
@@ -87,14 +89,14 @@ export function AttemptDetail({ courseId, userId, attemptId }: { courseId: strin
         fallback="Không tải được lần làm này."
         notFound="Không tìm thấy lần làm quiz này."
       />
-      {query.data && (
+      {data && (
         <>
           <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-            <p className="font-semibold text-slate-900 dark:text-white break-words">{query.data.attempt.lessonTitle}</p>
+            <p className="font-semibold text-slate-900 dark:text-white break-words">{data.attempt.lessonTitle}</p>
             <p>
-              {formatDateTime(query.data.attempt.submittedAt)} · Đúng {query.data.attempt.correctCount}/
-              {query.data.attempt.totalCount} câu ({query.data.attempt.scorePercent}%) ·{' '}
-              {query.data.attempt.passed ? 'Đạt' : 'Chưa đạt'}
+              {formatDateTime(data.attempt.submittedAt)} · Đúng {data.attempt.correctCount}/
+              {data.attempt.totalCount} câu ({data.attempt.scorePercent}%) ·{' '}
+              {data.attempt.passed ? 'Đạt' : 'Chưa đạt'}
             </p>
           </div>
           {/* Focusable so that the arrow keys and Page Down scroll the dialog: nothing else in here takes the focus. */}
@@ -105,8 +107,8 @@ export function AttemptDetail({ courseId, userId, attemptId }: { courseId: strin
             className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <ul className="space-y-3">
-              {query.data.answers.map((answer, index) => (
-                <AnswerItem key={index} answer={answer} language={query.data.language} />
+              {data.answers.map((answer, index) => (
+                <AnswerItem key={index} answer={answer} language={data.language} />
               ))}
             </ul>
           </div>

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: bỏ kết nối rảnh trong pool trước khi Neon ngủ; chuỗi kết nối sai không làm lộ nội dung
 // 2026-12-23: đăng ký ReferenceDataLoader
 // 2026-12-23: đăng ký DbInitializer
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -19,6 +20,12 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "Default";
 
+    /// <summary>
+    /// Seconds. Neon suspends after 5 minutes without queries and cuts every open connection. The pool must have dropped
+    /// its idle ones by then, or the next request gets a dead connection and fails.
+    /// </summary>
+    private const int DefaultConnectionIdleLifetime = 60;
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
     {
         // May be null at design time (dotnet ef migrations add); Program checks it before serving requests.
@@ -36,18 +43,39 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Converts postgres:// or postgresql:// URIs (e.g. from Neon or Supabase) into Npgsql key-value form.
+    /// Converts postgres:// or postgresql:// URIs (e.g. from Neon or Supabase) into Npgsql key-value form, and makes the
+    /// pool drop idle connections early unless the string sets that itself.
     /// </summary>
     public static string? NormalizeConnectionString(string? connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
             return connectionString;
 
-        var trimmed = connectionString.Trim();
+        NpgsqlConnectionStringBuilder builder;
+        try
+        {
+            builder = Parse(connectionString.Trim());
+        }
+        catch (Exception e) when (e is ArgumentException or FormatException)
+        {
+            // Without the original error: it can quote a part of the string, e.g. of a password with an unquoted ';'.
+            throw new InvalidOperationException(
+                "ConnectionStrings__Default is not a valid PostgreSQL connection string (see .env.example).");
+        }
+
+        // Npgsql rejects an idle lifetime below the pruning interval, which may have been set on its own.
+        if (!builder.Keys.Contains("Connection Idle Lifetime"))
+            builder.ConnectionIdleLifetime = Math.Max(DefaultConnectionIdleLifetime, builder.ConnectionPruningInterval);
+
+        return builder.ConnectionString;
+    }
+
+    private static NpgsqlConnectionStringBuilder Parse(string trimmed)
+    {
         if (!trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
             && !trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
         {
-            return connectionString;
+            return new NpgsqlConnectionStringBuilder(trimmed);
         }
 
         var uri = new Uri(trimmed);
@@ -82,6 +110,6 @@ public static class DependencyInjection
             }
         }
 
-        return builder.ConnectionString;
+        return builder;
     }
 }

@@ -1,0 +1,204 @@
+# Deploy
+
+Ba phần, đều dùng gói miễn phí: DB ở **Neon** (Singapore), API ở **Render** (Docker, Singapore), frontend ở **Cloudflare Pages**. Làm theo đúng thứ tự dưới đây vì bước sau cần địa chỉ của bước trước.
+
+Mọi giá trị trong file này là giả. Chuỗi kết nối, `Jwt__Secret` và mật khẩu chỉ nhập trên trang của Render, không ghi vào repo, chat hay ảnh chụp màn hình.
+
+Tên nút trên trang của ba dịch vụ có thể đổi. Chỗ nào ghi **(kiểm tra lại)** là lấy từ tài liệu của họ, chưa tự bấm thử.
+
+## 1. Neon (DB)
+
+1. Tạo project ở vùng Singapore, cùng vùng với Render.
+2. Mở **Connect**, **tắt Connection pooling**, rồi copy chuỗi `postgresql://...`. Host **không** được có `-pooler`: API tự chạy migration lúc khởi động, việc này cần kết nối thẳng. Neon mặc định đưa chuỗi có pooling, nên rất dễ copy nhầm.
+3. Không cần tạo bảng: API tự tạo ở lần chạy đầu.
+
+Neon free ngủ sau 5 phút không có truy vấn và cắt mọi kết nối đang mở. API đã tự bỏ kết nối rảnh trước lúc đó (xem [mục 7](#7-kết-nối-tới-neon)).
+
+## 2. Render (API)
+
+Tạo **Web Service** từ repo này:
+
+| Mục | Giá trị |
+| --- | --- |
+| Runtime | Docker |
+| Region | Singapore |
+| Branch | `main` |
+| Root Directory | `backend` |
+| Dockerfile Path | để mặc định (`Dockerfile` trong Root Directory) |
+| Instance Type | Free |
+| Health Check Path | `/health` |
+| Auto-Deploy | **After CI Checks Pass** (kiểm tra lại tên tùy chọn) |
+
+- `/health` không đụng DB. Render gọi nó liên tục, nên nếu có truy vấn thì Neon không bao giờ ngủ và sẽ hết giờ compute miễn phí.
+- Chỉ sửa frontend thì Render không deploy lại, **vì Root Directory là `backend`**: Render chỉ tự deploy khi commit có đổi file trong thư mục đó. Việc này không liên quan tới CI.
+- "After CI Checks Pass" chỉ quyết định *lúc nào* deploy: đợi CI của commit đó xanh. Commit không có lần chạy CI nào thì Render bỏ qua (theo tài liệu của Render); commit đổi `backend/` thì luôn có CI backend. Cần deploy lại mà không đổi code thì bấm deploy tay.
+- Chỉ chạy **một** instance: bộ đếm rate limit nằm trong RAM, và migration chạy lúc khởi động.
+
+### Biến môi trường của API
+
+| Biến | Giá trị |
+| --- | --- |
+| `PORT` | `8080`. Render mặc định là 10000, còn API luôn nghe ở 8080 |
+| `ConnectionStrings__Default` | **Bí mật.** Chuỗi copy ở bước 1, **không** có dấu ngoặc kép |
+| `Jwt__Secret` | **Bí mật.** Chuỗi ngẫu nhiên từ 32 ký tự. Lệnh tạo ở ngay dưới bảng. Đổi giá trị này thì mọi người phải đăng nhập lại |
+| `Database__AutoMigrate` | `true` để tự áp migration lúc khởi động. Không seed dữ liệu mẫu |
+| `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | Admin đầu tiên, mật khẩu 12–100 ký tự. Chỉ có tác dụng khi DB chưa có Admin; **tạo xong thì xóa biến mật khẩu**. Không thấy Admin thì tìm cảnh báo `First admin not created` trong log |
+| `Cors__AllowedOrigins` | Chưa đặt ở bước này, xem [bước 4](#4-quay-lại-render-đặt-cors) |
+| `Proxy__ForwardLimit` | Số proxy đứng trước API, số nguyên >= 1. Không đặt thì là `1`; giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động. Xem [mục 6](#6-kiểm-tra-số-proxy) |
+| `ASPNETCORE_ENVIRONMENT` | Không cần đặt (mặc định `Production`). **Không đặt `Development`**: sẽ tạo tài khoản mẫu có mật khẩu công khai |
+
+Tạo `Jwt__Secret` ngẫu nhiên (chạy được trên Windows PowerShell 5.1), rồi copy thẳng vào trang Render, không lưu ra file:
+
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Deploy xong, mở `https://<tên-api>.onrender.com/health`: phải thấy `Healthy`.
+
+Trong log, các dòng sau là bình thường:
+- `ERR Failed executing DbCommand ... __EFMigrationsHistory`, chỉ ở lần đầu với DB trống.
+- `Cannot load library libgssapi_krb5.so.2`: thư viện đăng nhập Kerberos, không dùng.
+- `WRN Storing keys in a directory ... DataProtection-Keys`: app dùng JWT, không dùng các khóa này.
+
+## 3. Cloudflare Pages (frontend)
+
+Tạo project **Pages** (không phải Workers) nối với repo:
+
+| Mục | Giá trị |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+| Biến lúc build | Giá trị |
+| --- | --- |
+| `NODE_VERSION` | `24` (`ts-fsrs` 6 yêu cầu Node >= 24). Đặt cho **cả Production và Preview**, nếu không bản preview build bằng Node mặc định của Pages |
+| `VITE_API_BASE_URL` | `https://<tên-api>.onrender.com`, **không** có `/api` ở cuối |
+
+- **Biến `VITE_*` là công khai**: giá trị nằm trong file JavaScript mà ai cũng tải được. Không bao giờ đặt bí mật vào đó.
+- Giá trị được ghi vào bundle lúc build. Đổi biến thì phải build lại.
+- Không thêm `404.html` hay `_redirects`: khi không có `404.html`, Pages tự trả `index.html` cho mọi đường dẫn, nhờ vậy F5 ở trang con vẫn chạy.
+- `frontend/public/_headers` chặn trang khác nhúng web này vào khung (`X-Frame-Options: DENY`).
+
+## 4. Quay lại Render đặt CORS
+
+Đặt `Cors__AllowedOrigins` là địa chỉ của Pages, vd `https://llm-example.pages.dev`, rồi deploy lại API.
+
+- Nhiều địa chỉ thì cách nhau bằng dấu phẩy: `https://llm-example.pages.dev,https://www.example.com`.
+- Phải có `https://`, không có đường dẫn, không có `*`. Sai thì API dừng lúc khởi động và ghi rõ giá trị sai trong log. Dấu `/` cuối, chữ hoa trong tên miền và cổng mặc định được tự chuẩn hóa.
+- Không đặt thì trình duyệt chặn mọi request từ Pages.
+- Bản preview của Pages (`https://<mã>.llm-example.pages.dev`) là origin khác, nên không gọi được API. Đây là chủ ý: bản preview dùng chung DB thật.
+
+## 5. Kiểm tra sau deploy
+
+1. Mở trang Pages, đăng nhập bằng Admin, tạo một khóa thử, lưu từ, làm quiz, F5 ở một đường dẫn con (vd `/courses`). Thử xong thì xóa khóa thử ở trang Quản lý.
+2. Đăng nhập được rồi thì xóa `Bootstrap__AdminPassword` trên Render.
+3. Tab Network của trình duyệt: request `/api/...` đi tới địa chỉ Render, response có `Access-Control-Allow-Origin`.
+4. Response của trang Pages có `X-Frame-Options: DENY`, `X-Content-Type-Options` và `Referrer-Policy`.
+5. Runtime .NET phải từ 10.0.16 (bản cũ hơn có lỗ hổng từ chối dịch vụ). Image lấy bản `aspnet:10.0` hiện có lúc build. Xem bản đó là bao nhiêu, trên máy mình:
+
+   ```powershell
+   docker run --rm --pull always mcr.microsoft.com/dotnet/aspnet:10.0 dotnet --list-runtimes
+   ```
+
+6. Làm [kiểm tra số proxy](#6-kiểm-tra-số-proxy).
+7. **API ngủ:** không mở web hơn 15 phút, rồi mở lại với tab Network đang bật. Xem Render làm gì trong lúc API khởi động:
+   - *Giữ request chờ rồi trả 200:* đúng như code đang giả định. Trang hiện "Máy chủ đang khởi động" rồi tự chạy tiếp.
+   - *Trả ngay 502/503 không có header CORS:* trình duyệt chỉ báo lỗi mạng, người dùng thấy "Không kết nối được máy chủ" và phải bấm "Thử lại". Khi đó cần chỉnh cách thử lại ở frontend.
+
+   **Ghi kết quả vào `docs/HANDOFF.md`**, mục 5.
+
+## 6. Kiểm tra số proxy
+
+**API chỉ an toàn khi chỉ truy cập được qua proxy.** Với `Proxy__ForwardLimit = N`, API lấy mục thứ N tính từ phải của `X-Forwarded-For` làm IP của client (N = 1 là mục ngoài cùng bên phải), vì N mục cuối do N proxy đứng trước API ghi. Header có ít hơn N mục thì lấy mục ngoài cùng bên trái. Nếu API lộ trực tiếp ra Internet, client tự ghi được header này, giả mạo IP và vượt qua rate limit. Đặt cao hơn số proxy thật cũng gây lỗi tương tự.
+
+Render không công bố số proxy, nên **phải kiểm tra sau lần deploy đầu**:
+1. Máy A đăng nhập sai đến khi nhận 429. Máy B ở mạng khác (vd 4G) phải vẫn đăng nhập được. Nếu B cũng bị 429 thì mọi người đang chung một IP proxy: tăng `Proxy__ForwardLimit` thêm 1 rồi thử lại.
+2. Khi A đang bị 429, gửi lại **từ máy A** kèm header `X-Forwarded-For` giả, thẳng tới địa chỉ Render: phải vẫn 429. Ra 401 nghĩa là API đã tin IP giả, tức giá trị đang quá cao.
+
+   ```powershell
+   '{"email":"khong-co@example.com","password":"mat-khau-gia"}' | curl.exe -s -o NUL -w "%{http_code}\n" -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.7" --data-binary "@-" https://<tên-api>.onrender.com/api/auth/login
+   ```
+
+   Không thử bằng trình duyệt được: `X-Forwarded-For` không nằm trong các header CORS cho phép, nên trình duyệt chặn request trước khi gửi.
+
+## 7. Kết nối tới Neon
+
+Neon free ngủ sau 5 phút không có truy vấn và cắt mọi kết nối đang mở. API tự thêm `Connection Idle Lifetime=60` vào chuỗi kết nối (nếu chuỗi chưa đặt) để pool bỏ kết nối rảnh trước lúc đó.
+
+Đo ngày 23/12/2026 với image thật và Postgres 17 trên máy local (chưa đo với Neon):
+
+| Trường hợp | Kết quả |
+| --- | --- |
+| Mặc định của API (60 giây), 10 lần đo | Kết nối rảnh cuối cùng bị bỏ sau 45 đến 92 giây |
+| Đặt `Connection Idle Lifetime=300`, 1 lần đo | Bị bỏ sau 298 giây, sát lúc Neon ngủ |
+| DB cắt kết nối sau khi pool đã trống | 3 request kế tiếp đều 200 |
+| DB cắt kết nối khi pool còn kết nối rảnh, gửi lần lượt | Request đầu lỗi 500, các request sau 200 |
+| Như trên, gửi 20 request cùng lúc | 12 request lỗi 500, 8 request 200, sau đó bình thường |
+
+- Muốn đổi thì dùng chuỗi dạng key=value và tự đặt `Connection Idle Lifetime` (giây). Chuỗi `postgresql://` chỉ được đọc `sslmode` và `channel_binding`.
+- **Không đặt `Minimum Pool Size` hay `Keepalive`**: cả hai giữ kết nối sống tới lúc Neon cắt.
+
+## 8. Cập nhật bản mới
+
+Merge vào `main` là hai bên tự deploy, **riêng rẽ và không cùng lúc**: Pages build ngay, còn Render đợi CI rồi mới build image. PR không đổi gì trong `backend/` thì chỉ có Pages deploy.
+
+PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau (frontend mới gọi API cũ hoặc ngược lại). Đợi cả hai xong rồi F5 lại. Tab đang mở từ trước vẫn chạy bản cũ cho tới khi F5.
+
+## 9. Quay lại bản trước
+
+- **Frontend:** Pages → Deployments → chọn bản production cũ → Rollback.
+- **API:** Render → Events hoặc Deploys → Rollback. Gói free chỉ quay lại được **2 bản gần nhất** (kiểm tra lại). Cũ hơn thì revert commit trên `main`.
+- Rollback có thể tắt tự deploy (kiểm tra lại trong Settings), nên sửa xong nhớ bật lại.
+- **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
+- PR đổi hợp đồng API thì quay lại **cả hai** bên.
+
+## 10. Sao lưu và lấy lại dữ liệu
+
+**Neon tự giữ:** gói free chỉ giữ lịch sử **6 giờ** (tối đa 1 GB thay đổi, kiểm tra lại). Lỡ xóa hay sửa nhầm thì làm ngay:
+1. Dừng ghi thêm: Render → Suspend service.
+2. Neon → Backup & Restore: tạo một **nhánh mới** từ thời điểm trước khi hỏng, mở xem dữ liệu có đúng không.
+3. Đúng rồi mới khôi phục nhánh chính về thời điểm đó. Mọi thay đổi sau thời điểm này sẽ mất.
+4. Bật lại API, kiểm tra `/health` và đăng nhập.
+
+**Tự sao lưu:** 6 giờ là quá ngắn, nên sao lưu mỗi tuần và trước mỗi PR có migration. Cần `pg_dump` cùng phiên bản lớn với Neon hoặc mới hơn. Nhập chuỗi kết nối khi được hỏi, không gõ thẳng vào lệnh, để nó không nằm trong lịch sử PowerShell:
+
+```powershell
+$env:NEON_URL = Read-Host "Chuoi ket noi Neon"
+```
+
+```powershell
+pg_dump $env:NEON_URL --format=custom --no-owner --file "llm-backup.dump"
+```
+
+File này chứa email và mật khẩu đã hash của mọi người: cất ngoài repo, không gửi cho ai.
+
+Thử khôi phục vào một database **trống và mới**, không phải bản đang chạy (nhập chuỗi của database trống đó):
+
+```powershell
+$env:RESTORE_URL = Read-Host "Chuoi ket noi cua database trong"
+```
+
+```powershell
+pg_restore --no-owner --no-privileges --dbname $env:RESTORE_URL "llm-backup.dump"
+```
+
+Xong thì xóa cả hai biến:
+
+```powershell
+Remove-Item Env:NEON_URL, Env:RESTORE_URL -ErrorAction SilentlyContinue
+```
+
+Dữ liệu đúng thì đổi `ConnectionStrings__Default` trên Render sang database mới.
+
+## 11. Sự cố thường gặp
+
+| Hiện tượng | Nguyên nhân thường gặp |
+| --- | --- |
+| Mọi request báo "Không kết nối được máy chủ", mở `/health` vẫn được | `Cors__AllowedOrigins` thiếu hoặc không khớp địa chỉ đang mở |
+| "Máy chủ trả dữ liệu không phải JSON" | `VITE_API_BASE_URL` trống hoặc sai lúc build |
+| Đường dẫn API báo không tồn tại | `VITE_API_BASE_URL` có `/api` ở cuối |
+| Render báo không thấy cổng | Thiếu `PORT=8080` |
+| API dừng ngay khi khởi động | Đọc dòng `InvalidOperationException` đầu tiên trong log: có tên biến bị sai |
+| Không có bộ từ HSK, không có Admin | Log có `Database has pending migrations`: chưa đặt `Database__AutoMigrate=true` |

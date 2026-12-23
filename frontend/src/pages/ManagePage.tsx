@@ -1,4 +1,7 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; thêm nút Tải lại cho danh sách khóa và ngôn ngữ
+// 2026-12-24: khóa cửa sổ khóa, chương, bài khi đang lưu; lỗi hiện trong khung đỏ
+// 2026-12-24: mất phản hồi khi xuất bản, xóa, thêm chương, tạo bài thì tải lại rồi mới cho bấm tiếp
 // 2026-12-23: sửa khóa học thì làm mới cả số liệu của trang gia sư
 // 2026-12-23: chuyển danh sách người học sang trang Tiến độ lớp, thay bằng nút mở trang đó
 // 2026-12-23: thêm nút mở trình soạn từ vựng của bài học
@@ -12,7 +15,7 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   BarChart3,
   BookOpen,
@@ -26,11 +29,12 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { apiClient, getUserErrorMessage } from '@/api/client';
+import { ConnectionError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { LessonWordsEditor } from '@/components/LessonWordsEditor';
 import { ManageStatsView } from '@/components/ManageStatsView';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuizEditor } from '@/components/QuizEditor';
 import {
   Button,
@@ -40,7 +44,7 @@ import {
   Select,
   Textarea,
 } from '@/components/ui/primitives';
-import { slugify } from '@/lib/utils';
+import { cn, slugify } from '@/lib/utils';
 import type {
   CourseLevel,
   CourseSummary,
@@ -57,7 +61,9 @@ export function ManagePage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'courses' | 'stats'>('courses');
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; isError: boolean } | null>(null);
+  /** When a change last got no answer. Until newer data arrives, nobody knows whether it was saved. */
+  const [unconfirmedSince, setUnconfirmedSince] = useState(0);
 
   // Course Modal State
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -91,31 +97,24 @@ export function ManagePage() {
   const [wordsLesson, setWordsLesson] = useState<{ id: string; title: string } | null>(null);
   const [quizLesson, setQuizLesson] = useState<{ id: string; title: string } | null>(null);
 
-  const { data: languages = [], error: languagesError } = useQuery({
-    queryKey: ['languages'],
-    queryFn: () => apiClient.getLanguages(),
-  });
+  const languagesQuery = useQuery({ queryKey: ['languages'], queryFn: () => apiClient.getLanguages() });
+  const languages = shownData(languagesQuery) ?? [];
 
-  const {
-    data: courses = [],
-    isLoading: coursesLoading,
-    error: coursesError,
-  } = useQuery({
-    queryKey: ['manage-courses'],
-    queryFn: () => apiClient.getManageCourses(),
-  });
+  const coursesQuery = useQuery({ queryKey: ['manage-courses'], queryFn: () => apiClient.getManageCourses() });
+  const courses = shownData(coursesQuery);
 
-  const {
-    data: selectedCourse,
-    isLoading: selectedCourseLoading,
-    isFetching: selectedCourseFetching,
-    error: selectedCourseError,
-    refetch: reloadSelectedCourse,
-  } = useQuery({
+  const selectedCourseQuery = useQuery({
     queryKey: ['manage-course-detail', selectedCourseId],
     queryFn: () => apiClient.getManageCourseDetail(selectedCourseId!),
     enabled: Boolean(selectedCourseId),
   });
+  const selectedCourse = shownData(selectedCourseQuery);
+
+  const isUnconfirmed = (query: UseQueryResult<unknown>) =>
+    query.dataUpdatedAt < unconfirmedSince && !(isAccessLost(query.error) && query.errorUpdatedAt >= unconfirmedSince);
+  // Pressing again too early would undo a publish that worked, or add the same chapter or lesson twice.
+  const isListUnconfirmed = isUnconfirmed(coursesQuery);
+  const isContentUnconfirmed = isUnconfirmed(selectedCourseQuery);
 
   const refreshAll = () =>
     Promise.all(
@@ -124,6 +123,17 @@ export function ManagePage() {
         'manage-course-learners', 'manage-course-weak-words', 'manage-learner-progress', 'manage-learner-attempt',
       ].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
     );
+
+  const reloadIfUnconfirmed = (error: unknown) => {
+    if (!(error instanceof ConnectionError)) return;
+    setUnconfirmedSince(Date.now());
+    void refreshAll();
+  };
+  const showSuccess = (text: string) => setFeedback({ text, isError: false });
+  const showWriteError = (error: unknown, fallback: string) => {
+    setFeedback({ text: getUserErrorMessage(error, fallback), isError: true });
+    reloadIfUnconfirmed(error);
+  };
 
   // Course Mutations
   const saveCourseMut = useMutation({
@@ -135,31 +145,31 @@ export function ManagePage() {
       refreshAll();
       setCourseModalOpen(false);
       setSelectedCourseId(saved.id);
-      setFeedback('Đã lưu thông tin khóa học.');
+      showSuccess('Đã lưu thông tin khóa học.');
     },
   });
 
   const publishCourseMut = useMutation({
     mutationFn: (id: string) => apiClient.togglePublishCourse(id),
     onSuccess: async (updated) => {
-      setFeedback(
+      showSuccess(
         updated.status === 'Published'
           ? `Đã xuất bản khóa "${updated.title}" cho người học!`
           : `Đã chuyển khóa "${updated.title}" về trạng thái Nháp.`
       );
       await refreshAll();
     },
-    onError: (error) => setFeedback(getUserErrorMessage(error, 'Không thể đổi trạng thái xuất bản.')),
+    onError: (error) => showWriteError(error, 'Không thể đổi trạng thái xuất bản.'),
   });
 
   const deleteCourseMut = useMutation({
     mutationFn: (id: string) => apiClient.deleteCourse(id),
     onSuccess: (_, deletedId) => {
       setSelectedCourseId((currentId) => (currentId === deletedId ? null : currentId));
-      setFeedback('Đã xóa khóa học.');
+      showSuccess('Đã xóa khóa học.');
       return refreshAll();
     },
-    onError: (error) => setFeedback(getUserErrorMessage(error, 'Không thể xóa khóa học.')),
+    onError: (error) => showWriteError(error, 'Không thể xóa khóa học.'),
   });
 
   const addChapterMut = useMutation({
@@ -173,7 +183,7 @@ export function ManagePage() {
       setNewChapterTitle('');
       refreshAll();
     },
-    onError: (err) => setFeedback(err.message),
+    onError: (error) => showWriteError(error, 'Không thể thêm chương.'),
   });
 
   const updateChapterMut = useMutation({
@@ -181,7 +191,7 @@ export function ManagePage() {
       apiClient.updateChapter(id, { ...input, title: input.title.trim() }),
     onSuccess: () => {
       setChapterEdit(null);
-      setFeedback('Đã lưu chương.');
+      showSuccess('Đã lưu chương.');
       refreshAll();
     },
   });
@@ -189,7 +199,7 @@ export function ManagePage() {
   const deleteChapterMut = useMutation({
     mutationFn: (chapterId: string) => apiClient.deleteChapter(chapterId),
     onSuccess: () => refreshAll(),
-    onError: (error) => setFeedback(getUserErrorMessage(error, 'Không thể xóa chương.')),
+    onError: (error) => showWriteError(error, 'Không thể xóa chương.'),
   });
 
   const saveLessonMut = useMutation({
@@ -197,14 +207,17 @@ export function ManagePage() {
     onSuccess: () => {
       setLessonModalOpen(false);
       refreshAll();
-      setFeedback('Đã lưu bài học.');
+      showSuccess('Đã lưu bài học.');
+    },
+    onError: (error) => {
+      if (!editingLessonId) reloadIfUnconfirmed(error);
     },
   });
 
   const deleteLessonMut = useMutation({
     mutationFn: (lessonId: string) => apiClient.deleteLesson(lessonId),
     onSuccess: () => refreshAll(),
-    onError: (error) => setFeedback(getUserErrorMessage(error, 'Không thể xóa bài học.')),
+    onError: (error) => showWriteError(error, 'Không thể xóa bài học.'),
   });
 
   const openNewCourseModal = () => {
@@ -215,7 +228,7 @@ export function ManagePage() {
       slug: '',
       description: '',
       level: 'Beginner',
-      orderIndex: courses.length + 1,
+      orderIndex: (courses?.length ?? 0) + 1,
       sequentialLock: false,
       languageCode: '',
       track: '',
@@ -252,10 +265,14 @@ export function ManagePage() {
         orderIndex: detail.orderIndex,
       });
       setLessonModalOpen(true);
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Không thể tải nội dung bài học.');
+    } catch (error) {
+      setFeedback({ text: getUserErrorMessage(error, 'Không thể tải nội dung bài học.'), isError: true });
     }
   };
+
+  // The dialog covers the page, so it says itself which lessons there are now.
+  const isNewLessonBlocked = !editingLessonId && isContentUnconfirmed;
+  const chapterLessons = selectedCourse?.chapters.find((ch) => ch.id === lessonForm.chapterId)?.lessons;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -280,7 +297,7 @@ export function ManagePage() {
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            Khóa học ({courses.length})
+            Khóa học{courses && ` (${courses.length})`}
           </button>
           <button
             type="button"
@@ -298,8 +315,15 @@ export function ManagePage() {
       </div>
 
       {feedback && (
-        <div className="px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-sm text-indigo-800 dark:text-indigo-200 flex items-center justify-between">
-          <span role="status">{feedback}</span>
+        <div
+          className={cn(
+            'px-4 py-3 rounded-xl border text-sm flex items-center justify-between',
+            feedback.isError
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+              : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200'
+          )}
+        >
+          <span role={feedback.isError ? 'alert' : 'status'}>{feedback.text}</span>
           <button onClick={() => setFeedback(null)} className="text-xs font-bold underline">
             Đóng
           </button>
@@ -322,15 +346,12 @@ export function ManagePage() {
             </div>
 
             <div className="space-y-3">
-              {coursesLoading ? (
-                <Card className="p-6 text-center text-xs text-slate-500">Đang tải khóa học quản lý...</Card>
-              ) : coursesError ? (
-                <Card className="p-6 text-center">
-                  <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
-                    {getUserErrorMessage(coursesError, 'Không tải được danh sách khóa học quản lý.')}
-                  </p>
-                </Card>
-              ) : courses.length === 0 ? (
+              <QueryStatus
+                query={coursesQuery}
+                loading="Đang tải khóa học quản lý..."
+                fallback="Không tải được danh sách khóa học quản lý."
+              />
+              {courses && (courses.length === 0 ? (
                 <Card className="p-6 text-center text-xs text-slate-500">
                   Chưa có khóa học nào. Bấm "Tạo khóa học" để bắt đầu.
                 </Card>
@@ -380,7 +401,7 @@ export function ManagePage() {
                       <Button
                         variant={c.status === 'Published' ? 'outline' : 'success'}
                         size="sm"
-                        disabled={publishCourseMut.isPending || deleteCourseMut.isPending}
+                        disabled={publishCourseMut.isPending || deleteCourseMut.isPending || isListUnconfirmed}
                         onClick={() => publishCourseMut.mutate(c.id)}
                       >
                         {c.status === 'Published' ? 'Chuyển về Nháp' : 'Xuất bản ngay'}
@@ -392,7 +413,7 @@ export function ManagePage() {
                         variant="ghost"
                         size="sm"
                         aria-label={`Xóa khóa học ${c.title}`}
-                        disabled={deleteCourseMut.isPending || publishCourseMut.isPending}
+                        disabled={deleteCourseMut.isPending || publishCourseMut.isPending || isListUnconfirmed}
                         className="text-rose-600 hover:text-rose-700"
                         onClick={() => {
                           if (window.confirm(`Xóa khóa học "${c.title}"?`)) {
@@ -406,35 +427,24 @@ export function ManagePage() {
                   </Card>
                 );
               })
-              )}
+              ))}
             </div>
           </div>
 
           {/* Right Panel: Selected Course Chapters & Lessons */}
-          <div className="lg:col-span-7">
-            {selectedCourseLoading ? (
-              <Card role="status" className="p-6 text-center text-sm text-slate-500">
-                Đang tải nội dung khóa học...
-              </Card>
-            ) : selectedCourseError ? (
-              <Card className="p-6 text-center space-y-3">
-                <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
-                  {getUserErrorMessage(selectedCourseError, 'Không thể tải nội dung khóa học.')}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedCourseFetching}
-                  onClick={() => void reloadSelectedCourse()}
-                >
-                  Thử tải lại khóa học
-                </Button>
-              </Card>
-            ) : !selectedCourse ? (
+          <div className="lg:col-span-7 space-y-4">
+            {selectedCourseId ? (
+              <QueryStatus
+                query={selectedCourseQuery}
+                loading="Đang tải nội dung khóa học..."
+                fallback="Không thể tải nội dung khóa học."
+              />
+            ) : (
               <Card className="p-12 text-center text-sm text-slate-500">
                 Chọn một khóa học ở cột bên trái để biên tập Chương và Bài học Markdown.
               </Card>
-            ) : (
+            )}
+            {selectedCourse && (
               <Card className="p-5 sm:p-6 space-y-5">
                 <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-end justify-between gap-3">
                   <div className="min-w-0">
@@ -457,7 +467,9 @@ export function ManagePage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (newChapterTitle.trim() && !addChapterMut.isPending) addChapterMut.mutate(selectedCourse);
+                    if (newChapterTitle.trim() && !addChapterMut.isPending && !isContentUnconfirmed) {
+                      addChapterMut.mutate(selectedCourse);
+                    }
                   }}
                   className="flex gap-2"
                 >
@@ -466,7 +478,10 @@ export function ManagePage() {
                     value={newChapterTitle}
                     onChange={(e) => setNewChapterTitle(e.target.value)}
                   />
-                  <Button type="submit" disabled={!newChapterTitle.trim() || addChapterMut.isPending}>
+                  <Button
+                    type="submit"
+                    disabled={!newChapterTitle.trim() || addChapterMut.isPending || isContentUnconfirmed}
+                  >
                     <FolderPlus className="w-4 h-4" />
                     Thêm chương
                   </Button>
@@ -517,7 +532,7 @@ export function ManagePage() {
                             variant="ghost"
                             size="sm"
                             aria-label={`Xóa chương ${ch.title}`}
-                            disabled={deleteChapterMut.isPending}
+                            disabled={deleteChapterMut.isPending || isContentUnconfirmed}
                             className="text-rose-600"
                             onClick={() => {
                               if (window.confirm(`Xóa "${ch.title}" và các bài học bên trong?`)) {
@@ -574,7 +589,7 @@ export function ManagePage() {
                                   variant="ghost"
                                   size="sm"
                                   aria-label={`Xóa bài học ${l.title}`}
-                                  disabled={deleteLessonMut.isPending}
+                                  disabled={deleteLessonMut.isPending || isContentUnconfirmed}
                                   className="text-rose-600"
                                   onClick={() => {
                                     if (window.confirm(`Xóa bài học "${l.title}"?`)) {
@@ -600,11 +615,10 @@ export function ManagePage() {
 
       <Modal
         open={Boolean(chapterEdit)}
-        onClose={() => {
-          if (!updateChapterMut.isPending) setChapterEdit(null);
-        }}
+        onClose={() => setChapterEdit(null)}
         title="Chỉnh sửa chương"
         maxWidth="max-w-md"
+        isBusy={updateChapterMut.isPending}
       >
         {chapterEdit && (
           <form
@@ -650,11 +664,12 @@ export function ManagePage() {
         onClose={() => setCourseModalOpen(false)}
         title={editingCourse ? 'Chỉnh sửa khóa học' : 'Tạo khóa học mới'}
         maxWidth="max-w-lg"
+        isBusy={saveCourseMut.isPending}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            saveCourseMut.mutate();
+            if (!saveCourseMut.isPending) saveCourseMut.mutate();
           }}
           className="space-y-4"
         >
@@ -713,10 +728,10 @@ export function ManagePage() {
                   <option key={language.code} value={language.code}>{language.name}</option>
                 ))}
               </Select>
-              {languagesError && (
-                <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">
-                  {getUserErrorMessage(languagesError, 'Không tải được danh sách ngôn ngữ.')}
-                </p>
+              {languagesQuery.error && (
+                <div className="mt-1">
+                  <QueryStatus query={languagesQuery} loading="" fallback="Không tải được danh sách ngôn ngữ." />
+                </div>
               )}
             </div>
             <div>
@@ -774,16 +789,15 @@ export function ManagePage() {
       {/* ==================== MODAL: LESSON MARKDOWN EDITOR ==================== */}
       <Modal
         open={lessonModalOpen}
-        onClose={() => {
-          if (!saveLessonMut.isPending) setLessonModalOpen(false);
-        }}
+        onClose={() => setLessonModalOpen(false)}
         title={editingLessonId ? 'Biên tập bài học Markdown' : 'Thêm bài học mới'}
         maxWidth="max-w-5xl"
+        isBusy={saveLessonMut.isPending}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!saveLessonMut.isPending) saveLessonMut.mutate();
+            if (!saveLessonMut.isPending && !isNewLessonBlocked) saveLessonMut.mutate();
           }}
           className="space-y-4"
         >
@@ -833,16 +847,30 @@ export function ManagePage() {
             </p>
           )}
 
+          {isNewLessonBlocked ? (
+            selectedCourseQuery.error ? (
+              <QueryStatus query={selectedCourseQuery} loading="" fallback="Không tải lại được danh sách bài học." />
+            ) : (
+              <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+                Đang tải lại danh sách bài học để kiểm tra...
+              </p>
+            )
+          ) : (
+            !editingLessonId &&
+            saveLessonMut.error instanceof ConnectionError && (
+              <p role="status" className="text-sm text-slate-600 dark:text-slate-300 break-words">
+                {chapterLessons?.length
+                  ? `Chương này đang có: ${chapterLessons.map((l) => l.title).join(', ')}. Nếu đã có bài vừa soạn thì đóng cửa sổ này.`
+                  : 'Chương này chưa có bài nào, bạn có thể lưu lại.'}
+              </p>
+            )
+          )}
+
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saveLessonMut.isPending}
-              onClick={() => setLessonModalOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setLessonModalOpen(false)}>
               Hủy
             </Button>
-            <Button type="submit" disabled={saveLessonMut.isPending}>
+            <Button type="submit" disabled={saveLessonMut.isPending || isNewLessonBlocked}>
               {saveLessonMut.isPending ? 'Đang lưu...' : 'Lưu bài học'}
             </Button>
           </div>
@@ -856,7 +884,7 @@ export function ManagePage() {
           onClose={() => setWordsLesson(null)}
           onDone={(message) => {
             setWordsLesson(null);
-            setFeedback(message);
+            showSuccess(message);
             void refreshAll();
           }}
         />
@@ -869,7 +897,7 @@ export function ManagePage() {
           onClose={() => setQuizLesson(null)}
           onDone={(message) => {
             setQuizLesson(null);
-            setFeedback(message);
+            showSuccess(message);
             void refreshAll();
           }}
         />

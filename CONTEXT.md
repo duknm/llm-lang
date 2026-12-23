@@ -56,4 +56,12 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Mọi số liệu quiz của một lớp phải bắt đầu từ `CourseProgressService.ClassAttempts`** (đúng khóa, đã ghi danh, không phải chủ khóa). Truy vấn thẳng `QuizAttempts` sẽ lẫn lần làm thử của Author/Admin.
 - **Chọn hay sắp "lần làm gần nhất" trong DB**, theo `created_at DESC, id DESC`, không sắp lại ở C# hay frontend.
 - **Không gọi đáp án của câu hỏi hiện tại là "đáp án đúng" của một lần làm cũ** khi chưa xét `QuestionState`: lần làm chỉ chụp lại đề bài và từ, không chụp đáp án.
+- **`UseFrontendCors` đứng trước exception handler, status code pages và rate limiter.** Đặt sau thì response lỗi có thể thiếu header CORS, trình duyệt chỉ báo lỗi mạng, và preflight bị tính vào rate limit. Test dùng `TestApi`, là bản chép thứ tự của `Program.cs`: đổi một nơi thì sửa cả hai.
+- **`/health` không được đụng DB.** Render gọi liên tục, Neon sẽ không ngủ và hết giờ compute miễn phí. Tương tự, không thêm việc chạy nền truy vấn DB đều đặn.
+- **Chỉ 401 mới đăng xuất.** Lỗi mạng, timeout, 429 và 5xx phải giữ token: API trên Render ngủ sau 15 phút là chuyện bình thường.
+- **401 về muộn không được xóa phiên mới.** Request có thể chờ tới 120 giây, nên `requestJson` so token đã gửi với token đang lưu.
+- **Timeout khi ghi không có nghĩa là chưa lưu.** Không tự gửi lại, và không tải lại `version` của từ hay quiz đang soạn: có `version` mới thì lần lưu sau ghi đè thay vì nhận 409.
+- **Hai tab dùng chung một token.** Token đổi ở tab kia thì tab này phải kiểm tra lại (`refreshMe`). `sub` đọc từ JWT chỉ để gỡ trang của người cũ sớm, không dùng để phân quyền.
+- **Tải lại nền bị lỗi thì `data` vẫn còn.** Lấy dữ liệu để hiện qua `shownData(query)`, đừng xét `isError` trước; hàm này bỏ dữ liệu cũ khi gặp 403 và 404.
+- **Offline:** mutation đặt `networkMode: 'always'` để báo lỗi ngay thay vì treo. Query giữ mặc định nên bị tạm dừng: lúc đó `isLoading` là false, phải dùng `isPending`.
 - **Gemini API (nếu có) chỉ gọi từ backend.** Key không bao giờ ra frontend.

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem (danh sách bộ từ)
+// 2026-12-23: mất kết nối khi chấm thẻ thì báo chưa chắc đã lưu
 // 2026-12-23: lỗi khi lật hoặc chấm thẻ hiện thông báo tiếng Việt thay vì trắng trang
 // 2026-12-23: tạo file, chọn bộ từ và ôn flashcard bằng ts-fsrs
 
@@ -6,7 +8,8 @@ import { Component, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Layers } from 'lucide-react';
-import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
+import { ApiError, ConnectionError, apiClient, getUserErrorMessage } from '@/api/client';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { formatInterval, getScheduler, previewReviews, RATINGS } from '@/lib/fsrs';
@@ -220,7 +223,9 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
 
       {submit.error && (
         <p role="alert" className="text-sm text-center text-rose-600 dark:text-rose-400">
-          {submit.error instanceof ApiError ? submit.error.message : 'Không lưu được kết quả. Vui lòng thử lại.'}
+          {submit.error instanceof ApiError || submit.error instanceof ConnectionError
+            ? submit.error.message
+            : 'Không lưu được kết quả. Vui lòng thử lại.'}
         </p>
       )}
 
@@ -274,6 +279,7 @@ export function ReviewPage() {
     queryKey: ['word-lists', user?.id, day.start.toISOString()],
     queryFn: () => apiClient.getWordLists(day.end),
   });
+  const shownLists = shownData(lists);
 
   const start = useMutation({
     mutationFn: (list: WordList) => apiClient.startWordList(list.id, localDay(new Date()).start),
@@ -296,20 +302,18 @@ export function ReviewPage() {
             void queryClient.invalidateQueries({ queryKey: ['word-lists'] });
           }}
         />
-      ) : lists.isLoading ? (
-        <p className="py-16 text-center text-sm text-slate-500">Đang tải bộ từ...</p>
-      ) : lists.error || !lists.data ? (
-        <ErrorCard error={lists.error} fallback="Không tải được bộ từ." onRetry={() => void lists.refetch()} />
-      ) : lists.data.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-slate-500">Chưa có bộ từ nào.</Card>
       ) : (
         <>
+          <QueryStatus query={lists} loading="Đang tải bộ từ..." fallback="Không tải được bộ từ." />
+          {shownLists?.length === 0 && (
+            <Card className="p-8 text-center text-sm text-slate-500">Chưa có bộ từ nào.</Card>
+          )}
           {start.error && (
             <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
               {getUserErrorMessage(start.error, 'Không thêm được từ mới. Vui lòng thử lại.')}
             </p>
           )}
-          {lists.data.map((list) => (
+          {shownLists?.map((list) => (
             <Card key={list.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{list.languageName}</p>

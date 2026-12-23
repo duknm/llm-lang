@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: khung báo chưa kết nối được có thêm nút Đăng xuất
+// 2026-12-23: khung báo chưa kết nối được kèm nút thử lại; header nằm dưới dòng báo chờ
 // 2026-12-23: thêm mục Ôn tập khi đã đăng nhập
 // 2026-12-18: đổi logo chữ và footer thành LLM (LLM — Last-minute Language Model)
 // 2026-12-18: gỡ menu Bài tập / Lịch sử nộp / Xếp hạng, nút chuyển Mock/Live và nút khôi phục dữ liệu mẫu
@@ -29,13 +31,15 @@ import { Button, RoleBadge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 export function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, isLoading, sessionError, logout, refreshMe } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const canManage = user?.role === 'Author' || user?.role === 'Admin';
   const isAdmin = user?.role === 'Admin';
+  // Someone whose session is still being checked is probably logged in.
+  const isGuest = !user && !isLoading && !sessionError;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -47,7 +51,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-40 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+      <header className="sticky top-[var(--notice-height)] z-40 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
@@ -118,7 +122,7 @@ export function AppLayout() {
                   <LogOut className="w-4 h-4" />
                 </Button>
               </div>
-            ) : (
+            ) : isGuest && (
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
@@ -170,7 +174,7 @@ export function AppLayout() {
                 <ShieldCheck className="w-4 h-4" /> Cấp quyền
               </NavLink>
             )}
-            {!user && (
+            {isGuest && (
               <NavLink
                 to="/register"
                 className={(state) => cn(navClass(state), 'sm:hidden')}
@@ -184,6 +188,21 @@ export function AppLayout() {
       </header>
 
       <main className="flex-1">
+        {sessionError && (
+          <div className="max-w-xl mx-auto mt-6 px-4">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30 p-4 text-sm">
+              <p role="alert" className="min-w-0 break-words text-rose-700 dark:text-rose-300">
+                Chưa kết nối được để mở phiên đăng nhập của bạn. {sessionError}
+              </p>
+              <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void refreshMe()}>
+                {isLoading ? 'Đang thử lại...' : 'Thử lại'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={logout}>
+                Đăng xuất
+              </Button>
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
 

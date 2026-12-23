@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; chỉ ghi không tìm thấy khóa học khi 404; thêm nút Tải lại
+// 2026-12-23: chưa kiểm tra xong phiên thì khóa nút đăng nhập để đăng ký học
 // 2026-12-23: hiện ngôn ngữ và nhãn kỳ thi của khóa học
 // 2026-12-18: gỡ link và nút làm bài tập trong danh sách bài học
 
@@ -15,22 +17,24 @@ import {
   UserCheck,
   Video,
 } from 'lucide-react';
-import { apiClient, getUserErrorMessage } from '@/api/client';
+import { apiClient, getUserErrorMessage, isAccessLost, isEndpointUnavailableError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 export function CourseDetailPage() {
   const { slug = '' } = useParams();
-  const { user } = useAuth();
+  const { user, isLoading: isSessionLoading, sessionError } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: course, isLoading, error } = useQuery({
+  const query = useQuery({
     queryKey: ['course', slug],
     queryFn: () => apiClient.getCourseBySlug(slug),
     enabled: Boolean(slug),
   });
+  const course = shownData(query);
 
   const enrollMutation = useMutation({
     mutationFn: () => apiClient.enrollCourse(slug),
@@ -41,20 +45,27 @@ export function CourseDetailPage() {
     },
   });
 
-  if (isLoading) {
+  if (query.isPending) {
     return <div className="py-16 text-center text-sm text-slate-500">Đang tải thông tin khóa học...</div>;
   }
 
-  if (error || !course) {
+  if (!course) {
     return (
       <div className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Không tìm thấy khóa học</h2>
-        <p className="text-sm text-slate-500">
-          {error instanceof Error ? error.message : 'Khóa học không tồn tại hoặc đang ở trạng thái Nháp.'}
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+          {isEndpointUnavailableError(query.error) ? 'Không tìm thấy khóa học' : 'Không mở được khóa học'}
+        </h2>
+        <p role="alert" className="text-sm text-slate-500">
+          {getUserErrorMessage(query.error, 'Không tải được khóa học.')}
         </p>
-        <Link to="/courses">
-          <Button variant="outline">Quay lại danh sách khóa học</Button>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-2">
+          {!isAccessLost(query.error) && (
+            <Button onClick={() => void query.refetch()}>Tải lại</Button>
+          )}
+          <Link to="/courses">
+            <Button variant="outline">Quay lại danh sách khóa học</Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -75,6 +86,8 @@ export function CourseDetailPage() {
         <ArrowLeft className="w-4 h-4" />
         Tất cả khóa học
       </Link>
+
+      <QueryStatus query={query} loading="" fallback="Không tải được khóa học." />
 
       {/* Course Header */}
       <Card className="p-6 sm:p-8 bg-gradient-to-br from-white to-indigo-50/40 dark:from-slate-900 dark:to-indigo-950/20">
@@ -130,6 +143,7 @@ export function CourseDetailPage() {
               <Button
                 className="w-full"
                 size="lg"
+                disabled={isSessionLoading || sessionError !== null}
                 onClick={() => navigate('/login', { state: { from: `/courses/${course.slug}` } })}
               >
                 <UserCheck className="w-4 h-4" />
