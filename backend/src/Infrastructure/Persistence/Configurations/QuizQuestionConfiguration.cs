@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
 using Llm.Domain.Entities;
@@ -14,6 +15,7 @@ public class QuizQuestionConfiguration : IEntityTypeConfiguration<QuizQuestion>
         builder.Property(q => q.Prompt).HasMaxLength(1000);
         builder.Property(q => q.AudioText).HasMaxLength(500);
         builder.Property(q => q.Explanation).HasMaxLength(2000);
+        builder.Property(q => q.WordText).HasMaxLength(200);
 
         // Not unique: reordering questions in place would break it halfway through the update.
         builder.HasIndex(q => new { q.QuizId, q.OrderIndex });

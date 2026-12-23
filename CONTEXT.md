@@ -15,7 +15,9 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
 | Bài kiểm tra | `Quiz`, `QuizQuestion` | có | Bộ câu hỏi cuối một bài học, có ngưỡng đạt (`PassPercent`). Câu có hai loại: `SingleChoice` và `TypedAnswer`; câu có `AudioText` thì có nút nghe. Đạt quiz thì bài học tính là xong. |
 | Lần làm quiz | `QuizAttempt`, `QuizAttemptAnswer` | có | Mỗi lần nộp một dòng, kèm từng câu trả lời và **bản chụp** đề bài lúc nộp. Xóa câu hỏi thì `QuestionId` thành `null`, lịch sử còn; xóa cả quiz thì mất hết lần làm. |
-| Từ vựng | `Word` | có | Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, `null` khi giống `Text`), `Reading` (phiên âm), `MeaningVi`, `Extra` (jsonb: nghĩa tiếng Anh, từ loại, lượng từ, cấp, tần suất). Từ đồng tự khác âm là các `Word` khác nhau. |
+| Từ của bài | `LessonWord` | có | Từ Author soạn riêng cho một `Lesson`: `Text`, `TextAlt`, `Reading`, `MeaningVi`, `Example`, có thứ tự. **Khác `Word`**: thuộc một bài, Author sửa được, không có thẻ ôn, không liên kết với `Word` dù trùng chữ. |
+| Phiên bản danh sách từ | `LessonWordSet` | có | Một dòng cho mỗi bài đã từng lưu danh sách từ, chỉ giữ `Version`. |
+| Từ vựng | `Word` | có | Kho dùng chung, Author không sửa. Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, `null` khi giống `Text`), `Reading` (phiên âm), `MeaningVi`, `Extra` (jsonb: nghĩa tiếng Anh, từ loại, lượng từ, cấp, tần suất). Từ đồng tự khác âm là các `Word` khác nhau. |
 | Bộ từ | `WordList`, `WordListEntry` | có | Danh sách từ có thứ tự để học, vd HSK 3.0 cấp 1. Một `Word` nằm được trong nhiều bộ và vẫn chỉ có một thẻ cho mỗi người. |
 | Thẻ ôn tập | `ReviewCard` | có | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
 | Nhật ký ôn | `ReviewLog` | có | Mỗi lần ôn một dòng: mức đánh giá, thời điểm, trạng thái thẻ trước và sau. Chỉ thêm, không sửa: cần đủ lịch sử để tính lại lịch ôn khi đổi mô hình FSRS. |
@@ -44,6 +46,8 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.
 - **Bài có quiz chỉ ghi tiến độ khi đạt quiz**, chấm ở backend. Gọi `/complete` cho bài đó trả 409.
 - **Mọi lần lưu quiz đều tăng `Quiz.Version`** (concurrency token), kể cả khi chỉ câu hỏi thay đổi. Bỏ bước này thì hai tab cùng sửa sẽ ghi đè lên nhau.
-- **Không trả đáp án trước khi nộp.** `GET /api/lessons/{id}/quiz` không có `answers` và `explanation`. `audioText` buộc phải có vì trình duyệt tự đọc.
-- **Hai loại câu so khớp khác nhau** (`QuizGrading`): `SingleChoice` so chính xác, phân biệt hoa thường; `TypedAnswer` bỏ qua hoa thường, khoảng trắng thừa và kiểu dấu nháy (`‘` `’` `＇` như `'`), nhưng **vẫn tính dấu thanh** (`ni hao` khác `nǐ hǎo`).
+- **Mọi lần lưu danh sách từ đều tăng `LessonWordSet.Version`** (concurrency token). Không chuyển nó sang `Lesson`: khi đó lưu hoặc xóa bài học bình thường sẽ lỗi nếu có người vừa lưu từ.
+- **Sửa danh sách từ không đổi quiz đã tạo.** Câu sinh ra là câu hỏi độc lập, `WordText` là chữ chép lại, không phải khóa ngoại. Muốn quiz theo từ mới thì sinh lại hoặc sửa tay.
+- **Không trả đáp án trước khi nộp.** `GET /api/lessons/{id}/quiz` không có `answers`, `explanation` và `wordText` (từ được kiểm tra thường chính là đáp án). `audioText` buộc phải có vì trình duyệt tự đọc.
+- **Hai loại câu so khớp khác nhau** (`QuizGrading`): `SingleChoice` so chính xác, phân biệt hoa thường; `TypedAnswer` bỏ qua hoa thường, khoảng trắng thừa, kiểu dấu nháy (`‘` `’` `＇` như `'`) và ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF; **giữ** U+200C, U+200D vì có ngôn ngữ cần), nhưng **vẫn tính dấu thanh** (`ni hao` khác `nǐ hǎo`).
 - **Gemini API (nếu có) chỉ gọi từ backend.** Key không bao giờ ra frontend.

@@ -1,0 +1,68 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: tạo file
+
+using Llm.Application.Lessons.Dtos;
+using Llm.Application.Lessons.Validators;
+
+namespace Llm.Application.Tests.Lessons;
+
+public class LessonWordValidatorTests
+{
+    private static readonly UpsertLessonWordRequest Word = new("你好", null, "nǐ hǎo", "xin chào", null);
+
+    private static string[] Errors(params UpsertLessonWordRequest[] words) =>
+        new UpsertLessonWordsRequestValidator().Validate(new UpsertLessonWordsRequest(0, words))
+            .Errors.Select(e => e.ErrorMessage).ToArray();
+
+    [Fact]
+    public void AcceptsAnEmptyList_AndUpTo200Words()
+    {
+        static UpsertLessonWordRequest[] Many(int count) =>
+            Enumerable.Range(1, count).Select(i => Word with { Text = $"{i}" }).ToArray();
+
+        Assert.Empty(Errors());
+        Assert.Empty(Errors(Many(200)));
+        Assert.Equal(["Mỗi bài tối đa 200 từ."], Errors(Many(201)));
+    }
+
+    [Fact]
+    public void LimitsTexts()
+    {
+        static string Text(int length) => new('a', length);
+
+        Assert.Empty(Errors(new UpsertLessonWordRequest(Text(200), Text(200), Text(200), Text(300), Text(500))));
+        Assert.Single(Errors(Word with { Text = Text(201) }));
+        Assert.Single(Errors(Word with { TextAlt = Text(201) }));
+        Assert.Single(Errors(Word with { Reading = Text(201) }));
+        Assert.Single(Errors(Word with { MeaningVi = Text(301) }));
+        Assert.Single(Errors(Word with { Example = Text(501) }));
+        // Two characters once composed: 101 of them are stored as 202.
+        Assert.Single(Errors(Word with { Text = string.Concat(Enumerable.Repeat("\u0958", 101)) }));
+    }
+
+    [Fact]
+    public void RejectsMissingAndUnstorableTexts_WithoutThrowing()
+    {
+        Assert.Single(Errors(Word with { Text = " " }));
+        Assert.Single(Errors(Word with { Text = null! }));
+        Assert.Single(Errors(Word with { MeaningVi = null! }));
+        Assert.Single(Errors(Word with { Text = "a\0" }));
+        Assert.Single(Errors(Word with { TextAlt = "a\0" }));
+        Assert.Single(Errors(Word with { Reading = "a\0" }));
+        Assert.Single(Errors(Word with { MeaningVi = "a\0" }));
+        Assert.Single(Errors(Word with { Example = "a\0" }));
+        Assert.Single(Errors((UpsertLessonWordRequest)null!));
+        Assert.False(new UpsertLessonWordsRequestValidator().Validate(new UpsertLessonWordsRequest(0, null!)).IsValid);
+    }
+
+    [Fact]
+    public void NamesTheRepeatedRow_ComparingTextsAsStored()
+    {
+        var other = Word with { MeaningVi = "chào" };
+        var sameOnceStored = new UpsertLessonWordRequest(" 你好", "x", "ni\u030C ha\u030Co ", "xin chào ", "ví dụ");
+
+        Assert.Equal(["Dòng 3 trùng với dòng 1."], Errors(Word, other, sameOnceStored));
+        Assert.Empty(Errors(Word, other, Word with { Reading = null }, Word with { Text = "您好" }));
+        Assert.Equal(["Dòng 2 trùng với dòng 1."], Errors(Word with { Reading = null }, Word with { Reading = " " }));
+    }
+}

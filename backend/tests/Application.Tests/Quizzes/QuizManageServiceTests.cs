@@ -1,20 +1,18 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm ca bài học bị xóa trong lúc tạo, sửa, xóa quiz
+// 2026-12-23: thêm WordText và bản chụp của nó; chuyển SeededOptionsAsync, BeforeFirstSave sang TestSupport
 // 2026-12-23: thêm ca hai nơi cùng sửa hoặc xóa quiz
 // 2026-12-23: tạo file
 
+using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Llm.Application.Lessons;
 using Llm.Application.Quizzes;
 using Llm.Application.Quizzes.Dtos;
 using Llm.Application.Tests.TestSupport;
-using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 using Llm.Infrastructure.Persistence;
-using Llm.Infrastructure.Persistence.Seed;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace Llm.Application.Tests.Quizzes;
@@ -24,7 +22,7 @@ public class QuizManageServiceTests
     private static readonly CancellationToken Ct = CancellationToken.None;
 
     private static UpsertQuizQuestionRequest Typed(string prompt, Guid? id = null) =>
-        new(id, QuizQuestionType.TypedAnswer, prompt, null, null, ["yes"], null);
+        new(id, QuizQuestionType.TypedAnswer, prompt, null, null, ["yes"], null, $"word {prompt}");
 
     /// <summary>A quiz with questions A and B, and one attempt by the course author.</summary>
     private static async Task<ManageQuizResponse> ArrangeAsync(AppDbContext db)
@@ -43,7 +41,7 @@ public class QuizManageServiceTests
         var service = new QuizManageService(db, FakeCurrentUser.Author);
 
         var saved = await service.SaveAsync(SeedIds.CppLesson1, new(
-            [new(null, QuizQuestionType.SingleChoice, " Pick ", " ", [" ni\u030C ", "b"], ["ni\u030C"], " ")]), Ct);
+            [new(null, QuizQuestionType.SingleChoice, " Pick ", " ", [" ni\u030C ", "b"], ["ni\u030C"], " ", " ni\u030C ")]), Ct);
 
         Assert.Equal(80, saved.PassPercent);
         var question = Assert.Single(saved.Questions);
@@ -52,6 +50,8 @@ public class QuizManageServiceTests
         Assert.Equal(["nǐ"], question.Answers);
         Assert.Null(question.AudioText);
         Assert.Null(question.Explanation);
+        Assert.Equal("nǐ", question.WordText);
+        Assert.Equal("nǐ", (await service.GetAsync(SeedIds.CppLesson1, Ct)).Questions[0].WordText);
     }
 
     [Fact]
@@ -73,6 +73,7 @@ public class QuizManageServiceTests
         var history = await db.QuizAttemptAnswers.AsNoTracking().OrderBy(x => x.Prompt).ToListAsync();
         Assert.Equal(["A", "B"], history.Select(x => x.Prompt));
         Assert.Equal([null, b.Id], history.Select(x => x.QuestionId));
+        Assert.Equal(["word A", "word B"], history.Select(x => x.WordText));
         Assert.All(history, x => Assert.True(x.IsCorrect));
     }
 
@@ -167,7 +168,7 @@ public class QuizManageServiceTests
     [InlineData(true)]
     public async Task SaveAndDelete_ThrowConflict_WhenQuizChangesJustBeforeSaving(bool delete)
     {
-        var options = await SeededOptionsAsync();
+        var options = await TestDb.SeededOptionsAsync();
         await using var other = new AppDbContext(options.Options, TimeProvider.System);
         var quiz = await ArrangeAsync(other);
         var otherEditor = new QuizManageService(other, FakeCurrentUser.Admin);
@@ -184,10 +185,31 @@ public class QuizManageServiceTests
         Assert.Equal("B", Assert.Single(kept.Questions).Prompt);
     }
 
+    [Theory]
+    [InlineData("create", true)]
+    [InlineData("edit", false)] // the version is no longer there
+    [InlineData("edit", true)] // a new question has no quiz to go to
+    [InlineData("delete", false)]
+    public async Task SaveAndDelete_ThrowNotFound_WhenTheLessonIsDeletedJustBeforeSaving(string action, bool failForeignKey)
+    {
+        var options = await TestDb.SeededOptionsAsync();
+        await using var other = new AppDbContext(options.Options, TimeProvider.System);
+        var quiz = action == "create" ? null : await new QuizManageService(other, FakeCurrentUser.Admin)
+            .SaveAsync(SeedIds.CppLesson1, new([Typed("A")]), Ct);
+        var race = new BeforeFirstSave(() => BeforeFirstSave.DeleteLessonAsync(other, SeedIds.CppLesson1, failForeignKey));
+        await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
+        var service = new QuizManageService(db, FakeCurrentUser.Author);
+
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => action == "delete"
+            ? service.DeleteAsync(SeedIds.CppLesson1, Ct)
+            : service.SaveAsync(SeedIds.CppLesson1, new([Typed("B", quiz?.Questions[0].Id)], 80, quiz?.Version), Ct));
+        Assert.Equal(ErrorMessages.LessonNotFound, error.Message);
+    }
+
     [Fact]
     public async Task Save_TriesAgain_AfterADeadlock()
     {
-        var options = await SeededOptionsAsync();
+        var options = await TestDb.SeededOptionsAsync();
         // The way EF and Npgsql report a deadlock.
         var deadlock = new BeforeFirstSave(() => throw new InvalidOperationException("transient", new DbUpdateException(
             "save failed", new PostgresException("test", "ERROR", "ERROR", PostgresErrorCodes.DeadlockDetected))));
@@ -197,30 +219,5 @@ public class QuizManageServiceTests
 
         Assert.Equal(1, saved.Version);
         Assert.Single(await db.QuizQuestions.AsNoTracking().ToListAsync());
-    }
-
-    /// <summary>Lets several contexts share one seeded in-memory database.</summary>
-    private static async Task<DbContextOptionsBuilder<AppDbContext>> SeededOptionsAsync()
-    {
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString());
-        await using var db = new AppDbContext(options.Options, TimeProvider.System);
-        await new DbSeeder(db, new PasswordHasher<User>(), NullLogger<DbSeeder>.Instance).SeedAsync(Ct);
-        return options;
-    }
-
-    private class BeforeFirstSave(Func<Task> action) : SaveChangesInterceptor
-    {
-        private bool _done;
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (!_done)
-            {
-                _done = true;
-                await action();
-            }
-            return result;
-        }
     }
 }

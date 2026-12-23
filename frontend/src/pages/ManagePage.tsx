@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm nút mở trình soạn từ vựng của bài học
 // 2026-12-23: thêm ô ngôn ngữ và nhãn kỳ thi cho khóa học, nút mở trình soạn quiz của bài học
 // 2026-12-18: gỡ tab bài tập & test, upload .zip, kiểm tra lời giải mẫu, chọn bài tập cho bài học và bài nộp gần nhất của học viên
 
@@ -16,6 +17,7 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
+  Languages,
   ListChecks,
   Plus,
   Trash2,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { LessonWordsEditor } from '@/components/LessonWordsEditor';
 import { ManageStatsView } from '@/components/ManageStatsView';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizEditor } from '@/components/QuizEditor';
@@ -83,6 +86,7 @@ export function ManagePage() {
     orderIndex: 1,
   });
 
+  const [wordsLesson, setWordsLesson] = useState<{ id: string; title: string } | null>(null);
   const [quizLesson, setQuizLesson] = useState<{ id: string; title: string } | null>(null);
 
   const { data: languages = [], error: languagesError } = useQuery({
@@ -536,7 +540,15 @@ export function ManagePage() {
                                   {l.title}
                                 </div>
                               </div>
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`Từ vựng của bài ${l.title}`}
+                                  onClick={() => setWordsLesson({ id: l.id, title: l.title })}
+                                >
+                                  <Languages className="w-3.5 h-3.5" /> Từ vựng
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -880,6 +892,19 @@ export function ManagePage() {
           </div>
         </form>
       </Modal>
+
+      {wordsLesson && (
+        <LessonWordsEditor
+          lesson={wordsLesson}
+          language={languages.find((l) => l.code === selectedCourse?.languageCode)}
+          onClose={() => setWordsLesson(null)}
+          onDone={(message) => {
+            setWordsLesson(null);
+            setFeedback(message);
+            void refreshAll();
+          }}
+        />
+      )}
 
       {quizLesson && (
         <QuizEditor

@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm GET / PUT danh sách từ của bài học
 // 2026-12-23: thêm GET / PUT / DELETE quiz của bài học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Application.Common;
 using Llm.Application.Courses;
 using Llm.Application.Courses.Dtos;
+using Llm.Application.Lessons;
 using Llm.Application.Lessons.Dtos;
 using Llm.Application.Quizzes;
 using Llm.Application.Quizzes.Dtos;
@@ -16,7 +18,8 @@ namespace Llm.Api.Controllers;
 [ApiController]
 [Authorize(Roles = Roles.Author + "," + Roles.Admin)]
 [Route("api/manage")]
-public class ManageCoursesController(CourseManageService courses, QuizManageService quizzes) : ControllerBase
+public class ManageCoursesController(
+    CourseManageService courses, LessonWordManageService words, QuizManageService quizzes) : ControllerBase
 {
     [HttpGet("courses")]
     public Task<IReadOnlyList<CourseListItem>> List(CancellationToken ct) =>
@@ -93,6 +96,14 @@ public class ManageCoursesController(CourseManageService courses, QuizManageServ
         await courses.DeleteLessonAsync(id, ct);
         return NoContent();
     }
+
+    [HttpGet("lessons/{id:guid}/words")]
+    public Task<ManageLessonWordsResponse> GetWords(Guid id, CancellationToken ct) =>
+        words.GetAsync(id, ct);
+
+    [HttpPut("lessons/{id:guid}/words")]
+    public Task<ManageLessonWordsResponse> SaveWords(Guid id, UpsertLessonWordsRequest request, CancellationToken ct) =>
+        words.SaveAsync(id, request, ct);
 
     [HttpGet("lessons/{id:guid}/quiz")]
     public Task<ManageQuizResponse> GetQuiz(Guid id, CancellationToken ct) =>

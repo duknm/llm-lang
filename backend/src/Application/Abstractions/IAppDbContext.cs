@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm DbSet từ của bài học
 // 2026-12-23: thêm DbSet quiz
 // 2026-12-23: thêm DbSet từ vựng và ôn tập
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -15,6 +16,8 @@ public interface IAppDbContext
     DbSet<Course> Courses { get; }
     DbSet<Chapter> Chapters { get; }
     DbSet<Lesson> Lessons { get; }
+    DbSet<LessonWord> LessonWords { get; }
+    DbSet<LessonWordSet> LessonWordSets { get; }
     DbSet<LessonProgress> LessonProgress { get; }
     DbSet<Enrollment> Enrollments { get; }
     DbSet<Language> Languages { get; }

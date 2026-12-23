@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
 using Llm.Domain.Entities;
@@ -13,6 +14,7 @@ public class QuizAttemptAnswerConfiguration : IEntityTypeConfiguration<QuizAttem
     {
         builder.Property(a => a.Prompt).HasMaxLength(1000);
         builder.Property(a => a.GivenAnswer).HasMaxLength(300);
+        builder.Property(a => a.WordText).HasMaxLength(200);
 
         builder.HasOne(a => a.Attempt).WithMany(a => a.Answers).HasForeignKey(a => a.AttemptId).OnDelete(DeleteBehavior.Cascade);
         // SetNull: deleting a question keeps the history of its answers.

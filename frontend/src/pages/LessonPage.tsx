@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: hiện bảng từ của bài giữa nội dung và quiz
 // 2026-12-23: tải lại nền bị lỗi mạng hoặc 5xx thì giữ nguyên trang
 // 2026-12-23: thêm quiz cuối bài; bài có quiz chưa đạt thì mọi nút hoàn thành dẫn tới quiz
 // 2026-12-18: gỡ thẻ bài tập đính kèm và nhánh "chưa AC"; bấm hoàn thành luôn ghi tiến độ rồi chuyển bài
@@ -25,6 +26,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ApiError, apiClient } from '@/api/client';
+import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizSection } from '@/components/QuizSection';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
@@ -337,6 +339,8 @@ export function LessonPage() {
             )}
 
             <MarkdownRenderer content={lesson.contentMarkdown} />
+
+            {lesson.words.length > 0 && <LessonWordTable key={`words-${lesson.id}`} words={lesson.words} language={lesson.language} />}
 
             {lesson.quiz && (
               <QuizSection

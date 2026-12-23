@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
 using Llm.Domain.Enums;
@@ -13,4 +14,5 @@ public record UpsertQuizQuestionRequest(
     string? AudioText,
     IReadOnlyList<string>? Options,
     IReadOnlyList<string>? Answers,
-    string? Explanation);
+    string? Explanation,
+    string? WordText = null);

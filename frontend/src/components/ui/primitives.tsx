@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: Modal có isBusy: không đóng được và khóa mọi ô nhập khi đang lưu
 // 2026-12-18: gỡ DifficultyBadge và VerdictBadge
 
 import React from 'react';
@@ -185,12 +186,15 @@ export function Modal({
   title,
   children,
   maxWidth = 'max-w-3xl',
+  isBusy = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
   maxWidth?: string;
+  /** While something is being saved: the dialog cannot be closed and nothing in it can be changed. */
+  isBusy?: boolean;
 }) {
   const titleId = React.useId();
   const panelRef = React.useRef<HTMLDivElement>(null);
@@ -214,7 +218,7 @@ export function Modal({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        if (!isBusy) onClose();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -233,7 +237,7 @@ export function Modal({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, isBusy]);
 
   if (!open) return null;
 
@@ -252,15 +256,25 @@ export function Modal({
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <h3 id={titleId} className="min-w-0 break-words text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
+          {isBusy && (
+            <p role="status" className="ml-auto text-sm text-slate-600 dark:text-slate-300">
+              Đang lưu, vui lòng đợi
+            </p>
+          )}
           <button
             onClick={onClose}
+            disabled={isBusy}
             aria-label="Đóng hộp thoại"
-            className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:pointer-events-none"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className="p-5 overflow-y-auto">
+          <fieldset disabled={isBusy} className="min-w-0">
+            {children}
+          </fieldset>
+        </div>
       </div>
     </div>
   );

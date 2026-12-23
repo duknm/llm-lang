@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: xóa khóa, chương, bài thử lại một lần khi deadlock với nơi đang lưu từ của bài
 // 2026-12-23: lưu ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ phần bài tập: kiểm tra bài tập khi xuất bản / lưu bài học, bài nộp gần nhất của học viên
@@ -7,6 +8,7 @@ using Llm.Application.Abstractions;
 using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Llm.Application.Courses.Dtos;
+using Llm.Application.Lessons;
 using Llm.Application.Lessons.Dtos;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
@@ -123,7 +125,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Courses.Remove(await FindCourseAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        await db.SaveRetryingDeadlockAsync(ct);
     }
 
     public async Task<Guid> SaveChapterAsync(Guid? id, UpsertChapterRequest request, CancellationToken ct)
@@ -152,7 +154,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Chapters.Remove(await FindChapterAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        await db.SaveRetryingDeadlockAsync(ct);
     }
 
     public async Task<Guid> SaveLessonAsync(Guid? id, UpsertLessonRequest request, CancellationToken ct)
@@ -176,7 +178,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Lessons.Remove(await FindLessonAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        await db.SaveRetryingDeadlockAsync(ct);
     }
 
     private async Task<Course> FindCourseAsync(Guid id, CancellationToken ct)

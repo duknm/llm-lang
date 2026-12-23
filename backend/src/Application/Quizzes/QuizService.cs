@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: chụp lại WordText khi nộp bài
 // 2026-12-23: kết quả chấm trả thêm PassPercent
 // 2026-12-23: tạo file
 
@@ -58,6 +59,7 @@ public class QuizService(IAppDbContext db, LessonService lessons)
             {
                 QuestionId = q.Id,
                 Prompt = q.Prompt,
+                WordText = q.WordText,
                 GivenAnswer = given[q.Id],
                 IsCorrect = QuizGrading.IsCorrect(q, given[q.Id]),
             }).ToList(),

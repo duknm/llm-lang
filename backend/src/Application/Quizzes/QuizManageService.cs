@@ -1,11 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: bài học bị xóa trong lúc lưu hoặc xóa quiz trả 404 thay vì 500 / 409
+// 2026-12-23: lưu WordText; chuyển kiểm tra quyền và lưu lại khi deadlock sang LessonEditing
 // 2026-12-23: kiểm tra Version khi lưu; sửa hoặc xóa đụng nhau trả 409
 // 2026-12-23: tạo file
 
-using System.Data.Common;
 using Llm.Application.Abstractions;
 using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
+using Llm.Application.Lessons;
 using Llm.Application.Quizzes.Dtos;
 using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +19,7 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
 {
     public async Task<ManageQuizResponse> GetAsync(Guid lessonId, CancellationToken ct)
     {
-        await EnsureCanEditLessonAsync(lessonId, ct);
+        await db.EnsureCanEditLessonAsync(user, lessonId, ct);
         return ToResponse(await db.Quizzes.AsNoTracking().Include(q => q.Questions)
             .SingleOrDefaultAsync(q => q.LessonId == lessonId, ct) ?? throw new NotFoundException(ErrorMessages.QuizNotFound));
     }
@@ -25,11 +27,11 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
     /// <summary>Questions keep their row when they have an id, so earlier attempts stay linked to them.</summary>
     public async Task<ManageQuizResponse> SaveAsync(Guid lessonId, UpsertQuizRequest request, CancellationToken ct)
     {
-        await EnsureCanEditLessonAsync(lessonId, ct);
+        await db.EnsureCanEditLessonAsync(user, lessonId, ct);
         var stored = await FindQuizAsync(lessonId, ct);
         // Also true when the quiz to create already exists, or the quiz to edit is gone.
         if (stored?.Version != request.Version)
-            throw new ConflictException(ErrorMessages.QuizEditConflict);
+            throw await db.ConflictUnlessDeletedAsync(lessonId, ErrorMessages.QuizEditConflict, ct);
 
         var quiz = stored ?? new Quiz { LessonId = lessonId };
         var existing = quiz.Questions.ToDictionary(q => q.Id);
@@ -59,16 +61,17 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
             question.OrderIndex = i + 1;
             question.Type = input.Type!.Value;
             question.Prompt = QuizGrading.Clean(input.Prompt);
-            question.AudioText = CleanOptional(input.AudioText);
+            question.AudioText = QuizGrading.CleanOptional(input.AudioText);
             question.Options = CleanAll(input.Options);
             question.Answers = CleanAll(input.Answers);
-            question.Explanation = CleanOptional(input.Explanation);
+            question.Explanation = QuizGrading.CleanOptional(input.Explanation);
+            question.WordText = QuizGrading.CleanOptional(input.WordText);
         }
         db.QuizQuestions.RemoveRange(existing.Values);
 
         try
         {
-            await SaveChangesAsync(ct);
+            await db.SaveLessonPartAsync(lessonId, ErrorMessages.QuizEditConflict, ct);
         }
         catch (DbUpdateException)
         {
@@ -86,32 +89,9 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
     /// <summary>Also deletes the attempts. Lessons already completed stay completed.</summary>
     public async Task DeleteAsync(Guid lessonId, CancellationToken ct)
     {
-        await EnsureCanEditLessonAsync(lessonId, ct);
+        await db.EnsureCanEditLessonAsync(user, lessonId, ct);
         db.Quizzes.Remove(await FindQuizAsync(lessonId, ct) ?? throw new NotFoundException(ErrorMessages.QuizNotFound));
-        await SaveChangesAsync(ct);
-    }
-
-    /// <summary>Turns a change made by someone else since the quiz was read into a 409.</summary>
-    private async Task SaveChangesAsync(CancellationToken ct)
-    {
-        try
-        {
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            // PostgreSQL deadlock_detected: EF writes the questions before the quiz row, so two editors can block each
-            // other. This save was rolled back and the other one goes on; trying again then sees the new version.
-            // The base exception, because Npgsql wraps a deadlock once more than other errors.
-            catch (Exception error) when (error.GetBaseException() is DbException { SqlState: "40P01" })
-            {
-                await db.SaveChangesAsync(ct);
-            }
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw new ConflictException(ErrorMessages.QuizEditConflict);
-        }
+        await db.SaveLessonPartAsync(lessonId, ErrorMessages.QuizEditConflict, ct);
     }
 
     private static ManageQuizResponse ToResponse(Quiz quiz) => new(
@@ -119,22 +99,11 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
         quiz.PassPercent,
         quiz.Questions.OrderBy(q => q.OrderIndex)
             .Select(q => new ManageQuizQuestionResponse(
-                q.Id, q.Type, q.Prompt, q.AudioText, q.Options, q.Answers, q.Explanation))
+                q.Id, q.Type, q.Prompt, q.AudioText, q.Options, q.Answers, q.Explanation, q.WordText))
             .ToList());
 
     private Task<Quiz?> FindQuizAsync(Guid lessonId, CancellationToken ct) =>
         db.Quizzes.Include(q => q.Questions).SingleOrDefaultAsync(q => q.LessonId == lessonId, ct);
 
-    private async Task EnsureCanEditLessonAsync(Guid lessonId, CancellationToken ct)
-    {
-        user.RequireEditor();
-        var ownerId = await db.Lessons.Where(l => l.Id == lessonId).Select(l => (Guid?)l.Chapter.Course.OwnerId)
-            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.LessonNotFound);
-        user.EnsureCanEdit(ownerId);
-    }
-
     private static List<string> CleanAll(IReadOnlyList<string>? values) => values?.Select(QuizGrading.Clean).ToList() ?? [];
-
-    private static string? CleanOptional(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : QuizGrading.Clean(value);
 }
