@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm type tiến độ lớp; danh sách người học trả { total, learners } và có hoạt động gần nhất, số mục còn yếu
 // 2026-12-23: LessonDetail có language và words; thêm type từ của bài; câu quiz quản lý có wordText
 // 2026-12-23: quiz quản lý có version; kết quả làm quiz có passPercent
 // 2026-12-23: thêm type quiz; khóa học có languageCode, languageName, track; LessonDetail có quiz
@@ -142,6 +143,11 @@ export interface CourseLearnerProgress {
   completedLessons: number;
   totalLessons: number;
   progressPercent: number;
+  /** Latest attempt or completed lesson in this course; null when there is none. */
+  lastActivityAt: string | null;
+  weakWordCount: number;
+  /** Questions that test no particular word. */
+  weakQuestionCount: number;
 }
 
 export interface UpsertChapterInput {
@@ -242,6 +248,104 @@ export interface UpsertQuizInput {
   version: number | null;
   passPercent: number;
   questions: (Omit<ManageQuizQuestion, 'id'> & { id?: string })[];
+}
+
+// Class progress (Author / Admin). Only enrolled learners count, never the course owner.
+// "Weak" means wrong in the learner's latest attempt at a quiz.
+
+export interface CourseLearners {
+  /** All learners; `learners` holds at most 500. */
+  total: number;
+  learners: CourseLearnerProgress[];
+}
+
+export interface LessonRef {
+  id: string;
+  title: string;
+}
+
+/** A word, or a question when `isQuestion`: its text is then the prompt. */
+export interface WeakItem {
+  text: string;
+  isQuestion: boolean;
+  /** Over every attempt, not only the latest. */
+  wrongCount: number;
+  /** Where it is still wrong. */
+  lessons: LessonRef[];
+}
+
+export interface CourseWeakItem extends WeakItem {
+  weakLearners: number;
+  attemptedLearners: number;
+}
+
+export interface CourseWeakWords {
+  language: Language | null;
+  /** 0 when nobody has taken a quiz yet. */
+  attemptedLearners: number;
+  /** All items; `items` holds at most 50. */
+  total: number;
+  items: CourseWeakItem[];
+}
+
+/** Scores are rounded down, and null before the first attempt. */
+export interface LearnerLesson {
+  lessonId: string;
+  title: string;
+  chapterTitle: string;
+  isCompleted: boolean;
+  hasQuiz: boolean;
+  attemptCount: number;
+  bestScorePercent: number | null;
+  latestScorePercent: number | null;
+  latestAttemptAt: string | null;
+  latestAttemptId: string | null;
+}
+
+export interface LearnerAttempt {
+  id: string;
+  lessonId: string;
+  lessonTitle: string;
+  submittedAt: string;
+  correctCount: number;
+  totalCount: number;
+  scorePercent: number;
+  passed: boolean;
+  /** The latest attempt at that quiz. */
+  isLatest: boolean;
+}
+
+export interface LearnerProgress {
+  courseTitle: string;
+  language: Language | null;
+  learner: CourseLearnerProgress;
+  /** Every lesson, in course order. */
+  lessons: LearnerLesson[];
+  /** All items; `weakWords` holds at most 100. */
+  weakTotal: number;
+  weakWords: WeakItem[];
+  /** All attempts; `recentAttempts` holds at most 20. */
+  attemptTotal: number;
+  recentAttempts: LearnerAttempt[];
+}
+
+/** What happened to the question since the attempt. `Edited`: same prompt, but the answers may have changed. */
+export type QuestionState = 'Unchanged' | 'Edited' | 'PromptChanged' | 'Deleted';
+
+export interface LearnerAnswer {
+  prompt: string;
+  wordText: string | null;
+  givenAnswer: string;
+  isCorrect: boolean;
+  questionState: QuestionState;
+  /** The answers of the question as it is now. Empty for `PromptChanged` and `Deleted`. */
+  currentAnswers: string[];
+}
+
+export interface LearnerAttemptDetail {
+  language: Language | null;
+  attempt: LearnerAttempt;
+  answers: LearnerAnswer[];
 }
 
 // Vocabulary and reviews. All times are UTC ISO strings.

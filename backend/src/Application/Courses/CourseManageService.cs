@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: chuyển GetLearnersAsync sang CourseProgressService
 // 2026-12-23: xóa khóa, chương, bài thử lại một lần khi deadlock với nơi đang lưu từ của bài
 // 2026-12-23: lưu ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -33,44 +34,6 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         var summary = await GetSummaryAsync(id, ct);
         user.EnsureCanEdit(summary.OwnerId);
         return await courses.GetDetailAsync(summary, ct);
-    }
-
-    /// <summary>
-    /// Enrolled learners with progress (same rules as the learner's own view).
-    /// A fixed number of queries, whatever the number of learners.
-    /// </summary>
-    public async Task<IReadOnlyList<CourseLearnerResponse>> GetLearnersAsync(Guid id, CancellationToken ct)
-    {
-        user.RequireEditor();
-        var ownerId = await db.Courses.AsNoTracking().Where(c => c.Id == id).Select(c => (Guid?)c.OwnerId)
-            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.CourseNotFound);
-        user.EnsureCanEdit(ownerId);
-
-        var lessons = await CourseOutline.GetLessonsAsync(db, id, ct);
-
-        var learners = await db.Enrollments.AsNoTracking()
-            .Where(e => e.CourseId == id)
-            .OrderBy(e => e.CreatedAt).ThenBy(e => e.UserId)
-            .Select(e => new
-            {
-                e.UserId,
-                e.User.DisplayName,
-                e.User.Email,
-                EnrolledAt = e.CreatedAt,
-            })
-            .ToListAsync(ct);
-
-        var completed = await CourseOutline.GetCompletedLessonIdsByUserAsync(
-            db, learners.Select(l => l.UserId).ToList(), lessons.Select(l => l.Id).ToList(), ct);
-
-        return learners.Select(l =>
-            {
-                var done = completed.GetValueOrDefault(l.UserId)?.Count ?? 0;
-                return new CourseLearnerResponse(
-                    l.UserId, l.DisplayName, l.Email, l.EnrolledAt, done, lessons.Count,
-                    CourseOutline.ProgressPercent(done, lessons.Count));
-            })
-            .ToList();
     }
 
     public async Task<CourseListItem> SaveCourseAsync(Guid? id, UpsertCourseRequest request, CancellationToken ct)

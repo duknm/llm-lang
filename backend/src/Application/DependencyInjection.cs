@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: đăng ký CourseProgressService
 // 2026-12-23: đăng ký LessonWordManageService
 // 2026-12-23: đăng ký QuizService, QuizManageService
 // 2026-12-23: đăng ký VocabularyService, ReviewService
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<AdminBootstrapper>();
         services.AddScoped<CourseService>();
         services.AddScoped<CourseManageService>();
+        services.AddScoped<CourseProgressService>();
         services.AddScoped<LessonService>();
         services.AddScoped<LessonWordManageService>();
         services.AddScoped<QuizService>();

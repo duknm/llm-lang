@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: bài học có language, words; câu quiz quản lý có wordText
 // 2026-12-23: thêm ca tải lại bài học hoặc đề bị lỗi, ngưỡng đã chấm, version của quiz
 // 2026-12-23: tạo file
@@ -413,7 +414,6 @@ describe('Quiz editor', () => {
       'GET /api/languages': [chinese],
       'GET /api/manage/courses': [course()],
       'GET /api/manage/courses/c-1': course(),
-      'GET /api/manage/courses/c-1/learners': [],
       [`GET /api/manage/lessons/${lessonId()}/quiz`]: stored,
       [`PUT /api/manage/lessons/${lessonId()}/quiz`]: (() => {
         const answers = [
