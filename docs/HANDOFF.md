@@ -1,6 +1,6 @@
 # Handoff: LLM (Last-minute Language Model)
 
-Cập nhật: 23/12/2026, sau giai đoạn 6 (lõi từ vựng + ôn tập FSRS).
+Cập nhật: 23/12/2026, sau giai đoạn 6 (lõi từ vựng + ôn tập FSRS) và đợt vá lỗ hổng package frontend.
 
 Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent. Thứ tự đọc tiếp theo: `AGENTS.md` → `CONTEXT.md` → `docs/CONVENTIONS.md`.
 
@@ -40,7 +40,7 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `feat/vocab-fsrs`.
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `chore/deps-security`.
 
 **Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, tiến độ (người học tự đánh dấu xong, có khóa tuần tự), trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng) và `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java..."). Chưa có `Quiz`, `Course.Track`.
 
@@ -59,19 +59,22 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh �
 
 **Chạy thử thật giai đoạn 6 (23/12/2026):** trên DB `llm`, migration giữ nguyên 7 user / 4 khóa / 8 bài học cũ; có 2 ngôn ngữ, 294 từ, 294 dòng trong bộ, 0 từ có `TextAlt` trùng `Text`; khởi động lại không đổi số dòng. Một Learner ôn trên trình duyệt bằng cả 4 nút, thẻ và log khớp; Learner khác không thấy và không chấm được thẻ đó; nhiều request đồng thời chỉ lưu một lần. Production trên Postgres tạm: `AutoMigrate=false` với DB trống thì cảnh báo và vẫn chạy, `AutoMigrate=true` có đủ dữ liệu tham chiếu, 0 user, 0 khóa.
 
+**Vá package frontend (23/12/2026):** `react-router-dom` 6 → 7, `vitest` 2 → 4, `jsdom` 25 → 27; `npm audit` từ 14 lỗ hổng (3 critical, 3 high) còn 4 low (mục 5). Chạy thử thật với Postgres dev: đăng nhập quay lại đúng trang, danh sách khóa, mở bài, lật và chấm thẻ, back/forward, F5 ở `/review` và `/lessons/:id`, trang 404.
+
 **Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 6.
 
 **Build/test (23/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 5 | Sau giai đoạn 6 |
-| --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
-| `dotnet test backend/App.sln` | 77 passed | 121 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | Không chạy lại (không thêm package NuGet) |
-| `node --test scripts/*.test.mjs` | Chưa có | 8 passed, 0 failed |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 2 file, 15 passed | 3 file, 34 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công |
+| Lệnh | Sau giai đoạn 5 | Sau giai đoạn 6 | Sau khi vá package |
+| --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 77 passed | 121 passed, 0 failed | 121 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | Không chạy lại (không thêm package NuGet) | Không có |
+| `node --test scripts/*.test.mjs` | Chưa có | 8 passed, 0 failed | Không chạy lại (không đổi `scripts/`) |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 2 file, 15 passed | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | Không ghi | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low |
 
 ### Biến môi trường khi deploy API (Render)
 
@@ -127,7 +130,7 @@ Sau giai đoạn 6 (chưa xếp thứ tự): nghĩa tiếng Việt cho từ vự
 - **Khi bổ sung `MeaningVi`:** 喂 (`wèi`) cần có nghĩa "alo" (nghe điện thoại), không chỉ dịch theo nghĩa tiếng Anh của nguồn.
 - **Danh sách HSK 1 của nguồn có 294 mục**, đề cương thường được nhắc với 300 từ. Chưa đối chiếu với văn bản chính thức.
 - **DB dev `llm`** có thêm 2 tài khoản thử `gd6-learner-a@example.com`, `gd6-learner-b@example.com` cùng thẻ của chúng.
-- `npm audit` báo 14 lỗ hổng ở các package frontend có từ trước, không phải từ `ts-fsrs`. Chưa xử lý.
+- **`npm audit` còn 4 mức low**, cùng một gốc `katex` 0.16 (GHSA-238p-pmpm-9mq7): `katex`, `rehype-katex`, `remark-math`, `micromark-extension-math`. Chỉ khai thác được khi trang đã bị prototype pollution từ lỗi khác. Bản vá là `katex` >= 0.18.2, nhưng `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16`. Nâng khi hai gói này hỗ trợ bản mới; không chạy `npm audit fix --force`.
 - CI chưa chạy test của `scripts/`.
 
 ## 6. Lưu ý quan trọng

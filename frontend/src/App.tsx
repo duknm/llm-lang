@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: bỏ prop future của BrowserRouter (React Router 7 đã bật mặc định)
 // 2026-12-23: thêm route /review
 // 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
 
@@ -53,7 +54,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <BrowserRouter>
             <Routes>
               <Route element={<AppLayout />}>
                 <Route path="/" element={<HomePage />} />
