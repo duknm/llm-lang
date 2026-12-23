@@ -4,6 +4,13 @@ Ba phần, đều dùng gói miễn phí: DB ở **Neon** (Singapore), API ở *
 
 Mọi giá trị trong file này là giả. Chuỗi kết nối, `Jwt__Secret` và mật khẩu chỉ nhập trên trang của Render, không ghi vào repo, chat hay ảnh chụp màn hình.
 
+**Đã deploy ngày 24/12/2026** (PR #10):
+
+| Phần | Địa chỉ |
+| --- | --- |
+| Web | https://llmoon.pages.dev |
+| API | https://llm-lang-api.onrender.com |
+
 Tên nút trên trang của ba dịch vụ có thể đổi. Chỗ nào ghi **(kiểm tra lại)** là lấy từ tài liệu của họ, chưa tự bấm thử.
 
 ## 1. Neon (DB)
@@ -44,7 +51,7 @@ Tạo **Web Service** từ repo này:
 | `Database__AutoMigrate` | `true` để tự áp migration lúc khởi động. Không seed dữ liệu mẫu |
 | `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | Admin đầu tiên, mật khẩu 12–100 ký tự. Chỉ có tác dụng khi DB chưa có Admin; **tạo xong thì xóa biến mật khẩu**. Không thấy Admin thì tìm cảnh báo `First admin not created` trong log |
 | `Cors__AllowedOrigins` | Chưa đặt ở bước này, xem [bước 4](#4-quay-lại-render-đặt-cors) |
-| `Proxy__ForwardLimit` | Số proxy đứng trước API, số nguyên >= 1. Không đặt thì là `1`; giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động. Xem [mục 6](#6-kiểm-tra-số-proxy) |
+| `Proxy__ForwardLimit` | **`3`, bắt buộc trên Render.** Thiếu biến này thì code dùng mặc định `1` và rate limit đăng nhập **không chặn được ai**. Giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động. Số đo ở [mục 6](#6-số-proxy-trước-api) |
 | `ASPNETCORE_ENVIRONMENT` | Không cần đặt (mặc định `Production`). **Không đặt `Development`**: sẽ tạo tài khoản mẫu có mật khẩu công khai |
 
 Tạo `Jwt__Secret` ngẫu nhiên (chạy được trên Windows PowerShell 5.1), rồi copy thẳng vào trang Render, không lưu ra file:
@@ -62,7 +69,10 @@ Trong log, các dòng sau là bình thường:
 
 ## 3. Cloudflare Pages (frontend)
 
-Tạo project **Pages** (không phải Workers) nối với repo:
+Tạo project **Pages** (không phải Workers) nối với repo. Trang tạo ứng dụng của Cloudflare mặc định dẫn sang **Workers**: phải tìm link chuyển sang Pages trên trang đó.
+
+**Chọn tên project cẩn thận:** địa chỉ `<tên>.pages.dev` không đổi được sau khi tạo.
+
 
 | Mục | Giá trị |
 | --- | --- |
@@ -83,7 +93,7 @@ Tạo project **Pages** (không phải Workers) nối với repo:
 
 ## 4. Quay lại Render đặt CORS
 
-Đặt `Cors__AllowedOrigins` là địa chỉ của Pages, vd `https://llm-example.pages.dev`, rồi deploy lại API.
+Đặt `Cors__AllowedOrigins` là địa chỉ của Pages (bản đang chạy: `https://llmoon.pages.dev`), rồi deploy lại API.
 
 - Nhiều địa chỉ thì cách nhau bằng dấu phẩy: `https://llm-example.pages.dev,https://www.example.com`.
 - Phải có `https://`, không có đường dẫn, không có `*`. Sai thì API dừng lúc khởi động và ghi rõ giá trị sai trong log. Dấu `/` cuối, chữ hoa trong tên miền và cổng mặc định được tự chuẩn hóa.
@@ -91,6 +101,19 @@ Tạo project **Pages** (không phải Workers) nối với repo:
 - Bản preview của Pages (`https://<mã>.llm-example.pages.dev`) là origin khác, nên không gọi được API. Đây là chủ ý: bản preview dùng chung DB thật.
 
 ## 5. Kiểm tra sau deploy
+
+Kết quả trên web thật ngày 24/12/2026:
+
+| Việc | Kết quả |
+| --- | --- |
+| CORS và preflight từ Pages sang Render | Đạt |
+| `X-Frame-Options`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` trên Pages | Đạt |
+| F5 ở `/courses` | Đạt |
+| Rate limit đăng nhập với `Proxy__ForwardLimit=3` | Đạt, số đo ở [mục 6](#6-số-proxy-trước-api) |
+| Trang hiện gì khi API đang ngủ (bước 7) | **Chưa biết** |
+| Người ở mạng khác có đăng nhập được khi một người đang bị chặn không | **Chưa biết** |
+
+Các bước, làm lại sau mỗi lần đổi hạ tầng:
 
 1. Mở trang Pages, đăng nhập bằng Admin, tạo một khóa thử, lưu từ, làm quiz, F5 ở một đường dẫn con (vd `/courses`). Thử xong thì xóa khóa thử ở trang Quản lý.
 2. Đăng nhập được rồi thì xóa `Bootstrap__AdminPassword` trên Render.
@@ -102,26 +125,34 @@ Tạo project **Pages** (không phải Workers) nối với repo:
    docker run --rm --pull always mcr.microsoft.com/dotnet/aspnet:10.0 dotnet --list-runtimes
    ```
 
-6. Làm [kiểm tra số proxy](#6-kiểm-tra-số-proxy).
+6. Đo lại [số proxy](#6-số-proxy-trước-api).
 7. **API ngủ:** không mở web hơn 15 phút, rồi mở lại với tab Network đang bật. Xem Render làm gì trong lúc API khởi động:
    - *Giữ request chờ rồi trả 200:* đúng như code đang giả định. Trang hiện "Máy chủ đang khởi động" rồi tự chạy tiếp.
    - *Trả ngay 502/503 không có header CORS:* trình duyệt chỉ báo lỗi mạng, người dùng thấy "Không kết nối được máy chủ" và phải bấm "Thử lại". Khi đó cần chỉnh cách thử lại ở frontend.
 
    **Ghi kết quả vào `docs/HANDOFF.md`**, mục 5.
 
-## 6. Kiểm tra số proxy
+## 6. Số proxy trước API
+
+**Trên Render, `Proxy__ForwardLimit` phải là `3`.** Mặc định trong code giữ là `1`. Đo từ máy thật ngày 24/12/2026:
+
+| `Proxy__ForwardLimit` | Đăng nhập sai liên tục |
+| --- | --- |
+| `1` (không đặt) | 12 lần đều 401: không chặn được |
+| `3` | Từ lần 11 trở đi 429; thêm `X-Forwarded-For` giả vẫn 429 |
 
 **API chỉ an toàn khi chỉ truy cập được qua proxy.** Với `Proxy__ForwardLimit = N`, API lấy mục thứ N tính từ phải của `X-Forwarded-For` làm IP của client (N = 1 là mục ngoài cùng bên phải), vì N mục cuối do N proxy đứng trước API ghi. Header có ít hơn N mục thì lấy mục ngoài cùng bên trái. Nếu API lộ trực tiếp ra Internet, client tự ghi được header này, giả mạo IP và vượt qua rate limit. Đặt cao hơn số proxy thật cũng gây lỗi tương tự.
 
-Render không công bố số proxy, nên **phải kiểm tra sau lần deploy đầu**:
-1. Máy A đăng nhập sai đến khi nhận 429. Máy B ở mạng khác (vd 4G) phải vẫn đăng nhập được. Nếu B cũng bị 429 thì mọi người đang chung một IP proxy: tăng `Proxy__ForwardLimit` thêm 1 rồi thử lại.
-2. Khi A đang bị 429, gửi lại **từ máy A** kèm header `X-Forwarded-For` giả, thẳng tới địa chỉ Render: phải vẫn 429. Ra 401 nghĩa là API đã tin IP giả, tức giá trị đang quá cao.
+Render không công bố số proxy, nên con số 3 là kết quả đo và có thể đổi. **Đo lại** khi đổi nơi chạy API, hoặc khi thấy rate limit không còn chặn:
+1. Đăng nhập sai 12 lần liền từ một máy: từ lần 11 phải nhận 429. **Không bao giờ thấy 429** là giá trị đang quá thấp: tăng thêm 1, deploy rồi thử lại.
+2. Khi đang bị 429, gửi lại **từ chính máy đó** kèm header `X-Forwarded-For` giả, thẳng tới địa chỉ Render: phải vẫn 429. Ra 401 nghĩa là API đã tin IP giả, tức giá trị đang quá cao.
 
    ```powershell
    '{"email":"khong-co@example.com","password":"mat-khau-gia"}' | curl.exe -s -o NUL -w "%{http_code}\n" -H "Content-Type: application/json" -H "X-Forwarded-For: 203.0.113.7" --data-binary "@-" https://<tên-api>.onrender.com/api/auth/login
    ```
 
    Không thử bằng trình duyệt được: `X-Forwarded-For` không nằm trong các header CORS cho phép, nên trình duyệt chặn request trước khi gửi.
+3. Khi máy đó đang bị 429, một máy ở mạng khác (vd 4G) phải vẫn đăng nhập được. **Bước này chưa thử trên web thật.**
 
 ## 7. Kết nối tới Neon
 

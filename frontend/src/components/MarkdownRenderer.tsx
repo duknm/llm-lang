@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò
 // 2026-12-18: gỡ prop disableCodeCopy (chống sao chép code mẫu bài tập)
 
 import React from 'react';
@@ -25,7 +26,7 @@ function PreWithCopy({ children }: { children: React.ReactNode }) {
       <ClipboardButton
         text={extractText(children).replace(/\n$/, '')}
         title="Sao chép đoạn code"
-        className="absolute right-2.5 top-2.5 rounded-md border border-slate-700 bg-slate-800/90 px-2 py-1 text-[11px] font-medium text-slate-100 hover:bg-slate-700"
+        className="absolute right-2.5 top-2.5 rounded-md border border-line-strong bg-surface px-2 py-1 text-[11px] font-medium text-ink-soft hover:bg-line"
       />
       <pre>{children}</pre>
     </div>

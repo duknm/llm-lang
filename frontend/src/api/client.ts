@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: localStorage đầy thì cũng giữ token trong tab; đăng xuất không bao giờ ném lỗi
+// 2026-12-24: trình duyệt chặn localStorage thì giữ token trong bộ nhớ của tab
 // 2026-12-24: export TOKEN_STORAGE_KEY; thêm isAccessLost
 // 2026-12-23: request có timeout, ConnectionError cho lỗi mạng, báo request chờ lâu; 401 của token cũ không xóa phiên mới
 // 2026-12-23: thêm API tiến độ lớp; getCourseLearners trả { total, learners }
@@ -110,15 +112,34 @@ export function itemErrorMessages(error: unknown, fallback: string, itemLabel: s
   return [getUserErrorMessage(error, fallback)];
 }
 
+/** Set only while the token could not be saved: localStorage is blocked or full. Gone when the page is reloaded. */
+let memoryToken: string | null = null;
+
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (memoryToken) return memoryToken;
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
+/** Never throws. Null ends the session. */
 export function setStoredToken(token: string | null): void {
+  memoryToken = token;
   if (token) {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  } else {
+    try {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      memoryToken = null;
+      return;
+    } catch {
+      // Not saved. Go on and remove the old token, or a reload would bring the earlier session back.
+    }
+  }
+  try {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Blocked, so nothing was saved there either.
   }
 }
 

@@ -1,12 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ô gõ đáp án không mờ khi đã có kết quả
+// 2026-12-24: có kết quả rồi thì không còn cảnh báo câu bỏ trống
+// 2026-12-24: màu theo vai trò, mọi câu báo có icon, mèo vui khi đạt quiz, viền focus chung
 // 2026-12-23: không cho nộp khi đang tải lại đề, báo lỗi khi tải lại thất bại; thông báo trượt dùng ngưỡng đã chấm
 // 2026-12-23: tạo file
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CheckCircle2, ListChecks, RotateCcw, Volume2, XCircle } from 'lucide-react';
+import { CheckCircle2, ListChecks, RotateCcw, TriangleAlert, Volume2, XCircle } from 'lucide-react';
 import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
+import { Cat } from '@/components/Cat';
+import { StatusText } from '@/components/StatusText';
 import { Button, Input } from '@/components/ui/primitives';
 import { speak, useVoice } from '@/lib/speech';
 import { cn, languageTextProps } from '@/lib/utils';
@@ -43,19 +48,19 @@ function AudioPrompt({
   }
 
   return (
-    <div className="space-y-2 text-sm text-amber-800 dark:text-amber-200">
-      <p>
+    <div className="space-y-2">
+      <StatusText tone="warning">
         {failed
           ? 'Không phát được âm thanh trên thiết bị này.'
           : `Thiết bị này không có giọng đọc${language ? ` ${language.name} (${language.ttsLocale})` : ' phù hợp'}.`}{' '}
         Bạn có thể xem chữ để làm câu này.
-      </p>
+      </StatusText>
       {textShown ? (
         <p
           {...languageTextProps(language)}
           ref={focusElement}
           tabIndex={-1}
-          className="text-lg text-slate-900 dark:text-white break-words focus:outline-none"
+          className="text-lg text-ink break-words"
         >
           {text}
         </p>
@@ -75,18 +80,18 @@ function AnswerResult({ result, language }: { result: QuizAnswerResult; language
       <p
         className={cn(
           'flex items-center gap-1.5 font-semibold',
-          result.isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+          result.isCorrect ? 'text-success' : 'text-danger'
         )}
       >
         <Icon className="w-4 h-4 shrink-0" /> {result.isCorrect ? 'Đúng' : 'Sai'}
       </p>
       {!result.isCorrect && (
-        <p className="text-slate-700 dark:text-slate-300 break-words">
+        <p className="text-ink-soft break-words">
           Đáp án đúng: <strong {...languageTextProps(language)}>{result.correctAnswers.join(' / ')}</strong>
         </p>
       )}
       {result.explanation && (
-        <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line break-words">{result.explanation}</p>
+        <p className="text-ink-soft whitespace-pre-line break-words">{result.explanation}</p>
       )}
     </div>
   );
@@ -112,9 +117,9 @@ function QuestionField({
   onChange: (value: string) => void;
 }) {
   return (
-    <fieldset className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-      <legend className="px-1 text-xs font-semibold text-slate-500">Câu {number}</legend>
-      <p {...languageTextProps(language)} className="font-medium text-slate-900 dark:text-white whitespace-pre-line break-words">
+    <fieldset className="min-w-0 rounded-xl border border-line p-4 space-y-3">
+      <legend className="px-1 text-xs font-semibold text-ink-muted">Câu {number}</legend>
+      <p {...languageTextProps(language)} className="font-medium text-ink whitespace-pre-line break-words">
         {question.prompt}
       </p>
       {question.audioText && <AudioPrompt text={question.audioText} language={language} voice={voice} />}
@@ -125,11 +130,10 @@ function QuestionField({
             <label
               key={option}
               className={cn(
-                'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-slate-900 dark:text-slate-100',
-                'focus-within:ring-2 focus-within:ring-indigo-500/40',
+                'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-ink',
                 value === option
-                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50'
-                  : 'border-slate-200 dark:border-slate-700',
+                  ? 'border-accent-text bg-accent-soft'
+                  : 'border-line',
                 disabled ? 'cursor-default' : 'cursor-pointer'
               )}
             >
@@ -152,7 +156,7 @@ function QuestionField({
         <Input
           {...languageTextProps(language)}
           aria-label={`Câu trả lời cho câu ${number}`}
-          className="h-11 text-base"
+          className={cn('h-11 text-base', result && 'disabled:opacity-100')}
           maxLength={MAX_ANSWER_LENGTH}
           autoComplete="off"
           autoCapitalize="none"
@@ -238,12 +242,17 @@ function QuizForm({
           tabIndex={-1}
           role="status"
           className={cn(
-            'rounded-xl border p-4 text-sm font-semibold focus:outline-none',
+            'flex items-center gap-3 rounded-xl border p-4 text-sm font-semibold',
             result.passed
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-              : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+              ? 'border-success-line bg-success-soft text-success'
+              : 'border-warning-line bg-warning-soft text-warning'
           )}
         >
+          {result.passed ? (
+            <Cat pose="happy" className="h-20 w-20 shrink-0" />
+          ) : (
+            <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
           {result.passed ? 'Bạn đã đạt quiz!' : `Chưa đạt, cần ${result.passPercent}%.`} Đúng {result.correctCount}/
           {result.totalCount} câu ({result.scorePercent}%).
         </p>
@@ -267,19 +276,19 @@ function QuizForm({
       ))}
 
       {submit.error && (
-        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+        <StatusText tone="danger" role="alert">
           {getUserErrorMessage(submit.error, 'Không nộp được bài. Vui lòng thử lại.')}
-        </p>
+        </StatusText>
       )}
       {reloadError && !isReloading && (
-        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+        <StatusText tone="danger" role="alert">
           Không tải lại được câu hỏi: {getUserErrorMessage(reloadError, 'vui lòng thử lại.')}
-        </p>
+        </StatusText>
       )}
-      {blankWarning && !submit.error && (
-        <p role="status" className="text-sm text-amber-800 dark:text-amber-200">
+      {blankWarning && !result && !submit.error && (
+        <StatusText tone="warning" role="status">
           Còn {blankCount} câu chưa trả lời, sẽ tính là sai. Bấm lần nữa để nộp.
-        </p>
+        </StatusText>
       )}
 
       {/* Keys: without them React reuses one <button>, and the click on "Làm lại" would also submit the form. */}
@@ -341,24 +350,24 @@ export function QuizSection({
   };
 
   return (
-    <section aria-labelledby="quiz-heading" className="space-y-4 pt-6 border-t border-slate-200 dark:border-slate-800">
+    <section aria-labelledby="quiz-heading" className="space-y-4 pt-6 border-t border-line">
       <div className="space-y-1">
         <h2
           id="quiz-heading"
           ref={headingRef}
           tabIndex={-1}
-          className="scroll-mt-24 flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white focus:outline-none"
+          className="scroll-mt-6 flex items-center gap-2 text-xl font-bold text-ink"
         >
-          <ListChecks className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Quiz cuối bài
+          <ListChecks className="w-5 h-5 text-accent-text" /> Quiz cuối bài
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-ink-soft">
           {summary.questionCount} câu · Đạt từ {summary.passPercent}%
           {summary.bestScorePercent !== null && ` · Điểm cao nhất của bạn: ${summary.bestScorePercent}%`}
         </p>
       </div>
 
       {quiz.isLoading ? (
-        <p role="status" className="py-6 text-center text-sm text-slate-500">
+        <p role="status" className="py-6 text-center text-sm text-ink-muted">
           Đang tải quiz...
         </p>
       ) : quiz.data ? (
@@ -373,9 +382,9 @@ export function QuizSection({
         />
       ) : (
         <div className="py-6 text-center space-y-3">
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+          <StatusText tone="danger" role="alert" className="justify-center">
             {getUserErrorMessage(quiz.error, 'Không tải được quiz.')}
-          </p>
+          </StatusText>
           <Button variant="outline" size="sm" disabled={quiz.isFetching} onClick={() => void quiz.refetch()}>
             Tải lại
           </Button>

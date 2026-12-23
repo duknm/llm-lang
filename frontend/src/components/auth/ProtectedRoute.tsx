@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò
 // 2026-12-24: kiểm tra phiên ở nền thì giữ trang đang mở; đổi người thì mở lại trang từ đầu
 // 2026-12-23: chưa kiểm tra được phiên thì không chuyển về /login
 
@@ -24,7 +25,7 @@ export function ProtectedRoute({
 
   if (!user && isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh] text-sm text-slate-500">
+      <div className="flex items-center justify-center min-h-[50vh] text-sm text-ink-muted">
         Đang kiểm tra phiên đăng nhập...
       </div>
     );
@@ -40,9 +41,9 @@ export function ProtectedRoute({
 
   if (roles && !roles.includes(user.role)) {
     return (
-      <div className="max-w-lg mx-auto my-16 p-6 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30 text-center">
-        <h2 className="text-lg font-bold text-rose-700 dark:text-rose-300">Không có quyền truy cập (403)</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+      <div className="max-w-lg mx-auto my-16 p-6 rounded-2xl border border-danger-line bg-danger-soft text-center">
+        <h2 className="text-lg font-bold text-danger">Không có quyền truy cập (403)</h2>
+        <p className="mt-2 text-sm text-ink-soft">
           Tài khoản hiện tại của bạn có vai trò <b>{user.role}</b>, không được phép truy cập khu vực dành cho{' '}
           <b>{roles.join(' / ')}</b>.
         </p>

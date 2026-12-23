@@ -1,8 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò, thêm mèo ngủ
 // 2026-12-23: tạo file
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { hasSlowRequest, subscribeToSlowRequests } from '@/api/client';
+import { Cat } from '@/components/Cat';
 
 /** Says why nothing happens while the API wakes up. Above dialogs too; it pushes the page down instead of covering it. */
 export function SlowRequestNotice() {
@@ -29,7 +31,8 @@ export function SlowRequestNotice() {
   return (
     <div ref={ref} role="status" className="sticky top-0 z-[60]">
       {isWaiting && (
-        <p className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900 dark:bg-amber-900 dark:text-amber-100">
+        <p className="flex items-center justify-center gap-2 border-b border-warning-line bg-warning-soft px-4 py-1.5 text-xs font-medium text-warning">
+          <Cat pose="sleepy" className="h-7 w-7 shrink-0" />
           Máy chủ đang khởi động, có thể mất khoảng 1 phút
         </p>
       )}

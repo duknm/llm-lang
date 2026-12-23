@@ -1,4 +1,6 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-24: chừa chỗ cho header khi cuộn tới phần tử; trình duyệt không có :has() vẫn còn viền focus
+   2026-12-24: màu theo vai trò, color-scheme theo nền, viền focus chung
    2026-12-23: thêm --notice-height
    2026-12-18: bỏ nhắc đề bài tập trong comment markdown */
 
@@ -10,26 +12,52 @@
   /* Height of SlowRequestNotice while it shows. Whatever sticks to the top of the screen starts below it. */
   :root {
     --notice-height: 0px;
+    /* Scrollbars, select lists and other parts drawn by the browser. */
+    color-scheme: light;
+    accent-color: theme('colors.accent-text');
+  }
+  .dark {
+    color-scheme: dark;
   }
 
   * {
-    @apply border-slate-200 dark:border-slate-800;
+    @apply border-line;
+  }
+
+  /* One focus ring for everything. Inside a box that clips it, add `-outline-offset-2` to draw it inward. */
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-accent-text;
+  }
+
+  /* Tab and Shift+Tab stop clear of the sticky header (4rem) and the window edge, with room for the ring. */
+  html {
+    scroll-padding: calc(4.5rem + var(--notice-height)) 0 0.5rem;
+  }
+
+  /* Content taller than its scroll box would hide most of its ring: draw the ring on the box instead. */
+  @supports selector(:has(*)) {
+    .scroll-region:focus-visible {
+      @apply outline-none;
+    }
+    .scroll-box:has(.scroll-region:focus-visible) {
+      @apply outline outline-2 -outline-offset-2 outline-accent-text;
+    }
   }
 }
 
 /* Markdown Typography for Lessons */
 .markdown-body {
-  @apply text-slate-700 dark:text-slate-300 leading-relaxed text-[15px];
+  @apply text-ink-soft leading-relaxed text-[15px];
   overflow-wrap: anywhere;
 }
 .markdown-body h1 {
-  @apply text-2xl font-bold text-slate-900 dark:text-white mt-6 mb-3 pb-2 border-b border-slate-200 dark:border-slate-800;
+  @apply text-2xl font-bold text-ink mt-6 mb-3 pb-2 border-b border-line;
 }
 .markdown-body h2 {
-  @apply text-xl font-semibold text-slate-900 dark:text-white mt-5 mb-2.5;
+  @apply text-xl font-semibold text-ink mt-5 mb-2.5;
 }
 .markdown-body h3 {
-  @apply text-lg font-semibold text-slate-900 dark:text-white mt-4 mb-2;
+  @apply text-lg font-semibold text-ink mt-4 mb-2;
 }
 .markdown-body p {
   @apply my-3;
@@ -41,27 +69,27 @@
   @apply list-decimal pl-6 my-3 space-y-1;
 }
 .markdown-body code {
-  @apply font-mono text-[13.5px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-300;
+  @apply font-mono text-[13.5px] px-1.5 py-0.5 rounded bg-raised text-accent-text;
 }
 .markdown-body pre {
-  @apply my-4 p-4 rounded-xl bg-slate-900 text-slate-100 overflow-x-auto border border-slate-800;
+  @apply my-4 p-4 rounded-xl bg-raised text-ink overflow-x-auto border border-line;
 }
 .markdown-body pre code {
-  @apply bg-transparent p-0 text-slate-100 text-[13px];
+  @apply bg-transparent p-0 text-ink text-[13px];
 }
 .markdown-body .katex-display {
   @apply overflow-x-auto overflow-y-hidden py-1;
 }
 .markdown-body blockquote {
-  @apply border-l-4 border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30 px-4 py-2.5 my-4 rounded-r-lg text-slate-700 dark:text-slate-300;
+  @apply border-l-4 border-accent bg-accent-soft px-4 py-2.5 my-4 rounded-r-lg text-ink-soft;
 }
 .markdown-body table {
   @apply w-full border-collapse text-sm;
   overflow-wrap: normal;
 }
 .markdown-body th {
-  @apply bg-slate-100 dark:bg-slate-800/80 font-semibold text-left px-3 py-2 border border-slate-200 dark:border-slate-700;
+  @apply bg-raised font-semibold text-left px-3 py-2 border border-line;
 }
 .markdown-body td {
-  @apply px-3 py-2 border border-slate-200 dark:border-slate-800;
+  @apply px-3 py-2 border border-line;
 }

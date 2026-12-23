@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: câu báo chưa kết nối được có icon
+// 2026-12-24: tên LLMoon, logo mèo mun, màu theo vai trò; footer bỏ dòng công nghệ
 // 2026-12-24: khung báo chưa kết nối được có thêm nút Đăng xuất
 // 2026-12-23: khung báo chưa kết nối được kèm nút thử lại; header nằm dưới dòng báo chờ
 // 2026-12-23: thêm mục Ôn tập khi đã đăng nhập
@@ -14,7 +16,6 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  Code2,
   FolderKanban,
   Layers,
   LogOut,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { StatusText } from '@/components/StatusText';
 import { Button, RoleBadge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
@@ -45,21 +47,19 @@ export function AppLayout() {
     cn(
       'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
       isActive
-        ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
-        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+        ? 'bg-accent-soft text-accent-text'
+        : 'text-ink-soft hover:bg-raised hover:text-ink'
     );
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-[var(--notice-height)] z-40 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-page">
+      <header className="sticky top-[var(--notice-height)] z-40 h-16 border-b border-line bg-page/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-sm">
-                <Code2 className="w-5 h-5" />
-              </div>
-              <span className="text-slate-900 dark:text-white">
-                <span className="text-indigo-600 dark:text-indigo-400">LLM</span>
+              <img src="/favicon.svg" alt="" className="w-9 h-9" />
+              <span className="text-ink">
+                LL<span className="text-accent-text">Moon</span>
               </span>
             </Link>
 
@@ -93,19 +93,19 @@ export function AppLayout() {
             <button
               onClick={toggleTheme}
               title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="p-2 rounded-lg text-ink-soft hover:bg-raised"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
 
             {user ? (
-              <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5 pl-2 border-l border-line">
                 <Link
                   to="/profile"
                   className="hidden sm:flex flex-col items-end leading-tight hover:opacity-80 transition-opacity"
                   title="Xem hồ sơ cá nhân"
                 >
-                  <span className="max-w-28 truncate text-xs font-semibold text-slate-900 dark:text-slate-100 xl:max-w-40">
+                  <span className="max-w-28 truncate text-xs font-semibold text-ink xl:max-w-40">
                     {user.displayName}
                   </span>
                   <RoleBadge role={user.role} />
@@ -126,13 +126,13 @@ export function AppLayout() {
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  className="inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg text-ink-soft hover:bg-raised hover:text-ink transition-colors"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
-                  className="hidden sm:inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
+                  className="hidden sm:inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg bg-accent text-on-accent hover:bg-accent-hover shadow-sm transition-colors"
                 >
                   Đăng ký
                 </Link>
@@ -142,7 +142,7 @@ export function AppLayout() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileMenuOpen}
-              className="xl:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="xl:hidden p-2 rounded-lg text-ink-soft hover:bg-raised"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -150,7 +150,7 @@ export function AppLayout() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="xl:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-1">
+          <div className="xl:hidden border-b border-line bg-surface px-4 py-3 space-y-1">
             <NavLink to="/courses" className={navClass} onClick={() => setMobileMenuOpen(false)}>
               <BookOpen className="w-4 h-4" /> Khóa học
             </NavLink>
@@ -190,10 +190,10 @@ export function AppLayout() {
       <main className="flex-1">
         {sessionError && (
           <div className="max-w-xl mx-auto mt-6 px-4">
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30 p-4 text-sm">
-              <p role="alert" className="min-w-0 break-words text-rose-700 dark:text-rose-300">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger-line bg-danger-soft p-4 text-sm">
+              <StatusText tone="danger" role="alert" className="min-w-0">
                 Chưa kết nối được để mở phiên đăng nhập của bạn. {sessionError}
-              </p>
+              </StatusText>
               <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void refreshMe()}>
                 {isLoading ? 'Đang thử lại...' : 'Thử lại'}
               </Button>
@@ -206,11 +206,8 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>LLM — Last-minute Language Model</span>
-          <span>ASP.NET Core 10 · React + TypeScript</span>
-        </div>
+      <footer className="border-t border-line bg-surface py-5 text-xs text-ink-muted">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center sm:text-left">LLMoon — Last-minute Language Moon</div>
       </footer>
     </div>
   );

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: khung mục lục chừa chỗ cho viền focus
+// 2026-12-24: màu theo vai trò, thông báo có icon
 // 2026-12-24: thêm nút Tải lại khi lần tải đầu bị lỗi
 // 2026-12-23: mục lục nằm dưới dòng báo chờ (--notice-height)
 // 2026-12-23: hiện bảng từ của bài giữa nội dung và quiz
@@ -31,6 +33,7 @@ import { ApiError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/cl
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizSection } from '@/components/QuizSection';
+import { StatusText } from '@/components/StatusText';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
 import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
 
@@ -124,15 +127,15 @@ export function LessonPage() {
   }, [lesson, needsQuiz, course?.sequentialLock, navigate, completeAndAdvanceMutation]);
 
   if (isPending) {
-    return <div className="py-16 text-center text-sm text-slate-500">Đang tải nội dung bài học...</div>;
+    return <div className="py-16 text-center text-sm text-ink-muted">Đang tải nội dung bài học...</div>;
   }
 
   // A failed background reload keeps the page and the answers being typed, unless the lesson is no longer accessible.
   if (!lesson || isAccessLost(error)) {
     return (
       <div className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Không thể mở bài học</h2>
-        <p role="alert" className="text-sm text-slate-500">
+        <h2 className="text-xl font-bold text-ink">Không thể mở bài học</h2>
+        <p role="alert" className="text-sm text-ink-muted">
           {getUserErrorMessage(error, 'Không tải được bài học.')}
         </p>
         <div className="flex flex-wrap justify-center gap-2">
@@ -161,19 +164,19 @@ export function LessonPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
       {/* Top Course Context & Quick Prev/Next Strip */}
-      <Card className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-white/95 dark:bg-slate-900/95">
+      <Card className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
           <Link
             to={`/courses/${lesson.courseSlug}`}
-            className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+            className="inline-flex items-center gap-1.5 font-semibold text-accent-text hover:underline"
           >
             <BookOpen className="w-4 h-4" />
             {lesson.courseTitle}
           </Link>
-          <span className="text-slate-300 dark:text-slate-700">/</span>
-          <span className="text-slate-600 dark:text-slate-300 font-medium">{lesson.chapterTitle}</span>
+          <span className="text-ink-muted">/</span>
+          <span className="text-ink-soft font-medium">{lesson.chapterTitle}</span>
           {lesson.lessonPosition && lesson.totalCourseLessons && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-raised text-ink-soft">
               Bài {lesson.lessonPosition}/{lesson.totalCourseLessons}
             </span>
           )}
@@ -223,26 +226,26 @@ export function LessonPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Sidebar Curriculum */}
         <aside className="min-w-0 space-y-4 lg:col-span-4 xl:col-span-3">
-          <Card className="p-4 space-y-3 lg:sticky lg:top-[calc(5rem+var(--notice-height))] lg:max-h-[calc(100vh-6rem-var(--notice-height))] lg:overflow-y-auto">
+          <Card className="scroll-p-2 p-4 space-y-3 lg:sticky lg:top-[calc(5rem+var(--notice-height))] lg:max-h-[calc(100vh-6rem-var(--notice-height))] lg:overflow-y-auto">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                 Mục lục khóa học
               </span>
               <Link
                 to={`/courses/${lesson.courseSlug}`}
-                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                className="text-xs font-semibold text-accent-text hover:underline"
               >
                 Chi tiết
               </Link>
             </div>
 
             {course && (
-              <div className="space-y-1 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex justify-between text-xs text-slate-500">
+              <div className="space-y-1 pb-2 border-b border-line">
+                <div className="flex justify-between text-xs text-ink-muted">
                   <span>
                     Đã học {course.completedLessons}/{course.lessonCount} bài
                   </span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-semibold text-accent-text">
                     {course.progressPercent}%
                   </span>
                 </div>
@@ -253,7 +256,7 @@ export function LessonPage() {
             <div className="space-y-3">
               {course?.chapters.map((ch) => (
                 <div key={ch.id} className="space-y-1">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2">
                     {ch.title}
                   </div>
                   {ch.lessons.map((item) => {
@@ -262,7 +265,7 @@ export function LessonPage() {
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                          className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-ink-muted cursor-not-allowed"
                           title="Hoàn thành bài trước để mở bài này"
                         >
                           <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -277,14 +280,14 @@ export function LessonPage() {
                         className={cn(
                           'flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors',
                           active
-                            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 font-semibold'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-accent-soft text-accent-text font-semibold'
+                            : 'text-ink-soft hover:bg-raised'
                         )}
                       >
                         {item.isCompleted ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                         ) : (
-                          <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                          <Circle className="w-4 h-4 text-ink-muted shrink-0" />
                         )}
                         <span className="line-clamp-2">{item.title}</span>
                       </Link>
@@ -299,14 +302,14 @@ export function LessonPage() {
         {/* Main Lesson Content */}
         <div className="min-w-0 space-y-6 lg:col-span-8 xl:col-span-9">
           <Card className="p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
               <div>
-                <div className="text-xs font-medium text-slate-500">{lesson.chapterTitle}</div>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{lesson.title}</h1>
+                <div className="text-xs font-medium text-ink-muted">{lesson.chapterTitle}</div>
+                <h1 className="text-2xl font-bold text-ink mt-1">{lesson.title}</h1>
               </div>
 
               {lesson.isCompleted ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-success-soft text-success border border-success-line">
                   <CheckCircle2 className="w-4 h-4" />
                   Đã hoàn thành bài học
                 </span>
@@ -317,23 +320,24 @@ export function LessonPage() {
                   disabled={completeMutation.isPending}
                   onClick={() => completeMutation.mutate()}
                 >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <CheckCircle2 className="w-4 h-4 text-success" />
                   {completeMutation.isPending ? 'Đang lưu...' : 'Đánh dấu đã học'}
                 </Button>
               )}
             </div>
 
             {completionNotice && (
-              <div
+              <StatusText
+                tone="warning"
                 role="status"
-                className="px-4 py-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2"
+                className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3"
               >
-                <span>{completionNotice}</span>
-              </div>
+                {completionNotice}
+              </StatusText>
             )}
 
             {embedUrl && (
-              <div className="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950">
+              <div className="aspect-video w-full rounded-xl overflow-hidden border border-line bg-black">
                 <iframe
                   src={embedUrl}
                   title={lesson.title}
@@ -359,31 +363,31 @@ export function LessonPage() {
             )}
 
             {/* Rich Bottom Prev / Next Lesson Cards */}
-            <div className="pt-6 border-t border-slate-200 dark:border-slate-800 grid sm:grid-cols-2 gap-4">
+            <div className="pt-6 border-t border-line grid sm:grid-cols-2 gap-4">
               {lesson.prevLessonId ? (
                 <button
                   type="button"
                   onClick={() => navigate(`/lessons/${lesson.prevLessonId}`)}
-                  className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/60 dark:bg-slate-950/60 transition-all group"
+                  className="text-left p-4 rounded-xl border border-line hover:border-accent-text bg-raised transition-colors group"
                 >
-                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted group-hover:text-accent-text">
                     <ArrowLeft className="w-3.5 h-3.5" />
                     Quay về bài học trước
                   </div>
-                  <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
                     {lesson.prevLessonTitle || 'Bài học trước'}
                   </div>
                 </button>
               ) : (
                 <Link
                   to={`/courses/${lesson.courseSlug}`}
-                  className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-slate-50/40 dark:bg-slate-950/40 transition-all"
+                  className="text-left p-4 rounded-xl border border-line hover:border-line-strong bg-raised transition-colors"
                 >
-                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
                     <ArrowLeft className="w-3.5 h-3.5" />
                     Mục lục khóa học
                   </div>
-                  <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
                     {lesson.courseTitle}
                   </div>
                 </Link>
@@ -394,9 +398,9 @@ export function LessonPage() {
                   type="button"
                   disabled={completeAndAdvanceMutation.isPending}
                   onClick={handleGoNext}
-                  className="text-right p-4 rounded-xl border-2 border-indigo-200 dark:border-indigo-800 hover:border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 transition-all group"
+                  className="text-right p-4 rounded-xl border-2 border-accent hover:border-accent-text bg-accent-soft transition-colors group"
                 >
-                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-accent-text">
                     {lesson.isCompleted
                       ? 'Tiếp tục bài học tiếp theo'
                       : needsQuiz
@@ -404,7 +408,7 @@ export function LessonPage() {
                       : 'Hoàn thành bài này & Qua bài tiếp theo'}
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </div>
-                  <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
                     {lesson.nextLessonTitle || 'Bài học tiếp theo'}
                   </div>
                 </button>
@@ -417,9 +421,9 @@ export function LessonPage() {
                     else if (needsQuiz) goToQuiz();
                     else completeMutation.mutate(undefined, { onSuccess: goToCourse });
                   }}
-                  className="text-right p-4 rounded-xl border-2 border-emerald-200 dark:border-emerald-800 hover:border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 transition-all"
+                  className="text-right p-4 rounded-xl border-2 border-success-line hover:border-success bg-success-soft transition-colors"
                 >
-                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-success">
                     <Sparkles className="w-3.5 h-3.5" />
                     {lesson.isCompleted
                       ? 'Đã ở bài cuối khóa'
@@ -427,7 +431,7 @@ export function LessonPage() {
                       ? 'Làm quiz để hoàn thành bài cuối cùng'
                       : 'Hoàn thành bài cuối cùng'}
                   </div>
-                  <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="mt-1 text-sm font-bold text-ink">
                     Về trang tổng quan khóa học →
                   </div>
                 </button>

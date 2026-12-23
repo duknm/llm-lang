@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: đóng lần làm mở từ trong trang thì lùi lại, để Back một lần là về trang lớp; chữ dài không tràn ngang
 // 2026-12-23: tạo file
@@ -9,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { AttemptDetail } from '@/components/AttemptDetail';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { WeakItemText } from '@/components/WeakItemText';
 import { Card, Modal, ProgressBar } from '@/components/ui/primitives';
@@ -16,22 +18,18 @@ import { formatDateTime } from '@/lib/utils';
 import type { LearnerAttempt, LearnerLesson, LearnerProgress } from '@/types/api';
 
 const linkClass =
-  'inline-block max-w-full break-words py-1 font-medium text-indigo-700 dark:text-indigo-300 underline-offset-2 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+  'inline-block max-w-full break-words py-1 font-medium text-accent-text underline-offset-2 hover:underline rounded';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="text-lg font-bold text-slate-900 dark:text-white">
+      <h2 id={id} className="text-lg font-bold text-ink">
         {title}
       </h2>
       {children}
     </section>
   );
 }
-
-const EmptyCard = ({ children }: { children: ReactNode }) => (
-  <Card className="p-6 text-center text-sm text-slate-500">{children}</Card>
-);
 
 /** Opens the attempt through the address, so a reload shows it again. */
 const attemptLink = (attemptId: string) => ({
@@ -44,25 +42,25 @@ function LessonRow({ lesson }: { lesson: LearnerLesson }) {
   const Icon = lesson.isCompleted ? CheckCircle2 : Circle;
   return (
     <li className="p-4 space-y-1 text-sm">
-      <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{lesson.chapterTitle}</p>
+      <p className="text-xs text-ink-muted break-words">{lesson.chapterTitle}</p>
       <div className="flex items-start gap-2">
         <Icon
           aria-hidden="true"
-          className={`mt-0.5 w-4 h-4 shrink-0 ${lesson.isCompleted ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}
+          className={`mt-0.5 w-4 h-4 shrink-0 ${lesson.isCompleted ? 'text-success' : 'text-ink-muted'}`}
         />
-        <p className="min-w-0 break-words font-medium text-slate-900 dark:text-white">
+        <p className="min-w-0 break-words font-medium text-ink">
           {lesson.title}{' '}
-          <span className="font-normal text-slate-500 dark:text-slate-400">
+          <span className="font-normal text-ink-muted">
             ({lesson.isCompleted ? 'đã xong' : 'chưa xong'})
           </span>
         </p>
       </div>
       {!lesson.hasQuiz ? (
-        <p className="pl-6 text-slate-500 dark:text-slate-400">Bài không có quiz</p>
+        <p className="pl-6 text-ink-muted">Bài không có quiz</p>
       ) : !lesson.latestAttemptId ? (
-        <p className="pl-6 text-slate-500 dark:text-slate-400">Chưa làm quiz</p>
+        <p className="pl-6 text-ink-muted">Chưa làm quiz</p>
       ) : (
-        <div className="pl-6 text-slate-600 dark:text-slate-300">
+        <div className="pl-6 text-ink-soft">
           <p>
             {lesson.attemptCount} lần làm · Cao nhất {lesson.bestScorePercent}% · Gần nhất {lesson.latestScorePercent}%
           </p>
@@ -86,9 +84,9 @@ function AttemptRow({ attempt }: { attempt: LearnerAttempt }) {
         <Link {...attemptLink(attempt.id)} className={linkClass}>
           {attempt.lessonTitle}, {formatDateTime(attempt.submittedAt)}
         </Link>
-        {attempt.isLatest && <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">Gần nhất của bài</span>}
+        {attempt.isLatest && <span className="ml-2 text-xs text-ink-muted">Gần nhất của bài</span>}
       </div>
-      <p className="shrink-0 text-slate-600 dark:text-slate-300">
+      <p className="shrink-0 text-ink-soft">
         Đúng {attempt.correctCount}/{attempt.totalCount} ({attempt.scorePercent}%) · {attempt.passed ? 'Đạt' : 'Chưa đạt'}
       </p>
     </li>
@@ -101,11 +99,11 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
     <>
       <div className="space-y-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white break-words">{learner.displayName}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 break-all">{learner.email}</p>
-          <p className="text-slate-600 dark:text-slate-300 break-words">{data.courseTitle}</p>
+          <h1 className="text-2xl font-bold text-ink break-words">{learner.displayName}</h1>
+          <p className="text-sm text-ink-muted break-all">{learner.email}</p>
+          <p className="text-ink-soft break-words">{data.courseTitle}</p>
         </div>
-        <Card className="p-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+        <Card className="p-4 space-y-2 text-sm text-ink-soft">
           <p>
             Đã xong {learner.completedLessons}/{learner.totalLessons} bài ({learner.progressPercent}%)
           </p>
@@ -116,28 +114,30 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
       </div>
 
       <Section id="weak-heading" title={`Còn yếu (${data.weakTotal})`}>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-sm text-ink-muted">
           Còn sai ở lần làm gần nhất của mỗi quiz. Số lần sai tính cả các lần làm trước.
         </p>
         {data.weakWords.length === 0 ? (
-          <EmptyCard>{data.attemptTotal === 0 ? 'Chưa làm quiz nào.' : 'Không còn yếu từ nào.'}</EmptyCard>
+          <EmptyCard pose={data.attemptTotal === 0 ? undefined : 'happy'}>
+            {data.attemptTotal === 0 ? 'Chưa làm quiz nào.' : 'Không còn yếu từ nào.'}
+          </EmptyCard>
         ) : (
           <Card>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-line">
               {data.weakWords.map((item) => (
                 <li
                   key={`${item.isQuestion}:${item.text}`}
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-sm"
                 >
                   <WeakItemText item={item} language={data.language} />
-                  <p className="shrink-0 text-slate-600 dark:text-slate-300">Đã sai {item.wrongCount} lần</p>
+                  <p className="shrink-0 text-ink-soft">Đã sai {item.wrongCount} lần</p>
                 </li>
               ))}
             </ul>
           </Card>
         )}
         {data.weakTotal > data.weakWords.length && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-ink-muted">
             Đang hiện {data.weakWords.length}/{data.weakTotal} mục.
           </p>
         )}
@@ -148,7 +148,7 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
           <EmptyCard>Khóa học chưa có bài nào.</EmptyCard>
         ) : (
           <Card>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-line">
               {data.lessons.map((lesson) => (
                 <LessonRow key={lesson.lessonId} lesson={lesson} />
               ))}
@@ -159,10 +159,10 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
 
       <Section id="attempts-heading" title="Các lần làm gần đây">
         {data.recentAttempts.length === 0 ? (
-          <EmptyCard>Chưa làm quiz nào.</EmptyCard>
+          <EmptyCard pose="sleepy">Chưa làm quiz nào.</EmptyCard>
         ) : (
           <Card>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-line">
               {data.recentAttempts.map((attempt) => (
                 <AttemptRow key={attempt.id} attempt={attempt} />
               ))}
@@ -170,7 +170,7 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
           </Card>
         )}
         {data.attemptTotal > data.recentAttempts.length && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-ink-muted">
             Đang hiện {data.recentAttempts.length} lần gần nhất trong tổng {data.attemptTotal} lần.
           </p>
         )}
@@ -216,7 +216,7 @@ export function LearnerProgressPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         <Link
           to={`/manage/courses/${courseId}/progress`}
-          className="inline-flex items-center gap-1.5 py-1 text-sm text-slate-600 dark:text-slate-300 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+          className="inline-flex items-center gap-1.5 py-1 text-sm text-ink-soft hover:underline rounded"
         >
           <ArrowLeft className="w-4 h-4" /> Tiến độ lớp
         </Link>

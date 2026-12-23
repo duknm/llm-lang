@@ -1,11 +1,15 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
+// 2026-12-24: tên LLMoon, mèo mun, màu theo vai trò
 // 2026-12-23: placeholder email sang example.com
 // 2026-12-18: đổi tên thành LLM, email mẫu sang @example.com, bỏ câu chữ chấm code
 // 2026-12-18: gỡ isMockMode; đăng nhập nhanh chỉ hiện khi chạy dev
 
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Code2, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
+import { Cat } from '@/components/Cat';
+import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
 
@@ -74,25 +78,27 @@ export function LoginPage() {
   return (
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-6">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
-          <Code2 className="w-6 h-6" />
-        </div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Đăng nhập vào LLM</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <Cat className="mx-auto mb-3" />
+        <h1 className="text-2xl font-bold text-ink">Đăng nhập vào LLMoon</h1>
+        <p className="text-sm text-ink-muted mt-1">
           Học ngoại ngữ theo lộ trình, từng bài một
         </p>
       </div>
 
       <Card className="p-6">
         {error && (
-          <div className="mb-4 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+          <StatusText
+            tone="danger"
+            role="alert"
+            className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-3.5 py-2.5"
+          >
             {error}
-          </div>
+          </StatusText>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Email
             </label>
             <Input
@@ -105,7 +111,7 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Mật khẩu
             </label>
             <Input
@@ -122,17 +128,17 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-5 text-center text-sm text-ink-soft">
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+          <Link to="/register" className="font-semibold text-accent-text hover:underline">
             Đăng ký miễn phí
           </Link>
         </p>
       </Card>
 
       {import.meta.env.DEV && (
-        <Card className="mt-5 p-4 bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200/80 dark:border-indigo-900/60">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 mb-2.5">
+        <Card className="mt-5 p-4 bg-accent-soft border-accent">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-accent-text mb-2.5">
             <Sparkles className="w-3.5 h-3.5" />
             Đăng nhập nhanh tài khoản Seed (Backend Development DB)
           </div>
@@ -143,11 +149,11 @@ export function LoginPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => handleQuickLogin(acc.email, acc.password)}
-                className="w-full text-left p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors flex items-center justify-between gap-2"
+                className="w-full text-left p-2.5 rounded-xl border border-line bg-surface hover:border-accent-text transition-colors flex items-center justify-between gap-2"
               >
                 <div>
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">{acc.label}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{acc.desc}</div>
+                  <div className="text-sm font-semibold text-ink">{acc.label}</div>
+                  <div className="text-xs text-ink-muted">{acc.desc}</div>
                 </div>
                 <RoleBadge role={acc.role} />
               </button>

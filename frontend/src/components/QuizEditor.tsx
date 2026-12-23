@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
+// 2026-12-24: màu theo vai trò, câu báo lỗi có icon
 // 2026-12-24: networkMode đặt chung trong App
 // 2026-12-23: khóa cửa sổ khi đang lưu hoặc xóa quiz
 // 2026-12-23: thêm nút tạo câu hỏi từ danh sách từ và ô từ được kiểm tra
@@ -10,6 +12,7 @@ import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
 import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
+import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/types/api';
@@ -116,7 +119,7 @@ function QuestionEditor({
   const textProps = languageTextProps(language);
 
   return (
-    <fieldset className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+    <fieldset className="min-w-0 rounded-xl border border-line p-4 space-y-3">
       <legend className="px-1 text-sm font-semibold">Câu {number}</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Select
@@ -153,7 +156,7 @@ function QuestionEditor({
             type="button"
             variant="ghost"
             size="sm"
-            className="text-rose-600"
+            className="text-danger hover:text-danger"
             aria-label={`Xóa câu ${number}`}
             disabled={!canDelete}
             onClick={onDelete}
@@ -247,7 +250,7 @@ function QuestionEditor({
             value={draft.typedAnswers}
             onChange={(e) => onChange({ typedAnswers: e.target.value })}
           />
-          <span className="block font-normal text-slate-500">
+          <span className="block font-normal text-ink-muted">
             Không phân biệt hoa thường và khoảng trắng thừa, nhưng phân biệt dấu thanh.
           </span>
         </label>
@@ -384,11 +387,13 @@ function QuizEditorForm({
         </Button>
 
         {error && (
-          <ul role="alert" className="space-y-1 text-sm text-rose-700 dark:text-rose-300">
-            {itemErrorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.', 'Câu').map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
+          <StatusText tone="danger" role="alert">
+            <ul className="space-y-1">
+              {itemErrorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.', 'Câu').map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </StatusText>
         )}
 
         <div className="flex flex-wrap justify-between gap-2">
@@ -396,7 +401,7 @@ function QuizEditorForm({
             <Button
               type="button"
               variant="ghost"
-              className="text-rose-600"
+              className="text-danger hover:text-danger"
               disabled={isPending}
               onClick={() => {
                 if (
@@ -457,14 +462,14 @@ export function QuizEditor({
       isBusy={isSaving}
     >
       {quiz.isLoading ? (
-        <p role="status" className="py-8 text-center text-sm text-slate-500">
+        <p role="status" className="py-8 text-center text-sm text-ink-muted">
           Đang tải quiz...
         </p>
       ) : quiz.data === undefined ? (
         <div className="py-8 text-center space-y-3">
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+          <StatusText tone="danger" role="alert" className="justify-center">
             {getUserErrorMessage(quiz.error, 'Không tải được quiz.')}
-          </p>
+          </StatusText>
           <Button variant="outline" size="sm" disabled={quiz.isFetching} onClick={() => void quiz.refetch()}>
             Tải lại
           </Button>

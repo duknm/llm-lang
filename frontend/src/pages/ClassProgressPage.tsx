@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò, cảnh báo có icon, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: tên người học dài không tràn ngang
 // 2026-12-23: tạo file
@@ -7,7 +8,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Users } from 'lucide-react';
 import { apiClient } from '@/api/client';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { StatusText } from '@/components/StatusText';
 import { WeakItemText } from '@/components/WeakItemText';
 import { Card, ProgressBar, Select } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
@@ -39,22 +42,22 @@ function LearnerRow({ courseId, learner }: { courseId: string; learner: CourseLe
       <div className="min-w-0 space-y-0.5">
         <Link
           to={`/manage/courses/${courseId}/learners/${learner.userId}`}
-          className="inline-block max-w-full py-1 font-semibold text-indigo-700 dark:text-indigo-300 underline-offset-2 hover:underline break-words rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+          className="inline-block max-w-full py-1 font-semibold text-accent-text underline-offset-2 hover:underline break-words rounded"
         >
           {learner.displayName}
         </Link>
-        <p className="text-xs text-slate-500 dark:text-slate-400 break-all">{learner.email}</p>
-        <p className="text-slate-600 dark:text-slate-300">
+        <p className="text-xs text-ink-muted break-all">{learner.email}</p>
+        <p className="text-ink-soft">
           {learner.lastActivityAt ? `Học gần nhất: ${formatDateTime(learner.lastActivityAt)}` : 'Chưa học'}
         </p>
-        <p className="text-slate-600 dark:text-slate-300">{weakLabel(learner)}</p>
+        <p className="text-ink-soft">{weakLabel(learner)}</p>
       </div>
       <div className="w-full sm:w-44 shrink-0 space-y-1 text-xs">
         <div className="flex justify-between">
-          <span className="text-slate-500 dark:text-slate-400">
+          <span className="text-ink-muted">
             {learner.completedLessons}/{learner.totalLessons} bài
           </span>
-          <span className="font-bold text-indigo-600 dark:text-indigo-400">{learner.progressPercent}%</span>
+          <span className="font-bold text-accent-text">{learner.progressPercent}%</span>
         </div>
         <ProgressBar value={learner.progressPercent} />
       </div>
@@ -75,11 +78,11 @@ function LearnerList({ courseId }: { courseId: string }) {
   return (
     <section aria-labelledby="learners-heading" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="learners-heading" className="text-lg font-bold text-slate-900 dark:text-white">
+        <h2 id="learners-heading" className="text-lg font-bold text-ink">
           Người học{data && ` (${data.total})`}
         </h2>
         {data && data.learners.length > 1 && (
-          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             <span className="shrink-0">Sắp xếp</span>
             <Select value={sort} onChange={(e) => setSearchParams({ sort: e.target.value }, { replace: true })}>
               {Object.entries(SORTS).map(([key, { label }]) => (
@@ -98,17 +101,17 @@ function LearnerList({ courseId }: { courseId: string }) {
         notFound="Không tìm thấy khóa học."
       />
       {data && data.total > data.learners.length && (
-        <p className="text-sm text-amber-800 dark:text-amber-200">
+        <StatusText tone="warning">
           Đang hiện {data.learners.length}/{data.total} người, theo thứ tự ghi danh. Vì danh sách bị cắt, mọi cách sắp xếp,
           kể cả "Lâu không học nhất", chỉ đúng trong phần đang hiện.
-        </p>
+        </StatusText>
       )}
       {data &&
         (data.learners.length === 0 ? (
-          <Card className="p-6 text-center text-sm text-slate-500">Chưa có người học nào đăng ký khóa học này.</Card>
+          <EmptyCard pose="sleepy">Chưa có người học nào đăng ký khóa học này.</EmptyCard>
         ) : (
           <Card>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-line">
               {[...data.learners].sort(SORTS[sort].compare).map((learner) => (
                 <LearnerRow key={learner.userId} courseId={courseId} learner={learner} />
               ))}
@@ -129,10 +132,10 @@ function WeakWords({ courseId }: { courseId: string }) {
   return (
     <section aria-labelledby="weak-heading" className="space-y-3">
       <div className="space-y-1">
-        <h2 id="weak-heading" className="text-lg font-bold text-slate-900 dark:text-white">
+        <h2 id="weak-heading" className="text-lg font-bold text-ink">
           Từ lớp hay sai
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-sm text-ink-muted">
           Còn yếu là còn sai ở lần làm quiz gần nhất. Tổng lượt sai tính cả các lần làm trước.
         </p>
       </div>
@@ -144,12 +147,12 @@ function WeakWords({ courseId }: { courseId: string }) {
       />
       {data &&
         (data.items.length === 0 ? (
-          <Card className="p-6 text-center text-sm text-slate-500">
+          <EmptyCard pose={data.attemptedLearners === 0 ? undefined : 'happy'}>
             {data.attemptedLearners === 0 ? 'Chưa ai làm quiz trong khóa này.' : 'Không ai còn yếu từ nào.'}
-          </Card>
+          </EmptyCard>
         ) : (
           <Card>
-            <ol className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ol className="divide-y divide-line">
               {data.items.map((item) => (
                 <li
                   key={`${item.isQuestion}:${item.text}`}
@@ -157,10 +160,10 @@ function WeakWords({ courseId }: { courseId: string }) {
                 >
                   <WeakItemText item={item} language={data.language} />
                   <div className="shrink-0 sm:text-right">
-                    <p className="font-semibold text-rose-700 dark:text-rose-300">
+                    <p className="font-semibold text-danger">
                       {item.weakLearners}/{item.attemptedLearners} người còn yếu
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Tổng {item.wrongCount} lượt sai</p>
+                    <p className="text-xs text-ink-muted">Tổng {item.wrongCount} lượt sai</p>
                   </div>
                 </li>
               ))}
@@ -168,7 +171,7 @@ function WeakWords({ courseId }: { courseId: string }) {
           </Card>
         ))}
       {data && data.total > data.items.length && (
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-sm text-ink-muted">
           Đang hiện {data.items.length}/{data.total} mục.
         </p>
       )}
@@ -190,14 +193,14 @@ export function ClassProgressPage() {
       <div className="space-y-2">
         <Link
           to="/manage"
-          className="inline-flex items-center gap-1.5 py-1 text-sm text-slate-600 dark:text-slate-300 hover:underline rounded focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+          className="inline-flex items-center gap-1.5 py-1 text-sm text-ink-soft hover:underline rounded"
         >
           <ArrowLeft className="w-4 h-4" /> Quản lý khóa học
         </Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-white">
-          <Users className="w-6 h-6 shrink-0 text-indigo-600 dark:text-indigo-400" /> Tiến độ lớp
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
+          <Users className="w-6 h-6 shrink-0 text-accent-text" /> Tiến độ lớp
         </h1>
-        {course.data && <p className="text-slate-600 dark:text-slate-300 break-words">{course.data.title}</p>}
+        {course.data && <p className="text-ink-soft break-words">{course.data.title}</p>}
       </div>
 
       {course.error && !course.data ? (

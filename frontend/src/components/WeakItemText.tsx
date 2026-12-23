@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò
 // 2026-12-23: tạo file
 
 import { languageTextProps } from '@/lib/utils';
@@ -10,18 +11,18 @@ export function WeakItemText({ item, language }: { item: WeakItem; language: Lan
     <div className="min-w-0 space-y-0.5">
       <p className="break-words">
         {item.isQuestion && (
-          <span className="mr-2 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs text-slate-600 dark:text-slate-300">
+          <span className="mr-2 rounded-md bg-raised px-1.5 py-0.5 text-xs text-ink-soft">
             Câu hỏi
           </span>
         )}
         <span
           {...languageTextProps(language)}
-          className={item.isQuestion ? 'text-slate-900 dark:text-white' : 'text-lg font-medium text-slate-900 dark:text-white'}
+          className={item.isQuestion ? 'text-ink' : 'text-lg font-medium text-ink'}
         >
           {item.text}
         </span>
       </p>
-      <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+      <p className="text-xs text-ink-muted break-words">
         {item.lessons.map((lesson) => lesson.title).join(' · ')}
       </p>
     </div>

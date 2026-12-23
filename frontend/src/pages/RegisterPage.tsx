@@ -1,9 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
+// 2026-12-24: mèo mun, màu theo vai trò; viết lại câu giới thiệu
 // 2026-12-23: placeholder email sang example.com
 
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus } from 'lucide-react';
+import { Cat } from '@/components/Cat';
+import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input } from '@/components/ui/primitives';
 
@@ -44,25 +47,27 @@ export function RegisterPage() {
   return (
     <div className="max-w-md mx-auto px-4 py-12">
       <div className="text-center mb-6">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-emerald-500 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
-          <UserPlus className="w-6 h-6" />
-        </div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tạo tài khoản Người học</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Tài khoản mới mặc định có vai trò <b>Learner</b> theo quy định phân quyền
+        <Cat className="mx-auto mb-3" />
+        <h1 className="text-2xl font-bold text-ink">Tạo tài khoản Người học</h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Học miễn phí và lưu tiến độ của bạn
         </p>
       </div>
 
       <Card className="p-6">
         {error && (
-          <div className="mb-4 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+          <StatusText
+            tone="danger"
+            role="alert"
+            className="mb-4 rounded-lg border border-danger-line bg-danger-soft px-3.5 py-2.5"
+          >
             {error}
-          </div>
+          </StatusText>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Tên hiển thị
             </label>
             <Input
@@ -75,7 +80,7 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Email
             </label>
             <Input
@@ -88,7 +93,7 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Mật khẩu
             </label>
             <Input
@@ -101,7 +106,7 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Nhập lại mật khẩu
             </label>
             <Input
@@ -118,9 +123,9 @@ export function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-5 text-center text-sm text-ink-soft">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+          <Link to="/login" className="font-semibold text-accent-text hover:underline">
             Đăng nhập
           </Link>
         </p>

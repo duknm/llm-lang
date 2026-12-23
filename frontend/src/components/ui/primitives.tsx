@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò; viền focus dùng quy tắc chung trong index.css; thanh tiến độ một màu
 // 2026-12-24: Modal không cao hơn phần còn lại của màn hình thấp
 // 2026-12-23: Modal nằm dưới dòng báo chờ (--notice-height)
 // 2026-12-23: Modal có isBusy: không đóng được và khóa mọi ô nhập khi đang lưu
@@ -21,17 +22,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', ...props }, ref) => {
     const variants: Record<ButtonVariant, string> = {
       primary:
-        'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 shadow-sm',
+        'bg-accent text-on-accent hover:bg-accent-hover shadow-sm',
       secondary:
-        'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
+        'bg-raised text-ink hover:bg-line',
       outline:
-        'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800',
+        'border border-line-strong bg-surface text-ink-soft hover:bg-line/60',
       ghost:
-        'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white',
+        'text-ink-soft hover:bg-line/60 hover:text-ink',
       danger:
-        'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
+        'bg-danger-fill text-white hover:brightness-90 shadow-sm',
       success:
-        'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm',
+        'bg-success-fill text-white hover:brightness-90 shadow-sm',
     };
 
     const sizes: Record<ButtonSize, string> = {
@@ -44,7 +45,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:opacity-50 disabled:pointer-events-none',
+          'inline-flex items-center justify-center font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none',
           variants[variant],
           sizes[size],
           className
@@ -95,7 +96,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm',
+        'rounded-xl border border-line bg-surface shadow-sm',
         className
       )}
       {...props}
@@ -108,7 +109,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     <input
       ref={ref}
       className={cn(
-        'flex h-9 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 disabled:opacity-50',
+        'flex h-9 w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted disabled:opacity-50',
         className
       )}
       {...props}
@@ -124,7 +125,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'flex min-h-[84px] w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 disabled:opacity-50',
+      'flex min-h-[84px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted disabled:opacity-50',
       className
     )}
     {...props}
@@ -139,7 +140,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      'flex h-9 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500',
+      'flex h-9 w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink',
       className
     )}
     {...props}
@@ -150,9 +151,9 @@ Select.displayName = 'Select';
 export function ProgressBar({ value, className }: { value: number; className?: string }) {
   const clamped = Math.max(0, Math.min(100, value));
   return (
-    <div className={cn('h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800', className)}>
+    <div className={cn('h-2 w-full overflow-hidden rounded-full bg-raised', className)}>
       <div
-        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
+        className="h-full rounded-full bg-accent-text transition-all duration-300"
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -163,15 +164,15 @@ export function RoleBadge({ role }: { role: UserRole }) {
   const map: Record<UserRole, { label: string; cls: string }> = {
     Learner: {
       label: 'Người học',
-      cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+      cls: 'bg-raised text-ink-soft',
     },
     Author: {
       label: 'Tác giả',
-      cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+      cls: 'bg-accent-soft text-accent-text',
     },
     Admin: {
       label: 'Quản trị',
-      cls: 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300',
+      cls: 'bg-info-soft text-info',
     },
   };
   const cfg = map[role];
@@ -244,7 +245,7 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div className="fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -252,14 +253,14 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[min(90vh,100%)] flex flex-col focus:outline-none',
+          'w-full rounded-2xl border border-line bg-surface shadow-2xl max-h-[min(90vh,100%)] flex flex-col',
           maxWidth
         )}
       >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 id={titleId} className="min-w-0 break-words text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line">
+          <h3 id={titleId} className="min-w-0 break-words text-base font-semibold text-ink">{title}</h3>
           {isBusy && (
-            <p role="status" className="ml-auto text-sm text-slate-600 dark:text-slate-300">
+            <p role="status" className="ml-auto text-sm text-ink-soft">
               Đang lưu, vui lòng đợi
             </p>
           )}
@@ -267,12 +268,12 @@ export function Modal({
             onClick={onClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại"
-            className="shrink-0 p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 disabled:pointer-events-none"
+            className="shrink-0 p-1.5 rounded-lg text-ink-muted hover:bg-raised disabled:opacity-50 disabled:pointer-events-none"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">
+        <div className="scroll-box scroll-p-2 rounded-b-2xl p-5 overflow-y-auto">
           <fieldset disabled={isBusy} className="min-w-0">
             {children}
           </fieldset>
