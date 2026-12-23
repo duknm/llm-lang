@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: ghi chú lỗi 429 của register / login
 // 2026-12-18: đổi khóa localStorage và sự kiện unauthorized sang tiền tố llm
 // 2026-12-18: gỡ chế độ Mock (isMockMode, setApiMode, isP2Enabled) và mọi API bài tập, chạy thử, nộp bài, bảng xếp hạng, bình luận; chuyển ApiError từ mockEngine sang đây
 
@@ -164,6 +165,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
+  /** May fail with ApiError 429 (per-IP limit), like `login`; the message is ready to show. */
   register(email: string, password: string, displayName: string): Promise<AuthResponse> {
     return requestJson<AuthResponse>('/api/auth/register', {
       method: 'POST',

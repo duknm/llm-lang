@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: 2 Learner mẫu chuyển sang email @example.com
 // 2026-12-18: đổi namespace sang Llm.*, email mẫu sang @example.com, bỏ câu chữ chấm tự động / Online Judge
 // 2026-12-18: bỏ bài tập, test và ProblemId của bài học (gỡ chấm code); tài khoản và khóa học giữ nguyên
 
@@ -21,8 +22,8 @@ public static class SeedData
         (new User { Id = G("10000000-0000-0000-0000-000000000001"), Email = "admin@example.com", DisplayName = "Đức (Admin)", Role = UserRole.Admin, CreatedAt = Utc("2026-12-04T08:00:00Z") }, "Admin@123"),
         (new User { Id = G("10000000-0000-0000-0000-000000000002"), Email = "author@example.com", DisplayName = "Miz (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T08:15:00Z") }, "Author@123"),
         (new User { Id = G("10000000-0000-0000-0000-000000000003"), Email = "learner@example.com", DisplayName = "Moi (Learner)", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T09:00:00Z") }, "Learner@123"),
-        (new User { Id = G("10000000-0000-0000-0000-000000000004"), Email = "minh.k68@hust.edu.vn", DisplayName = "Trần Quang Minh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:00:00Z") }, "123456"),
-        (new User { Id = G("10000000-0000-0000-0000-000000000005"), Email = "linh.seee@hust.edu.vn", DisplayName = "Nguyễn Phương Linh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:30:00Z") }, "123456"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000004"), Email = "minh@example.com", DisplayName = "Trần Quang Minh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:00:00Z") }, "123456"),
+        (new User { Id = G("10000000-0000-0000-0000-000000000005"), Email = "linh@example.com", DisplayName = "Nguyễn Phương Linh", Role = UserRole.Learner, CreatedAt = Utc("2026-12-04T10:30:00Z") }, "123456"),
         (new User { Id = G("10000000-0000-0000-0000-000000000006"), Email = "thaygiaotre@example.com", DisplayName = "Hoàng Nam (Author)", Role = UserRole.Author, CreatedAt = Utc("2026-12-04T11:00:00Z") }, "Author@123"),
     ];
 

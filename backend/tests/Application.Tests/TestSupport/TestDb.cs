@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm CreateEmpty
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: thay AddAcceptedSubmissionAsync bằng AddProgressAsync (tiến độ không còn dựa vào bài nộp AC)
 
@@ -13,13 +14,14 @@ namespace Llm.Application.Tests.TestSupport;
 
 public static class TestDb
 {
+    /// <summary>A fresh in-memory database without any rows.</summary>
+    public static AppDbContext CreateEmpty() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, TimeProvider.System);
+
     /// <summary>A fresh in-memory database filled with the demo seed data.</summary>
     public static async Task<AppDbContext> CreateSeededAsync()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        var db = new AppDbContext(options, TimeProvider.System);
+        var db = CreateEmpty();
         await new DbSeeder(db, new PasswordHasher<User>(), NullLogger<DbSeeder>.Instance).SeedAsync(CancellationToken.None);
         db.ChangeTracker.Clear();
         return db;

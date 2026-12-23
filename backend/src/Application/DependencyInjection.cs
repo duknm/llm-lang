@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: đăng ký AdminBootstrapper
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký service bài tập, bình luận, chấm code, nộp bài, bảng xếp hạng
 
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<AuthService>();
 
         services.AddScoped<AuthService>();
+        services.AddScoped<AdminBootstrapper>();
         services.AddScoped<CourseService>();
         services.AddScoped<CourseManageService>();
         services.AddScoped<LessonService>();

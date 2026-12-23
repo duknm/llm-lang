@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm thông báo vượt giới hạn yêu cầu (429)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thông báo lỗi của bài tập, lời giải, bình luận
 
@@ -12,6 +13,8 @@ public static class ErrorMessages
     public const string UserNotFound = "Không tìm thấy người dùng.";
     public const string NotLoggedIn = "Vui lòng đăng nhập để thực hiện thao tác này.";
     public const string NoPermission = "Bạn không có quyền thực hiện thao tác này.";
+
+    public const string TooManyRequests = "Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.";
 
     public const string CourseNotFound = "Không tìm thấy khóa học.";
     public const string CourseNotEnrolled = "Bạn cần đăng ký khóa học trước khi học bài này.";

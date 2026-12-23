@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: ghi chú lỗi 429 của đăng nhập / đăng ký
 // 2026-12-18: gỡ type bài tập, test, chạy thử, bài nộp, verdict, bảng xếp hạng, bình luận, lời giải, gợi ý AI; sửa LessonSummary, LessonDetail, UserProfileStats, CourseLearnerProgress, ManageDashboardStats, UpsertLessonInput cho khớp backend
 
 /**
  * API contract (DTOs) between the React frontend and the ASP.NET Core backend.
  * - Roles: Learner / Author / Admin
  * - Errors: ProblemDetails (RFC 7807)
+ * - 429: login (10/minute) and register (5/hour) are limited per IP; `detail` is a Vietnamese message
  */
 export type UserRole = 'Learner' | 'Author' | 'Admin';
 

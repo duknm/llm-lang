@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm ca trang đăng nhập hiện thông báo 429
 // 2026-12-18: viết lại bằng fetch giả (bỏ Mock): trang chủ, chặn Learner ở /manage, hoàn thành bài học, ghi danh khóa học; gỡ ca bài tập / chạy thử / nộp bài
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -181,6 +182,27 @@ describe('UI flows with a fake API', () => {
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual([
       '/api/lessons/c-lesson-l-1/complete',
     ]);
+  });
+
+  it('shows the Vietnamese rate limit message on the login page when the API answers 429', async () => {
+    const user = userEvent.setup();
+    const detail = 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.';
+    fakeApi({
+      'POST /api/auth/login': () =>
+        new Response(JSON.stringify({ title: 'Quá nhiều yêu cầu', status: 429, detail }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+    });
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    await user.type(await screen.findByPlaceholderText('ban@example.com'), 'learner@example.com');
+    await user.type(screen.getByPlaceholderText('••••••••'), 'wrong-password');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
   });
 
   it('requires enrolling in a course before showing Start Learning or opening lessons', async () => {

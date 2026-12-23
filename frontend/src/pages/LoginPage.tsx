@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: placeholder email sang example.com
 // 2026-12-18: đổi tên thành LLM, email mẫu sang @example.com, bỏ câu chữ chấm code
 // 2026-12-18: gỡ isMockMode; đăng nhập nhanh chỉ hiện khi chạy dev
 
@@ -97,7 +98,7 @@ export function LoginPage() {
             <Input
               type="email"
               required
-              placeholder="ban@hust.edu.vn"
+              placeholder="ban@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
