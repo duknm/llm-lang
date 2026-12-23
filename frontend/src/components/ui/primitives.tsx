@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: Modal không cao hơn phần còn lại của màn hình thấp
+// 2026-12-23: Modal nằm dưới dòng báo chờ (--notice-height)
 // 2026-12-23: Modal có isBusy: không đóng được và khóa mọi ô nhập khi đang lưu
 // 2026-12-18: gỡ DifficultyBadge và VerdictBadge
 
@@ -242,7 +244,7 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div className="fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -250,7 +252,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[90vh] flex flex-col focus:outline-none',
+          'w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl max-h-[min(90vh,100%)] flex flex-col focus:outline-none',
           maxWidth
         )}
       >

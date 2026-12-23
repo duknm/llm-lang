@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; lỗi đổi vai trò hiện trong khung đỏ
+
 /**
  * Trang quản trị phân quyền người dùng dành riêng cho Admin (F17):
  * - Nâng quyền từ `Learner` lên `Author` hoặc thu hồi quyền `Author` về `Learner`.
@@ -6,35 +9,34 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownCircle, ArrowUpCircle, Search, ShieldCheck } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
-import { formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import type { UserRole } from '@/types/api';
 
 export function AdminUsersPage() {
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
-  const { data: users = [], isLoading, error, isFetching, refetch } = useQuery({
-    queryKey: ['admin-users'],
-    queryFn: () => apiClient.getAdminUsers(),
-  });
+  const query = useQuery({ queryKey: ['admin-users'], queryFn: () => apiClient.getAdminUsers() });
 
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: UserRole }) =>
       apiClient.updateUserRole(userId, role),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      setMessage(`Đã cập nhật vai trò của "${updated.displayName}" thành ${updated.role}.`);
+      setMessage({
+        text: `Đã cập nhật vai trò của "${updated.displayName}" thành ${updated.role}.`,
+        isError: false,
+      });
     },
-    onError: (err) => {
-      setMessage(err instanceof Error ? err.message : 'Không thể đổi vai trò.');
-    },
+    onError: (error) => setMessage({ text: getUserErrorMessage(error, 'Không thể đổi vai trò.'), isError: true }),
   });
 
-  const filtered = users.filter((u) => {
+  const filtered = shownData(query)?.filter((u) => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     return u.email.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q);
@@ -65,50 +67,42 @@ export function AdminUsersPage() {
       </div>
 
       {message && (
-        <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
-          <span>{message}</span>
+        <div
+          className={cn(
+            'px-4 py-3 rounded-xl border text-sm flex items-center justify-between',
+            message.isError
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+          )}
+        >
+          <span role={message.isError ? 'alert' : 'status'}>{message.text}</span>
           <button onClick={() => setMessage(null)} className="text-xs font-bold underline">
             Đóng
           </button>
         </div>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 dark:bg-slate-800/70 text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-3.5">Tên hiển thị</th>
-                <th className="px-4 py-3.5">Email</th>
-                <th className="px-4 py-3.5">Vai trò hiện tại</th>
-                <th className="px-4 py-3.5">Ngày tham gia</th>
-                <th className="px-4 py-3.5 text-right">Cấp / Thu quyền</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {isLoading ? (
+      <QueryStatus
+        query={query}
+        loading="Đang tải danh sách tài khoản..."
+        fallback="Không tải được danh sách tài khoản."
+        notFound="Không tìm thấy trang quản lý người dùng."
+      />
+      {filtered && (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 dark:bg-slate-800/70 text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-slate-500">
-                    Đang tải danh sách tài khoản...
-                  </td>
+                  <th className="px-4 py-3.5">Tên hiển thị</th>
+                  <th className="px-4 py-3.5">Email</th>
+                  <th className="px-4 py-3.5">Vai trò hiện tại</th>
+                  <th className="px-4 py-3.5">Ngày tham gia</th>
+                  <th className="px-4 py-3.5 text-right">Cấp / Thu quyền</th>
                 </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center space-y-2">
-                    <p role="alert" className="text-sm text-slate-700 dark:text-slate-300">
-                      {getUserErrorMessage(
-                        error,
-                        'Không tải được danh sách tài khoản.',
-                        'Không tìm thấy trang quản lý người dùng.'
-                      )}
-                    </p>
-                    <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-                      Tải lại
-                    </Button>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((u) => (
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
                       {u.displayName}
@@ -149,12 +143,12 @@ export function AdminUsersPage() {
                       )}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

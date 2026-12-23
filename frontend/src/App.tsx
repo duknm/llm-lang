@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thao tác ghi khi mất mạng thì báo lỗi ngay (networkMode 'always')
+// 2026-12-23: thêm dòng báo máy chủ đang khởi động; không tự gửi lại request bị timeout
 // 2026-12-23: thêm route tiến độ lớp và tiến độ của một người học
 // 2026-12-23: bỏ prop future của BrowserRouter (React Router 7 đã bật mặc định)
 // 2026-12-23: thêm route /review
@@ -6,10 +8,11 @@
 
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiError } from '@/api/client';
+import { ApiError, ConnectionError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { SlowRequestNotice } from '@/components/SlowRequestNotice';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -33,9 +36,13 @@ const queryClient = new QueryClient({
         if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
           return false;
         }
+        // It already took two minutes.
+        if (error instanceof ConnectionError && error.isTimeout) return false;
         return failureCount < 1;
       },
     },
+    // Offline must be an error: a save waiting for the network would keep its button or dialog locked.
+    mutations: { networkMode: 'always' },
   },
 });
 
@@ -55,6 +62,7 @@ function NotFoundPage() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SlowRequestNotice />
       <ThemeProvider>
         <AuthProvider>
           <BrowserRouter>

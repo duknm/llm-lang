@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: networkMode đặt chung trong App
 // 2026-12-23: khóa cửa sổ khi đang lưu hoặc xóa quiz
 // 2026-12-23: thêm nút tạo câu hỏi từ danh sách từ và ô từ được kiểm tra
 // 2026-12-23: gửi version đã tải khi lưu
@@ -295,14 +296,11 @@ function QuizEditorForm({
 
   const save = useMutation({
     mutationKey: changeKey(lessonId),
-    // Offline must be an error: a save waiting for the network would keep the dialog locked.
-    networkMode: 'always',
     mutationFn: () => apiClient.saveQuiz(lessonId, toInput(quiz?.version ?? null, passPercent, drafts)),
     onSuccess: () => onDone('Đã lưu quiz.'),
   });
   const remove = useMutation({
     mutationKey: changeKey(lessonId),
-    networkMode: 'always',
     mutationFn: () => apiClient.deleteQuiz(lessonId),
     onSuccess: () => onDone('Đã xóa quiz.'),
   });

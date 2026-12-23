@@ -1,6 +1,6 @@
 # Handoff: LLM (Last-minute Language Model)
 
-Cập nhật: 23/12/2026, sau giai đoạn 7C (trang gia sư).
+Cập nhật: 24/12/2026, sau giai đoạn 7D (chuẩn bị deploy) và phần sửa sau review.
 
 Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent. Thứ tự đọc tiếp theo: `AGENTS.md` → `CONTEXT.md` → `docs/CONVENTIONS.md`.
 
@@ -41,7 +41,7 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A) và PR #8 (giai đoạn 7B) đã merge vào `main`. Nhánh đang làm: `feat/tutor-page` (giai đoạn 7C, chưa commit).
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B) và PR #9 (giai đoạn 7C) đã merge vào `main`. Nhánh đang làm: `feat/deploy` (giai đoạn 7D, chưa commit).
 
 **Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java...").
 
@@ -72,6 +72,17 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Số truy vấn mỗi API cố định: 8 / 4 / 13 / 5. Không cần migration hay index mới.
 - Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
 
+**Chuẩn bị deploy (giai đoạn 7D):** code đã sẵn sàng, **chưa deploy thật**. Cách làm: `docs/DEPLOY.md`.
+- CORS (`Api/Cors/FrontendCors.cs`): origin lấy từ `Cors__AllowedOrigins`, khớp chính xác; trống là tắt, sai là API dừng lúc khởi động. Mọi response lỗi đều có header CORS, preflight không tính vào rate limit.
+- Mọi request ở frontend có timeout 120 giây (cả lúc đọc body). Lỗi mạng và timeout là `ConnectionError`, tách khỏi `ApiError`; với request ghi, câu báo nói chưa chắc đã lưu. Timeout không tự gửi lại; lỗi mạng khi đọc vẫn thử lại một lần.
+- Chỉ 401 mới đăng xuất. Lỗi khác khi kiểm tra phiên thì giữ token, `AppLayout` hiện khung báo và nút "Thử lại", "Đăng xuất" (`sessionError` trong `AuthContext`), không chuyển về `/login`.
+- Phiên theo kịp tab khác (sự kiện `storage`): tab kia đăng xuất thì tab này cũng ra; cùng người đăng nhập lại thì trang và nháp giữ nguyên; người khác thì gỡ trang, xóa cache rồi mới hiện người mới.
+- Tải lại nền bị lỗi thì giữ dữ liệu đang xem, kèm khung báo có nút "Tải lại" (`QueryStatus`, `shownData`). Riêng 403 và 404 thì bỏ dữ liệu cũ.
+- Mất phản hồi khi ghi ở trang Quản lý: tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
+- Request chờ quá 5 giây thì hiện dòng "Máy chủ đang khởi động..." (`SlowRequestNotice`), nằm trên cả cửa sổ soạn. Header, `Modal` và mục lục bài học né dòng này bằng biến CSS `--notice-height`.
+- Pool Npgsql bỏ kết nối rảnh sớm (`Connection Idle Lifetime` mặc định 60) để không giữ kết nối tới lúc Neon ngủ. Không bật `EnableRetryOnFailure`.
+- Image chạy bằng user thường; Production chỉ log ra console.
+
 **Từ vựng và ôn tập (giai đoạn 6):**
 - Dữ liệu tham chiếu nạp mỗi lần khởi động, ở mọi môi trường: 2 ngôn ngữ (`zh`, `en`), bộ HSK 3.0 cấp 1. DB còn migration chưa áp thì bỏ qua cả dữ liệu tham chiếu lẫn tạo Admin đầu tiên, và log cảnh báo `Database has pending migrations`: bật `Database__AutoMigrate` hoặc chạy migration rồi khởi động lại. Nguồn, giấy phép, cách chọn âm: `backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md`.
 - `MeaningVi` của mọi từ đang trống; giao diện hiện nghĩa tiếng Anh từ CC-CEDICT.
@@ -99,42 +110,28 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Sau review 7C (23/12/2026, Postgres dev):** đóng một lần làm mở từ trong trang thì lùi lại lịch sử, nên xem bao nhiêu lần làm cũng chỉ cần bấm Back một lần là về Tiến độ lớp (đã thử 3 lần làm, có F5 ở giữa); mở thẳng bằng `?attempt=` thì đóng lại vẫn ở trang đó. Tên và tên bài dài 60 ký tự không khoảng trắng không tràn ở 375px và 700px. Lần làm 25 câu cuộn được bằng mũi tên, PageDown, End. Xóa bài rồi mở Tiến độ lớp ngay thì thấy số mới. Dữ liệu thử đã xóa, mọi bảng giống hệt trước khi thử.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 7C.
+**Chạy thử thật giai đoạn 7D (23/12/2026):** image Docker ở Production với Postgres 17 tạm trống, frontend bản build ở origin khác. Trên trình duyệt: đăng nhập, tạo khóa, lưu từ, sinh và làm quiz, F5 ở `/lessons/:id`; origin không được phép bị trình duyệt chặn. API bị đóng băng: dòng báo chờ hiện sau 5 giây, không cắt chữ và không đè header ở 320px, 375px và cỡ chữ lớn; sau 120 giây cửa sổ soạn từ mở khóa, còn nguyên nháp; lưu lại với `version` cũ nhận 409. Tắt API rồi F5: còn phiên, bật lại và bấm "Thử lại" thì vào đúng trang. Dừng container khi còn request đang chạy: request trả 200, exit code 0. Pool bỏ kết nối rảnh cuối cùng sau 45 đến 92 giây (10 lần đo); DB cắt kết nối sau đó thì request kế tiếp trả 200, cắt sớm hơn thì có request lỗi 500 (bảng đo: `docs/DEPLOY.md` mục 7). Tắt Postgres: `/health` vẫn 200.
+
+**Chạy thử thật phần sửa sau review (24/12/2026):** API chạy bằng `dotnet` ở Production với Postgres 17 tạm trống, frontend bản build ở origin khác. Hai tab: đăng xuất, đổi tài khoản, cùng người đăng nhập lại khi đang soạn dở (nháp còn nguyên). Tắt API và báo offline cho trang: nộp quiz và lưu bài báo lỗi ngay, còn nguyên nội dung. Tắt API rồi xuất bản: nút khóa tới khi tải lại được. Quay lại tab đang mở khi API tắt: trang giữ nguyên, có API thì "Tải lại" chạy được. Cửa sổ khóa học ở cao 280px cuộn tới được nút cuối.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 7D.
 
 **Build/test (23/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C |
-| --- | --- | --- | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
-| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
-| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công |
-| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D |
+| --- | --- | --- | --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
-### Biến môi trường khi deploy API (Render)
+### Deploy
 
-| Biến | Giá trị |
-| --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` (mặc định khi không đặt). **Không đặt `Development`**: sẽ seed tài khoản có mật khẩu công khai |
-| `ConnectionStrings__Default`, `Jwt__Secret` | Bí mật, xem `.env.example` |
-| `Database__AutoMigrate` | `true` để tự áp migration. Không seed dữ liệu mẫu |
-| `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | Admin đầu tiên, mật khẩu 12–100 ký tự. Chỉ có tác dụng khi DB chưa có Admin; tạo xong nên xóa biến mật khẩu. Không thấy Admin thì xem cảnh báo `First admin not created` trong log |
-| `Proxy__ForwardLimit` | Số proxy đứng trước API, số nguyên >= 1. Không đặt thì là `1`; giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động |
-
-### Build frontend (Cloudflare Pages)
-
-**Phải đặt biến môi trường build `NODE_VERSION=24`**: `ts-fsrs` 6 yêu cầu Node >= 24. CI frontend cũng dùng Node 24.
-
-### Kiểm tra proxy sau khi deploy API
-
-**ForwardedHeaders chỉ an toàn khi API chỉ truy cập được qua proxy.** Với `Proxy__ForwardLimit = N`, API lấy mục thứ N tính từ phải của `X-Forwarded-For` làm IP của client (N = 1 là mục ngoài cùng bên phải), vì N mục cuối do N proxy đứng trước API ghi. Header có ít hơn N mục thì lấy mục ngoài cùng bên trái. Nếu API lộ trực tiếp ra Internet, client tự ghi được header này, giả mạo IP và vượt qua rate limit. Đặt `Proxy__ForwardLimit` cao hơn số proxy thật cũng gây lỗi tương tự.
-
-Render không công bố số proxy, nên **phải kiểm tra sau lần deploy đầu**:
-1. Máy A đăng nhập sai đến khi nhận 429. Máy B ở mạng khác (vd 4G) phải vẫn đăng nhập được. Nếu B cũng bị 429 thì mọi người đang chung một IP proxy: tăng `Proxy__ForwardLimit` thêm 1 rồi thử lại.
-2. Khi A đang bị 429, gửi lại kèm header `X-Forwarded-For` giả: phải vẫn 429. Nếu không thì giá trị đang quá cao.
+Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản trước và lấy lại dữ liệu: `docs/DEPLOY.md`.
 
 ## 4. Thứ tự giai đoạn
 
@@ -148,7 +145,7 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 | 7A (xong) | Quiz cuối bài học, tiến độ theo quiz, ngôn ngữ và nhãn kỳ thi của khóa học |
 | 7B (xong) | Danh sách từ của bài, nhập CSV, tự sinh quiz |
 | 7C (xong) | Trang gia sư: tiến độ lớp, từ lớp hay sai, chi tiết từng người và từng lần làm |
-| 7D | CORS + deploy (Cloudflare Pages, Render, Neon) |
+| 7D (code xong, chờ deploy) | CORS, chịu được API và DB ngủ, Docker, `docs/DEPLOY.md`. Còn lại: deploy theo `docs/DEPLOY.md` và làm phần kiểm tra sau deploy |
 | 8 | Nghĩa tiếng Việt cho từ vựng, giao diện mèo mun, Công khai / Riêng tư, chọn giản thể / phồn thể trong hồ sơ. Đề xuất: đưa từ của bài vào trang Ôn tập, làm cùng phần nghĩa tiếng Việt (cần `LessonWord.Id` ổn định, hiện mỗi lần lưu là chèn lại) |
 | 9 | Đủ 6 khóa (Trung: mới bắt đầu, HSK, TOCFL; Anh: mới bắt đầu, TOEIC, IELTS) + khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
 | 10 | Mở rộng ngôn ngữ |
@@ -156,15 +153,19 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 ## 5. Hạn chế / nợ đã biết
 
 - **Ghim `Microsoft.Bcl.Cryptography` 10.0.16** trong `Application.csproj` (GHSA-jhxf-6qff-p2jg). Bỏ dòng ghim khi `Microsoft.IdentityModel.*` tự kéo bản >= 10.0.16.
-- **Runtime .NET <= 10.0.15 dính cùng lỗ hổng** (từ chối dịch vụ). Máy dev đang có 10.0.12, nên cập nhật. Khi deploy, build image mới từ `aspnet:10.0` và kiểm tra runtime >= 10.0.16.
+- **Runtime .NET <= 10.0.15 dính cùng lỗ hổng** (từ chối dịch vụ). Máy dev đang có 10.0.12, nên cập nhật. Image build ngày 23/12/2026 có runtime 10.0.16.
 - **CI** chỉ build + test; frontend CI chưa chạy `npm run lint`.
 - **DB dev `llm`** được seed trước giai đoạn 5 nên vẫn giữ email cũ của 2 Learner mẫu; seed chỉ chạy trên DB trống.
 - **`UserSecretsId`** đổi thành `llm-api-dev`: user-secrets đặt trước đây (`codeforge-api-dev`) không còn được đọc. Đặt lại, hoặc nạp `.env` bằng `set -a; . ./.env; set +a` trước `dotnet run`.
 - **Docker cũ:** container `codeforge-dev-postgres-1` (đã dừng) và volume `codeforge-dev_pgdata` vẫn còn trên máy dev; không còn dùng, tự xóa khi chắc không cần (`docker rm`, `docker volume rm`).
 - `localStorage` đổi khóa sang `llm_*`: trình duyệt từng chạy bản cũ sẽ mất phiên đăng nhập và lựa chọn giao diện một lần.
-- API chưa có CORS. Khi tách frontend (Cloudflare Pages) và API (Render), cần cấu hình CORS với danh sách origin lấy từ biến môi trường.
+- **Chưa deploy thật nên chưa biết:** số proxy đứng trước API trên Render (`Proxy__ForwardLimit`); `_headers` và cách trả `index.html` trên Pages; và khi API đang ngủ, Render giữ request chờ hay trả ngay 502/503 không có header CORS. Trường hợp sau thì phải chỉnh cách thử lại ở frontend. Cách kiểm tra: `docs/DEPLOY.md` mục 5 và 6, ghi kết quả vào đây.
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend mỏng:** 8 file, 165 ca (utils, HTTP client, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, vài luồng UI bằng `fetch` giả). Chưa có test cho hồ sơ, cấp quyền và phần lớn trang quản lý.
+- **Test frontend dùng `fetch` giả:** 11 file, 244 ca (utils, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi). Hồ sơ, cấp quyền và trang quản lý mới có test cho các ca lỗi, chưa có cho luồng chạy đúng.
+- **Chưa có Content-Security-Policy** trong khi JWT nằm ở `localStorage`: script lạ chạy được trên trang là đọc được token.
+- **Chỉ đăng nhập và đăng ký có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
+- **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại.
+- Lớp nền của cửa sổ ở trang Quản lý hở 24px phía trên, do `space-y-6` của trang.
 - **`npm test` in ra một vết lỗi React** (`Cannot read properties of null (reading 'slice')`): đến từ ca thẻ hỏng cố ý trong `review.test.tsx`, không phải lỗi thật.
 - **Nút nghe chỉ nhận giọng khớp đúng `ttsLocale`** của ngôn ngữ: máy chỉ có `en-GB` sẽ báo không có giọng `en-US`. Khi đó người học bấm "Hiện chữ" để làm câu nghe.
 - **Author xóa câu đúng lúc người học nộp bài** có thể gây deadlock và trả 500. Người học nộp lại được.
@@ -173,7 +174,7 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 - **Tự sinh quiz chỉ so chữ của nghĩa:** "đi" và "di chuyển" được coi là hai nghĩa khác nhau, nên Author vẫn cần đọc lại câu hỏi trước khi lưu.
 - **Bị 409 khi lưu từ hoặc quiz** thì bản nháp còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp hay tải lại giữ nháp.
 - **Phiên âm nên nhập cách từng âm tiết** ("bù kè qi"): "bù kèqi" không tự tách được thành "bù kè qi", nên câu gõ phiên âm sẽ không nhận cách viết đó.
-- **Yêu cầu lưu không có timeout ở frontend:** API nhận mà không trả lời thì cửa sổ soạn khóa tới khi trình duyệt tự ngắt, hoặc Author tải lại trang và mất bản nháp.
+- **DB bị cắt kết nối đột ngột** (Neon bảo trì, hoặc cắt sớm hơn lúc pool bỏ kết nối rảnh) thì request kế tiếp lỗi 500 một lần, nhiều request cùng lúc thì lỗi nhiều cái. Sau đó tự hồi phục.
 - **Quiz bị xóa rồi tạo lại** đếm `version` lại từ 1. Tab còn mở bản cũ có thể trùng số: có câu cũ thì nhận 400, chỉ toàn câu mới thì lưu đè được.
 - **Trang gia sư gom câu không có `WordText` theo đề bài:** nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
 - **Từ đồng tự khác âm bị gộp ở trang gia sư** (行 xíng / háng), vì `WordText` chỉ lưu chữ.

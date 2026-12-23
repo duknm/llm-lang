@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: tên người học dài không tràn ngang
 // 2026-12-23: tạo file
 
@@ -6,7 +7,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Users } from 'lucide-react';
 import { apiClient } from '@/api/client';
-import { QueryStatus } from '@/components/QueryStatus';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { WeakItemText } from '@/components/WeakItemText';
 import { Card, ProgressBar, Select } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
@@ -69,7 +70,7 @@ function LearnerList({ courseId }: { courseId: string }) {
     queryKey: ['manage-course-learners', courseId],
     queryFn: () => apiClient.getCourseLearners(courseId),
   });
-  const data = query.data;
+  const data = shownData(query);
 
   return (
     <section aria-labelledby="learners-heading" className="space-y-3">
@@ -123,7 +124,7 @@ function WeakWords({ courseId }: { courseId: string }) {
     queryKey: ['manage-course-weak-words', courseId],
     queryFn: () => apiClient.getCourseWeakWords(courseId),
   });
-  const data = query.data;
+  const data = shownData(query);
 
   return (
     <section aria-labelledby="weak-heading" className="space-y-3">

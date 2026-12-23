@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: export TOKEN_STORAGE_KEY; thêm isAccessLost
+// 2026-12-23: request có timeout, ConnectionError cho lỗi mạng, báo request chờ lâu; 401 của token cũ không xóa phiên mới
 // 2026-12-23: thêm API tiến độ lớp; getCourseLearners trả { total, learners }
 // 2026-12-23: thêm API danh sách từ của bài; thêm itemErrorMessages (chuyển từ QuizEditor)
 // 2026-12-23: saveQuiz và deleteQuiz trả 409 khi quiz được sửa ở nơi khác
@@ -56,12 +58,34 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_STORAGE_KEY = 'llm_access_token';
+/** No complete answer from the server: no network, blocked by the browser, or too slow. */
+export class ConnectionError extends Error {
+  isTimeout: boolean;
+
+  constructor(isTimeout: boolean, isWrite: boolean) {
+    super(
+      isWrite
+        ? 'Không nhận được phản hồi từ máy chủ nên chưa chắc thao tác đã được lưu. Hãy kiểm tra lại trước khi gửi lại.'
+        : isTimeout
+          ? 'Máy chủ không trả lời kịp. Vui lòng thử lại.'
+          : 'Không kết nối được máy chủ. Vui lòng thử lại.'
+    );
+    this.name = 'ConnectionError';
+    this.isTimeout = isTimeout;
+  }
+}
+
+export const TOKEN_STORAGE_KEY = 'llm_access_token';
 
 export const AUTH_UNAUTHORIZED_EVENT = 'llm:unauthorized';
 
 export function isEndpointUnavailableError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
+}
+
+/** What was loaded before may no longer be shown: it is gone, or this user may not see it any more. */
+export function isAccessLost(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 403 || err.status === 404);
 }
 
 export function getUserErrorMessage(
@@ -100,11 +124,56 @@ export function setStoredToken(token: string | null): void {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
+/** Covers a sleeping API (about 1 minute to start) with room to spare. */
+const REQUEST_TIMEOUT_MS = 120_000;
+const SLOW_REQUEST_MS = 5_000;
+
+let slowRequestCount = 0;
+const slowRequestListeners = new Set<() => void>();
+
+function changeSlowRequestCount(change: 1 | -1): void {
+  slowRequestCount += change;
+  slowRequestListeners.forEach((listener) => listener());
+}
+
+/** For useSyncExternalStore, together with `hasSlowRequest`. */
+export function subscribeToSlowRequests(listener: () => void): () => void {
+  slowRequestListeners.add(listener);
+  return () => slowRequestListeners.delete(listener);
+}
+
+export function hasSlowRequest(): boolean {
+  return slowRequestCount > 0;
+}
+
+/** The timeout covers the body too: a server can stall after sending the headers. */
+async function fetchText(url: string, init: RequestInit, isWrite: boolean): Promise<{ res: Response; text: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let isSlow = false;
+  const slowTimer = setTimeout(() => {
+    isSlow = true;
+    changeSlowRequestCount(1);
+  }, SLOW_REQUEST_MS);
+
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return { res, text: await res.text() };
+  } catch {
+    throw new ConnectionError(controller.signal.aborted, isWrite);
+  } finally {
+    clearTimeout(timeout);
+    clearTimeout(slowTimer);
+    if (isSlow) changeSlowRequestCount(-1);
+  }
+}
+
 /**
  * Fetch wrapper:
  * - adds `Authorization: Bearer <accessToken>` when logged in;
  * - sends JSON;
- * - turns ASP.NET Core `ProblemDetails` errors (and non-JSON proxy errors) into `ApiError`.
+ * - turns ASP.NET Core `ProblemDetails` errors (and non-JSON proxy errors) into `ApiError`;
+ * - throws `ConnectionError` when there is no complete answer. Never sends a request again by itself.
  */
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getStoredToken();
@@ -116,16 +185,14 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
+  // Logging in changes nothing on the server, so its message must not talk about saving.
+  const isWrite = (init?.method ?? 'GET') !== 'GET' && path !== '/api/auth/login';
+  const { res, text } = await fetchText(`${API_BASE}${path}`, { ...init, headers }, isWrite);
 
   if (res.status === 204) {
     return undefined as T;
   }
 
-  const text = await res.text();
   let data: unknown = null;
   let parseFailed = false;
   if (text) {
@@ -146,6 +213,8 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     if (
       res.status === 401 &&
       token &&
+      // A late answer to a request sent with an old token must not end the session started since.
+      token === getStoredToken() &&
       !path.startsWith('/api/auth/login') &&
       !path.startsWith('/api/auth/register')
     ) {

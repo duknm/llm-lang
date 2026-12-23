@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-23: thêm --notice-height
    2026-12-18: bỏ nhắc đề bài tập trong comment markdown */
 
 @tailwind base;
@@ -6,6 +7,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* Height of SlowRequestNotice while it shows. Whatever sticks to the top of the screen starts below it. */
+  :root {
+    --notice-height: 0px;
+  }
+
   * {
     @apply border-slate-200 dark:border-slate-800;
   }

@@ -44,6 +44,7 @@ Những chỗ cố ý **làm khác** dự án cũ được ghi rõ ở từng m�
 │   └── docker-compose.dev.yml # chỉ postgres, dùng lúc code
 └── docs/
     ├── CONVENTIONS.md
+    ├── DEPLOY.md              # cách deploy, biến môi trường, sao lưu
     └── HANDOFF.md
 ```
 
@@ -225,13 +226,15 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 - `Database__AutoMigrate=true` để API tự áp migration khi khởi động (Development luôn bật). Dữ liệu mẫu chỉ seed ở Development, không có cờ bật ở môi trường khác.
 - `Bootstrap__AdminEmail` + `Bootstrap__AdminPassword`: tạo Admin đầu tiên khi DB chưa có Admin (`AdminBootstrapper`).
 - `Proxy__ForwardLimit`: số proxy đứng trước API (mặc định 1), dùng để lấy IP thật của client.
+- `Cors__AllowedOrigins`: các origin của frontend, cách nhau bằng dấu phẩy (`Api/Cors/FrontendCors.cs`). Trống là không bật CORS.
+- Cách đặt từng biến khi deploy: `docs/DEPLOY.md`.
 - `.env.example` liệt kê **mọi** key, giá trị giả, kèm một dòng mô tả.
 - Không commit bí mật dưới bất kỳ dạng nào. `.gitignore` phải chặn `appsettings.*.local.json`, `.env`, `*.pem`, `*.pfx`.
 
 ### 3.11 Log và health check
 
-- Serilog ghi ra console và file theo ngày (như dự án cũ). Không log source code, mật khẩu, token hay nguyên request body.
-- Endpoint `/health`, dùng cho healthcheck của Docker (như dự án cũ).
+- Serilog ghi ra console; chỉ Development ghi thêm file theo ngày (`appsettings.Development.json`). Serilog gộp mảng `WriteTo` theo chỉ số, nên file Development phải liệt kê lại cả Console ở vị trí đầu. Không log source code, mật khẩu, token hay nguyên request body.
+- Endpoint `/health`, dùng cho health check của Render. **Không truy vấn DB ở đây**: Render gọi liên tục nên Neon sẽ không bao giờ ngủ.
 
 ## 4. Frontend
 
@@ -242,7 +245,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 ```
 frontend/src/
 ├── api/
-│   ├── client.ts            # fetch wrapper: gắn JWT, gặp 401 thì đăng xuất
+│   ├── client.ts            # fetch wrapper: gắn JWT, timeout, gặp 401 thì đăng xuất
 │   └── generated/           # type sinh từ Swagger, KHÔNG sửa tay
 ├── components/
 │   ├── ui/                  # component shadcn/ui
@@ -266,7 +269,7 @@ frontend/src/
 - **Markdown:** `react-markdown` + `remark-gfm`. **Không bật `rehype-raw`** (cho chạy HTML thô = lỗ hổng XSS).
 - **Token:** lưu `localStorage` trong MVP. Chấp nhận được vì đã chặn HTML thô ở trên.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.
-- **Biến môi trường:** chỉ `VITE_API_URL`. Không đưa bí mật nào vào frontend.
+- **Biến môi trường:** chỉ `VITE_API_BASE_URL`. Không đưa bí mật nào vào frontend.
 
 ## 5. Git và PR
 

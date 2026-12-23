@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: xóa lại quiz đã xóa thì nhận 404 như API thật
+// 2026-12-23: thêm ca timeout khi lưu từ, lưu quiz, xóa quiz
 // 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: thêm ca khóa khi đang lưu, nội dung chưa nhập, chọn cách đọc CSV, file lỗi, số câu tự giảm
 // 2026-12-23: tạo file
@@ -54,7 +56,8 @@ const course: CourseDetail = {
   ],
 };
 
-const conflict = () => new Response(JSON.stringify({ detail: 'Danh sách từ vừa được sửa ở nơi khác.' }), { status: 409 });
+const problem = (status: number, detail: string) => () => new Response(JSON.stringify({ detail }), { status });
+const conflict = problem(409, 'Danh sách từ vừa được sửa ở nơi khác.');
 
 /** Opens the manage page and presses one of the buttons of the lesson. */
 async function openEditor(button: string, dialog: string, routes: Record<string, unknown>) {
@@ -77,6 +80,7 @@ async function openEditor(button: string, dialog: string, routes: Record<string,
 const putBodies = (calls: { method: string; body: unknown }[]) => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -283,6 +287,43 @@ describe('While something is being saved', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['words', 'Từ vựng của bài Bài 1', 'Từ vựng: Bài 1', 'Lưu từ vựng', 'PUT /api/manage/lessons/l-1/words', 'Dòng 1: Nghĩa'],
+    ['quiz', 'Quiz của bài Bài 1', 'Quiz: Bài 1', 'Lưu quiz', 'PUT /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
+    ['deleted quiz', 'Quiz của bài Bài 1', 'Quiz: Bài 1', 'Xóa quiz', 'DELETE /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
+  ])('unlocks the dialog of the %s with the draft after a timeout, and sends the old version again', async (_, open, title, action, route, field) => {
+    let answer: () => unknown = () => new Promise(() => {});
+    const { actor, calls, dialog } = await openEditor(open, title, { ...routes, [route]: () => answer() });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const box = await dialog.findByRole('textbox', { name: field });
+    await actor.type(box, ' 1');
+    const draft = (box as HTMLInputElement).value;
+    const sent = () => calls.filter((c) => `${c.method} ${c.path}` === route);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    fireEvent.click(dialog.getByRole('button', { name: action }));
+    expect(await dialog.findByText('Đang lưu, vui lòng đợi')).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(121_000));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('chưa chắc thao tác đã được lưu');
+    expect(dialog.queryByText('Đang lưu, vui lòng đợi')).not.toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: field })).toBeEnabled();
+    expect(dialog.getByRole('textbox', { name: field })).toHaveValue(draft);
+    expect(sent()).toHaveLength(1);
+
+    // The first request was carried out after all: a save now meets a newer version, a delete finds nothing.
+    const [secondAnswer, message] = route.startsWith('DELETE')
+      ? [problem(404, 'Bài học này chưa có quiz.'), 'Bài học này chưa có quiz.']
+      : [conflict, 'Danh sách từ vừa được sửa ở nơi khác.'];
+    answer = secondAnswer;
+    fireEvent.click(dialog.getByRole('button', { name: action }));
+    expect(await dialog.findByText(message)).toBeInTheDocument();
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1].body).toEqual(sent()[0].body);
+    if (route.startsWith('PUT')) expect(sent()[1].body).toMatchObject({ version: 1 });
+    expect(dialog.getByRole('textbox', { name: field })).toHaveValue(draft);
+  });
+
   it('reports an error at once when there is no network', async () => {
     const { actor, dialog } = await openEditor('Từ vựng của bài Bài 1', 'Từ vựng: Bài 1', {
       ...routes,
@@ -292,7 +333,7 @@ describe('While something is being saved', () => {
     onlineManager.setOnline(false);
     try {
       await actor.click(save);
-      expect(await dialog.findByRole('alert')).toBeInTheDocument();
+      expect(await dialog.findByRole('alert')).toHaveTextContent('chưa chắc thao tác đã được lưu');
       expect(dialog.getByRole('button', { name: 'Đóng hộp thoại' })).toBeEnabled();
     } finally {
       onlineManager.setOnline(true);

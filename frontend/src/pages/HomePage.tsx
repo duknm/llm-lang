@@ -1,23 +1,20 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ khung code mẫu, bảng xếp hạng, link kho bài tập và phần giới thiệu chấm code; giữ danh sách khóa học
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen } from 'lucide-react';
-import { apiClient, getUserErrorMessage } from '@/api/client';
+import { apiClient } from '@/api/client';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
 
 export function HomePage() {
-  const {
-    data: courses = [],
-    isLoading: coursesLoading,
-    error: coursesError,
-    isFetching: coursesFetching,
-    refetch: refetchCourses,
-  } = useQuery({
-    queryKey: ['courses'],
-    queryFn: () => apiClient.getCourses(),
-  });
+  // Renders again when the user changes, so the courses and progress of the previous one are replaced.
+  useAuth();
+  const query = useQuery({ queryKey: ['courses'], queryFn: () => apiClient.getCourses() });
+  const courses = shownData(query);
 
   return (
     <div className="space-y-14 pb-16">
@@ -59,18 +56,8 @@ export function HomePage() {
           </Link>
         </div>
 
-        {coursesLoading ? (
-          <Card className="p-8 text-center text-sm text-slate-500">Đang tải danh sách khóa học...</Card>
-        ) : coursesError ? (
-          <Card className="p-8 text-center space-y-3">
-            <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
-              {getUserErrorMessage(coursesError, 'Không kết nối được tới máy chủ khóa học.')}
-            </p>
-            <Button variant="outline" size="sm" disabled={coursesFetching} onClick={() => void refetchCourses()}>
-              Tải lại
-            </Button>
-          </Card>
-        ) : courses.length === 0 ? (
+        <QueryStatus query={query} loading="Đang tải danh sách khóa học..." fallback="Không tải được danh sách khóa học." />
+        {courses && (courses.length === 0 ? (
           <Card className="p-8 text-center text-sm text-slate-500">Chưa có khóa học nào được xuất bản.</Card>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -110,7 +97,7 @@ export function HomePage() {
               </Card>
             ))}
           </div>
-        )}
+        ))}
       </section>
     </div>
   );

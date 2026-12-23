@@ -82,7 +82,7 @@ Dừng API đang chạy bằng `dotnet run` trước khi build backend, vì ti�
 | [frontend/](frontend/) | React + Vite |
 | [deploy/](deploy/) | Docker Compose cho PostgreSQL local |
 | [scripts/](scripts/) | Script sinh dữ liệu từ vựng (`node scripts/build-hsk-word-list.mjs`) |
-| [docs/](docs/) | Bàn giao, quy ước |
+| [docs/](docs/) | Bàn giao, quy ước, deploy |
 
 ## Ghi công
 
@@ -91,4 +91,4 @@ Dừng API đang chạy bằng `dotnet run` trước khi build backend, vì ti�
 
 Chi tiết và các thay đổi so với nguồn: [ATTRIBUTION.md](backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md).
 
-[Bàn giao dự án](docs/HANDOFF.md) · [Thuật ngữ](CONTEXT.md) · [Quy ước code](docs/CONVENTIONS.md) · [Quy tắc cho AI agent](AGENTS.md)
+[Bàn giao dự án](docs/HANDOFF.md) · [Deploy](docs/DEPLOY.md) · [Thuật ngữ](CONTEXT.md) · [Quy ước code](docs/CONVENTIONS.md) · [Quy tắc cho AI agent](AGENTS.md)

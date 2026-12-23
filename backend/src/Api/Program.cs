@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm CORS cho frontend ở origin khác
 // 2026-12-23: dùng DbInitializer (AutoMigrate không còn seed), thêm forwarded headers và rate limit đăng nhập / đăng ký
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: gỡ JudgeWorker, rate limiter run/submit/comment, nạp khóa từ SQL (Database:ImportCourses) và phục vụ SPA từ wwwroot
@@ -6,6 +7,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Llm.Api.Auth;
+using Llm.Api.Cors;
 using Llm.Api.ErrorHandling;
 using Llm.Api.RateLimiting;
 using Llm.Api.Validation;
@@ -56,6 +58,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 builder.Services.AddAuthRateLimiting(builder.Configuration);
+builder.Services.AddFrontendCors(builder.Configuration);
 
 builder.Services.AddHealthChecks();
 builder.Services.AddEndpointsApiExplorer();
@@ -83,6 +86,9 @@ if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString(Llm.Infrastr
 
 // Restores the client address before anything reads it (see AuthRateLimiting).
 app.UseForwardedHeaders();
+
+// Before everything that can answer a request, so every error response has the CORS headers (see FrontendCors).
+app.UseFrontendCors();
 
 // Request logging goes before the exception handler so it records the final status code set by the exception handler.
 app.UseSerilogRequestLogging();

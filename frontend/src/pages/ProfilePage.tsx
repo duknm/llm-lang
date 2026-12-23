@@ -1,33 +1,27 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ thống kê AC, ngôn ngữ lập trình và danh sách bài đã giải; giữ thông tin tài khoản và khóa đang học
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, User as UserIcon } from 'lucide-react';
 import { apiClient, getUserErrorMessage, isEndpointUnavailableError } from '@/api/client';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, ProgressBar, RoleBadge } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
 
 export function ProfilePage() {
   const { user: authUser } = useAuth();
-  const {
-    data: profile,
-    isLoading,
-    error,
-    isFetching,
-    refetch,
-  } = useQuery({
-    queryKey: ['my-profile'],
-    queryFn: () => apiClient.getMyProfile(),
-  });
+  const query = useQuery({ queryKey: ['my-profile'], queryFn: () => apiClient.getMyProfile() });
+  const profile = shownData(query);
 
-  if (isLoading) {
+  if (query.isPending) {
     return <div className="py-16 text-center text-sm text-slate-500">Đang tải hồ sơ người dùng...</div>;
   }
 
-  if (error || !profile) {
-    const isNotReady = isEndpointUnavailableError(error);
+  if (!profile) {
+    const isNotReady = isEndpointUnavailableError(query.error);
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
         {isNotReady && authUser && (
@@ -48,13 +42,13 @@ export function ProfilePage() {
         <Card className="p-6 text-center space-y-3">
           <p role="alert" className="text-sm text-slate-700 dark:text-slate-300">
             {getUserErrorMessage(
-              error,
+              query.error,
               'Không tải được hồ sơ người dùng.',
               'Thống kê hồ sơ chi tiết đang chờ Backend hoàn thiện.'
             )}
           </p>
           <div className="flex items-center justify-center gap-2">
-            <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
               Tải lại
             </Button>
             <Link to="/courses">
@@ -68,6 +62,8 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <QueryStatus query={query} loading="" fallback="Không tải được hồ sơ người dùng." />
+
       {/* Header Profile Card */}
       <Card className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
