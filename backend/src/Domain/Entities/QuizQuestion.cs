@@ -1,0 +1,25 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: tạo file
+
+using Llm.Domain.Enums;
+
+namespace Llm.Domain.Entities;
+
+public class QuizQuestion : Entity
+{
+    public Guid QuizId { get; set; }
+    public Quiz Quiz { get; set; } = null!;
+    public int OrderIndex { get; set; }
+    public QuizQuestionType Type { get; set; }
+    public string Prompt { get; set; } = string.Empty;
+
+    /// <summary>Text the browser reads aloud (listening questions).</summary>
+    public string? AudioText { get; set; }
+
+    /// <summary>Choices of a SingleChoice question; empty for TypedAnswer.</summary>
+    public List<string> Options { get; set; } = [];
+
+    /// <summary>Accepted answers. Never sent to learners before they submit.</summary>
+    public List<string> Answers { get; set; } = [];
+    public string? Explanation { get; set; }
+}

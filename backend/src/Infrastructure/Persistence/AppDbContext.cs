@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm DbSet quiz, lưu QuizQuestionType dạng chuỗi
 // 2026-12-23: thêm DbSet từ vựng và ôn tập, lưu ReviewState / ReviewRating dạng chuỗi
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ DbSet và enum conversion của bài tập, bài nộp, bình luận
@@ -25,6 +26,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<WordListEntry> WordListEntries => Set<WordListEntry>();
     public DbSet<ReviewCard> ReviewCards => Set<ReviewCard>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
+    public DbSet<Quiz> Quizzes => Set<Quiz>();
+    public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
+    public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
+    public DbSet<QuizAttemptAnswer> QuizAttemptAnswers => Set<QuizAttemptAnswer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -37,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
         builder.Properties<CourseLevel>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<ReviewState>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<ReviewRating>().HaveConversion<string>().HaveMaxLength(20);
+        builder.Properties<QuizQuestionType>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     /// <summary>Fills CreatedAt (when not set, so seed data keeps its dates) and UpdatedAt in UTC.</summary>

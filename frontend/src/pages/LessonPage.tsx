@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: tải lại nền bị lỗi mạng hoặc 5xx thì giữ nguyên trang
+// 2026-12-23: thêm quiz cuối bài; bài có quiz chưa đạt thì mọi nút hoàn thành dẫn tới quiz
 // 2026-12-18: gỡ thẻ bài tập đính kèm và nhánh "chưa AC"; bấm hoàn thành luôn ghi tiến độ rồi chuyển bài
 
 /**
@@ -6,8 +8,9 @@
  * - Hiển thị nội dung Markdown (hỗ trợ GFM + nút Copy code) và video bài giảng YouTube nhúng.
  * - Thanh điều hướng nhanh ở đầu trang + thẻ chuyển Bài trước / Bài tiếp theo ở cuối bài (hỗ trợ phím tắt Alt + ←/→).
  * - Tự động đánh dấu hoàn thành bài hiện tại khi người học bấm "Hoàn thành & Qua bài tiếp theo".
+ * - Bài có quiz chỉ xong khi đạt quiz: các nút hoàn thành cuộn tới quiz thay vì gọi API.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,8 +24,9 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
-import { apiClient } from '@/api/client';
+import { ApiError, apiClient } from '@/api/client';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { QuizSection } from '@/components/QuizSection';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
 import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
 
@@ -31,6 +35,7 @@ export function LessonPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [completionNotice, setCompletionNotice] = useState<string | null>(null);
+  const quizHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     setCompletionNotice(null);
@@ -55,15 +60,27 @@ export function LessonPage() {
     queryClient.invalidateQueries({ queryKey: ['my-profile'] });
   };
 
+  const needsQuiz = Boolean(lesson?.quiz && !lesson.isCompleted);
+  const goToQuiz = () => {
+    quizHeadingRef.current?.scrollIntoView({ block: 'start' });
+    quizHeadingRef.current?.focus({ preventScroll: true });
+  };
+
+  const showCompletionError = (err: unknown, fallback: string) => {
+    setCompletionNotice(err instanceof Error ? err.message : fallback);
+    // The author has just added a quiz to this lesson: load it.
+    if (err instanceof ApiError && err.status === 409) {
+      queryClient.invalidateQueries({ queryKey: ['lesson', id] });
+    }
+  };
+
   const completeMutation = useMutation({
     mutationFn: () => apiClient.completeLesson(id),
     onSuccess: () => {
       invalidateCourseProgress();
       setCompletionNotice(null);
     },
-    onError: (err) => {
-      setCompletionNotice(err instanceof Error ? err.message : 'Không thể cập nhật tiến độ bài học.');
-    },
+    onError: (err) => showCompletionError(err, 'Không thể cập nhật tiến độ bài học.'),
   });
 
   const completeAndAdvanceMutation = useMutation({
@@ -77,9 +94,7 @@ export function LessonPage() {
       invalidateCourseProgress();
       navigate(`/lessons/${nextId}`);
     },
-    onError: (err) => {
-      setCompletionNotice(err instanceof Error ? err.message : 'Không thể chuyển sang bài tiếp theo.');
-    },
+    onError: (err) => showCompletionError(err, 'Không thể chuyển sang bài tiếp theo.'),
   });
 
   // Keyboard shortcuts: Alt + Left (Previous lesson) / Alt + Right (Next lesson)
@@ -93,7 +108,8 @@ export function LessonPage() {
       } else if (e.key === 'ArrowRight' && lesson.nextLessonId) {
         e.preventDefault();
         if (!lesson.isCompleted && course?.sequentialLock) {
-          completeAndAdvanceMutation.mutate(lesson.nextLessonId);
+          if (needsQuiz) goToQuiz();
+          else completeAndAdvanceMutation.mutate(lesson.nextLessonId);
         } else {
           navigate(`/lessons/${lesson.nextLessonId}`);
         }
@@ -101,13 +117,15 @@ export function LessonPage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [lesson, course?.sequentialLock, navigate, completeAndAdvanceMutation]);
+  }, [lesson, needsQuiz, course?.sequentialLock, navigate, completeAndAdvanceMutation]);
 
   if (isLoading) {
     return <div className="py-16 text-center text-sm text-slate-500">Đang tải nội dung bài học...</div>;
   }
 
-  if (error || !lesson) {
+  // A failed background reload keeps the page and the answers being typed, unless the lesson is no longer accessible.
+  const isLessonLost = error instanceof ApiError && (error.status === 403 || error.status === 404);
+  if (!lesson || isLessonLost) {
     return (
       <div className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Không thể mở bài học</h2>
@@ -124,6 +142,7 @@ export function LessonPage() {
   const embedUrl = getYoutubeEmbedUrl(lesson.videoUrl);
   const handleGoNext = () => {
     if (!lesson.nextLessonId) return;
+    if (needsQuiz) return goToQuiz();
     if (!lesson.isCompleted) {
       completeAndAdvanceMutation.mutate(lesson.nextLessonId);
     } else {
@@ -180,7 +199,7 @@ export function LessonPage() {
               }
               onClick={handleGoNext}
             >
-              {lesson.isCompleted ? 'Bài tiếp theo' : 'Hoàn thành & Qua bài tiếp'}
+              {lesson.isCompleted ? 'Bài tiếp theo' : needsQuiz ? 'Làm quiz để qua bài' : 'Hoàn thành & Qua bài tiếp'}
               <ChevronRight className="w-4 h-4" />
             </Button>
           ) : (
@@ -283,7 +302,7 @@ export function LessonPage() {
                   <CheckCircle2 className="w-4 h-4" />
                   Đã hoàn thành bài học
                 </span>
-              ) : (
+              ) : needsQuiz ? null : (
                 <Button
                   variant="outline"
                   size="sm"
@@ -318,6 +337,16 @@ export function LessonPage() {
             )}
 
             <MarkdownRenderer content={lesson.contentMarkdown} />
+
+            {lesson.quiz && (
+              <QuizSection
+                key={lesson.id}
+                lessonId={lesson.id}
+                summary={lesson.quiz}
+                headingRef={quizHeadingRef}
+                onLessonChanged={invalidateCourseProgress}
+              />
+            )}
 
             {/* Rich Bottom Prev / Next Lesson Cards */}
             <div className="pt-6 border-t border-slate-200 dark:border-slate-800 grid sm:grid-cols-2 gap-4">
@@ -360,6 +389,8 @@ export function LessonPage() {
                   <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                     {lesson.isCompleted
                       ? 'Tiếp tục bài học tiếp theo'
+                      : needsQuiz
+                      ? 'Làm quiz để hoàn thành bài này'
                       : 'Hoàn thành bài này & Qua bài tiếp theo'}
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </div>
@@ -370,17 +401,21 @@ export function LessonPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={async () => {
-                    if (!lesson.isCompleted) {
-                      await completeMutation.mutateAsync();
-                    }
-                    navigate(`/courses/${lesson.courseSlug}`);
+                  onClick={() => {
+                    const goToCourse = () => navigate(`/courses/${lesson.courseSlug}`);
+                    if (lesson.isCompleted) goToCourse();
+                    else if (needsQuiz) goToQuiz();
+                    else completeMutation.mutate(undefined, { onSuccess: goToCourse });
                   }}
                   className="text-right p-4 rounded-xl border-2 border-emerald-200 dark:border-emerald-800 hover:border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 transition-all"
                 >
                   <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     <Sparkles className="w-3.5 h-3.5" />
-                    {lesson.isCompleted ? 'Đã ở bài cuối khóa' : 'Hoàn thành bài cuối cùng'}
+                    {lesson.isCompleted
+                      ? 'Đã ở bài cuối khóa'
+                      : needsQuiz
+                      ? 'Làm quiz để hoàn thành bài cuối cùng'
+                      : 'Hoàn thành bài cuối cùng'}
                   </div>
                   <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
                     Về trang tổng quan khóa học →

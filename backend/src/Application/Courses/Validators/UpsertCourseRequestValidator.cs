@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm luật cho LanguageCode, Track
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Application.Courses.Dtos;
@@ -20,6 +21,8 @@ public class UpsertCourseRequestValidator : AbstractValidator<UpsertCourseReques
         RuleFor(x => x.Level).NotNull().WithMessage("Vui lòng chọn cấp độ khóa học.")
             .IsInEnum().WithMessage("Cấp độ khóa học không hợp lệ.");
         RuleFor(x => x.ThumbnailUrl).MaximumLength(500).WithMessage("Đường dẫn ảnh tối đa 500 ký tự.");
+        RuleFor(x => x.LanguageCode).NotEmpty().WithMessage("Vui lòng chọn ngôn ngữ của khóa học.");
+        RuleFor(x => x.Track).MaximumLength(50).WithMessage("Nhãn kỳ thi tối đa 50 ký tự.");
         RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0).WithMessage("Thứ tự khóa học phải từ 0 trở lên.");
     }
 }

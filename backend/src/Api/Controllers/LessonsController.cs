@@ -1,8 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm GET quiz và POST quiz/attempts
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Application.Lessons;
 using Llm.Application.Lessons.Dtos;
+using Llm.Application.Quizzes;
+using Llm.Application.Quizzes.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +14,7 @@ namespace Llm.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/lessons")]
-public class LessonsController(LessonService lessons) : ControllerBase
+public class LessonsController(LessonService lessons, QuizService quizzes) : ControllerBase
 {
     [HttpGet("{id:guid}")]
     public Task<LessonDetailResponse> Get(Guid id, CancellationToken ct) =>
@@ -20,4 +23,12 @@ public class LessonsController(LessonService lessons) : ControllerBase
     [HttpPost("{id:guid}/complete")]
     public Task<CompleteLessonResponse> Complete(Guid id, CancellationToken ct) =>
         lessons.CompleteAsync(id, ct);
+
+    [HttpGet("{id:guid}/quiz")]
+    public Task<QuizResponse> GetQuiz(Guid id, CancellationToken ct) =>
+        quizzes.GetAsync(id, ct);
+
+    [HttpPost("{id:guid}/quiz/attempts")]
+    public Task<QuizAttemptResponse> SubmitQuiz(Guid id, SubmitQuizRequest request, CancellationToken ct) =>
+        quizzes.SubmitAsync(id, request, ct);
 }

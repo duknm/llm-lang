@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: lưu ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ phần bài tập: kiểm tra bài tập khi xuất bản / lưu bài học, bài nộp gần nhất của học viên
 
@@ -77,6 +78,9 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         var slug = request.Slug.Trim().ToLowerInvariant();
         if (await SlugExistsAsync(slug, course.Id, ct))
             throw new ConflictException("Đường dẫn khóa học đã được sử dụng.");
+        var languageCode = request.LanguageCode.Trim();
+        var languageId = await db.Languages.Where(l => l.Code == languageCode).Select(l => (Guid?)l.Id)
+            .SingleOrDefaultAsync(ct) ?? throw new BadRequestException(ErrorMessages.LanguageNotFound);
 
         course.Slug = slug;
         course.Title = request.Title.Trim();
@@ -84,6 +88,8 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         course.Level = request.Level!.Value;
         if (request.ThumbnailUrl is { } thumbnail)
             course.ThumbnailUrl = string.IsNullOrWhiteSpace(thumbnail) ? null : thumbnail.Trim();
+        course.LanguageId = languageId;
+        course.Track = string.IsNullOrWhiteSpace(request.Track) ? null : request.Track.Trim();
         course.OrderIndex = request.OrderIndex;
         course.SequentialLock = request.SequentialLock;
         if (id is null)

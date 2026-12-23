@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm AddLanguageAsync
 // 2026-12-23: CreateEmpty nhận interceptor để giả lỗi khi lưu
 // 2026-12-23: thêm CreateEmpty
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -38,5 +39,14 @@ public static class TestDb
     {
         db.LessonProgress.Add(new LessonProgress { UserId = userId, LessonId = lessonId });
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>The demo seed has no languages: they are reference data.</summary>
+    public static async Task<Language> AddLanguageAsync(AppDbContext db)
+    {
+        var language = new Language { Code = "zh", Name = "Tiếng Trung", NativeName = "中文", FontFamily = "Noto", TtsLocale = "zh-CN" };
+        db.Languages.Add(language);
+        await db.SaveChangesAsync();
+        return language;
     }
 }

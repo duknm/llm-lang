@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: quiz quản lý có version; kết quả làm quiz có passPercent
+// 2026-12-23: thêm type quiz; khóa học có languageCode, languageName, track; LessonDetail có quiz
 // 2026-12-23: thêm type từ vựng và ôn tập (Language, WordList, ReviewCard, SubmitReviewInput...)
 // 2026-12-23: ghi chú lỗi 429 của đăng nhập / đăng ký
 // 2026-12-18: gỡ type bài tập, test, chạy thử, bài nộp, verdict, bảng xếp hạng, bình luận, lời giải, gợi ý AI; sửa LessonSummary, LessonDetail, UserProfileStats, CourseLearnerProgress, ManageDashboardStats, UpsertLessonInput cho khớp backend
@@ -36,6 +38,11 @@ export interface CourseSummary {
   description: string;
   level: CourseLevel;
   thumbnailUrl?: string | null;
+  /** null for courses saved before a language was required. */
+  languageCode: string | null;
+  languageName: string | null;
+  /** Exam label, e.g. "HSK", "TOEIC". */
+  track: string | null;
   status: CourseStatus;
   orderIndex: number;
   chapterCount: number;
@@ -79,6 +86,8 @@ export interface LessonDetail {
   contentMarkdown: string;
   videoUrl?: string | null;
   orderIndex: number;
+  /** null when the lesson has no quiz: the learner then marks it as done. */
+  quiz: LessonQuiz | null;
   isCompleted: boolean;
   lessonPosition?: number;
   totalCourseLessons?: number;
@@ -96,6 +105,8 @@ export interface UpsertCourseInput {
   thumbnailUrl?: string | null;
   orderIndex: number;
   sequentialLock?: boolean;
+  languageCode: string;
+  track?: string | null;
 }
 
 export interface UserProfileStats {
@@ -135,6 +146,80 @@ export interface ManageDashboardStats {
   publishedCourses: number;
   draftCourses: number;
   totalLessons: number;
+}
+
+// Quizzes. A lesson with a quiz is completed only by passing it.
+
+export type QuizQuestionType = 'SingleChoice' | 'TypedAnswer';
+
+export interface LessonQuiz {
+  questionCount: number;
+  passPercent: number;
+  /** Rounded down; null before the first attempt. */
+  bestScorePercent: number | null;
+}
+
+/** A question before submitting: the API never sends its answers or explanation here. */
+export interface QuizQuestion {
+  id: string;
+  type: QuizQuestionType;
+  prompt: string;
+  /** Text to read aloud. */
+  audioText: string | null;
+  /** Empty for TypedAnswer. */
+  options: string[];
+}
+
+export interface Quiz {
+  passPercent: number;
+  /** null when the course has no language yet. */
+  language: Language | null;
+  questions: QuizQuestion[];
+}
+
+/** Every question of the quiz must be sent; a blank one has an empty answer. 409 when the quiz has changed. */
+export interface SubmitQuizAnswer {
+  questionId: string;
+  answer: string;
+}
+
+export interface QuizAnswerResult {
+  questionId: string;
+  isCorrect: boolean;
+  correctAnswers: string[];
+  explanation: string | null;
+}
+
+export interface QuizAttemptResult {
+  correctCount: number;
+  totalCount: number;
+  /** Rounded down. */
+  scorePercent: number;
+  /** The pass mark used for grading; the author may have changed it since the quiz was loaded. */
+  passPercent: number;
+  passed: boolean;
+  results: QuizAnswerResult[];
+}
+
+/** Author / Admin view, with answers. */
+export interface ManageQuizQuestion extends QuizQuestion {
+  answers: string[];
+  explanation: string | null;
+}
+
+export interface ManageQuiz {
+  /** Goes up with every save. */
+  version: number;
+  passPercent: number;
+  questions: ManageQuizQuestion[];
+}
+
+/** With `id` the question is updated in place; without it, it is new. Questions left out are deleted. */
+export interface UpsertQuizInput {
+  /** The version that was loaded; null to create the quiz. */
+  version: number | null;
+  passPercent: number;
+  questions: (Omit<ManageQuizQuestion, 'id'> & { id?: string })[];
 }
 
 // Vocabulary and reviews. All times are UTC ISO strings.

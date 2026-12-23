@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm thông báo ngôn ngữ khóa học và quiz
 // 2026-12-23: thêm thông báo từ vựng và ôn tập
 // 2026-12-23: thêm thông báo vượt giới hạn yêu cầu (429)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -22,6 +23,14 @@ public static class ErrorMessages
     public const string LessonNotFound = "Không tìm thấy bài học.";
 
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
+
+    public const string LanguageNotFound = "Ngôn ngữ của khóa học không tồn tại.";
+
+    public const string LessonRequiresQuiz = "Bài học này có quiz. Bạn cần làm đạt quiz để hoàn thành bài.";
+    public const string QuizNotFound = "Bài học này chưa có quiz.";
+    public const string QuizChanged = "Quiz vừa được cập nhật. Vui lòng tải lại câu hỏi rồi nộp lại.";
+    public const string QuizEditConflict = "Quiz vừa được sửa ở nơi khác. Vui lòng mở lại rồi lưu.";
+    public const string QuizQuestionUnknown = "Có câu hỏi không thuộc quiz này. Vui lòng mở lại quiz.";
 
     public const string WordListNotFound = "Không tìm thấy bộ từ.";
     public const string ReviewCardNotFound = "Không tìm thấy thẻ ôn tập.";

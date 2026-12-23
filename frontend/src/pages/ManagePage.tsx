@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm ô ngôn ngữ và nhãn kỳ thi cho khóa học, nút mở trình soạn quiz của bài học
 // 2026-12-18: gỡ tab bài tập & test, upload .zip, kiểm tra lời giải mẫu, chọn bài tập cho bài học và bài nộp gần nhất của học viên
 
 /**
@@ -15,6 +16,7 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
+  ListChecks,
   Plus,
   Trash2,
   Users,
@@ -23,6 +25,7 @@ import { apiClient, getUserErrorMessage } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { ManageStatsView } from '@/components/ManageStatsView';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { QuizEditor } from '@/components/QuizEditor';
 import {
   Button,
   Card,
@@ -41,6 +44,9 @@ import type {
   UpsertLessonInput,
 } from '@/types/api';
 
+/** Suggestions only: any text is allowed. */
+const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS'];
+
 export function ManagePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -58,6 +64,8 @@ export function ManagePage() {
     level: 'Beginner',
     orderIndex: 1,
     sequentialLock: false,
+    languageCode: '',
+    track: '',
   });
 
   // Chapter Form State
@@ -73,6 +81,13 @@ export function ManagePage() {
     contentMarkdown: '# Tiêu đề bài học\n\nNội dung bài giảng viết bằng **Markdown**...',
     videoUrl: '',
     orderIndex: 1,
+  });
+
+  const [quizLesson, setQuizLesson] = useState<{ id: string; title: string } | null>(null);
+
+  const { data: languages = [], error: languagesError } = useQuery({
+    queryKey: ['languages'],
+    queryFn: () => apiClient.getLanguages(),
   });
 
   const {
@@ -200,6 +215,8 @@ export function ManagePage() {
       level: 'Beginner',
       orderIndex: courses.length + 1,
       sequentialLock: false,
+      languageCode: '',
+      track: '',
     });
     setCourseModalOpen(true);
   };
@@ -214,6 +231,8 @@ export function ManagePage() {
       level: c.level,
       orderIndex: c.orderIndex,
       sequentialLock: Boolean(c.sequentialLock),
+      languageCode: c.languageCode ?? '',
+      track: c.track ?? '',
     });
     setCourseModalOpen(true);
   };
@@ -521,6 +540,14 @@ export function ManagePage() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  aria-label={`Quiz của bài ${l.title}`}
+                                  onClick={() => setQuizLesson({ id: l.id, title: l.title })}
+                                >
+                                  <ListChecks className="w-3.5 h-3.5" /> Quiz
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() => openEditLessonModal(l.id)}
                                 >
                                   <Edit3 className="w-3.5 h-3.5" /> Sửa
@@ -704,6 +731,42 @@ export function ManagePage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="course-language" className="block text-xs font-semibold mb-1">Ngôn ngữ</label>
+              <Select
+                id="course-language"
+                required
+                value={courseForm.languageCode}
+                onChange={(e) => setCourseForm((prev) => ({ ...prev, languageCode: e.target.value }))}
+              >
+                <option value="" disabled>Chọn ngôn ngữ</option>
+                {languages.map((language) => (
+                  <option key={language.code} value={language.code}>{language.name}</option>
+                ))}
+              </Select>
+              {languagesError && (
+                <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">
+                  {getUserErrorMessage(languagesError, 'Không tải được danh sách ngôn ngữ.')}
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="course-track" className="block text-xs font-semibold mb-1">Kỳ thi (tùy chọn)</label>
+              <Input
+                id="course-track"
+                list="course-track-suggestions"
+                maxLength={50}
+                placeholder="VD: HSK"
+                value={courseForm.track ?? ''}
+                onChange={(e) => setCourseForm((prev) => ({ ...prev, track: e.target.value }))}
+              />
+              <datalist id="course-track-suggestions">
+                {TRACK_SUGGESTIONS.map((track) => <option key={track} value={track} />)}
+              </datalist>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold mb-1">Mô tả khóa học</label>
             <Textarea
@@ -818,6 +881,18 @@ export function ManagePage() {
         </form>
       </Modal>
 
+      {quizLesson && (
+        <QuizEditor
+          lesson={quizLesson}
+          language={languages.find((l) => l.code === selectedCourse?.languageCode)}
+          onClose={() => setQuizLesson(null)}
+          onDone={(message) => {
+            setQuizLesson(null);
+            setFeedback(message);
+            void refreshAll();
+          }}
+        />
+      )}
     </div>
   );
 }
