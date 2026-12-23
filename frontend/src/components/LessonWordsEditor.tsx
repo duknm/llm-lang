@@ -1,0 +1,324 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: khóa cửa sổ khi đang lưu; không lưu khi khung Nhập nhanh còn nội dung
+// 2026-12-23: tạo file
+
+import { memo, useCallback, useRef, useState } from 'react';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
+import { Button, Input, Modal } from '@/components/ui/primitives';
+import { WordImportPanel } from '@/components/WordImportPanel';
+import { cleanText, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
+import { languageTextProps } from '@/lib/utils';
+import type { Language, LessonWord, ManageLessonWords } from '@/types/api';
+
+const saveKey = (lessonId: string) => ['save-lesson-words', lessonId];
+
+type Column = keyof LessonWord;
+type WordRow = Record<Column, string> & { key: number };
+
+const COLUMNS: { column: Column; label: string; isRequired?: boolean; isForeign?: boolean }[] = [
+  { column: 'text', label: 'Từ', isRequired: true, isForeign: true },
+  { column: 'reading', label: 'Phiên âm' },
+  { column: 'meaningVi', label: 'Nghĩa', isRequired: true },
+  { column: 'example', label: 'Ví dụ', isForeign: true },
+  { column: 'textAlt', label: 'Dạng chữ thứ hai', isForeign: true },
+];
+
+const toRow = (word: LessonWord, key: number): WordRow => ({
+  key,
+  text: word.text,
+  textAlt: word.textAlt ?? '',
+  reading: word.reading ?? '',
+  meaningVi: word.meaningVi,
+  example: word.example ?? '',
+});
+
+const toWord = (row: WordRow): LessonWord => ({
+  text: cleanText(row.text),
+  textAlt: cleanText(row.textAlt) || null,
+  reading: cleanText(row.reading) || null,
+  meaningVi: cleanText(row.meaningVi),
+  example: cleanText(row.example) || null,
+});
+
+/** Memoized: a full list has 1000 inputs, and typing changes one row. */
+const WordRowEditor = memo(function WordRowEditor({
+  row,
+  number,
+  isLast,
+  language,
+  onChange,
+  onMove,
+  onDelete,
+}: {
+  row: WordRow;
+  number: number;
+  isLast: boolean;
+  language: Language | undefined;
+  onChange: (key: number, column: Column, value: string) => void;
+  onMove: (key: number, offset: 1 | -1) => void;
+  onDelete: (key: number) => void;
+}) {
+  return (
+    <tr>
+      <th scope="row" className="pr-2 text-right text-xs font-normal text-slate-500">
+        {number}
+      </th>
+      {COLUMNS.map(({ column, label, isRequired, isForeign }) => (
+        <td key={column} className="p-1">
+          <Input
+            {...(isForeign ? languageTextProps(language) : {})}
+            aria-label={`Dòng ${number}: ${label}`}
+            required={isRequired}
+            maxLength={WORD_LIMITS[column]}
+            value={row[column]}
+            onChange={(e) => onChange(row.key, column, e.target.value)}
+          />
+        </td>
+      ))}
+      <td className="whitespace-nowrap">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="px-2"
+          aria-label={`Đưa dòng ${number} lên`}
+          disabled={number === 1}
+          onClick={() => onMove(row.key, -1)}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="px-2"
+          aria-label={`Đưa dòng ${number} xuống`}
+          disabled={isLast}
+          onClick={() => onMove(row.key, 1)}
+        >
+          <ArrowDown className="w-4 h-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="px-2 text-rose-600"
+          aria-label={`Xóa dòng ${number}`}
+          onClick={() => onDelete(row.key)}
+        >
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </td>
+    </tr>
+  );
+});
+
+function WordsForm({
+  lessonId,
+  saved,
+  language,
+  onDirty,
+  onDone,
+}: {
+  lessonId: string;
+  saved: ManageLessonWords;
+  language: Language | undefined;
+  /** Must be stable, or every row renders again on each key press. */
+  onDirty: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [rows, setRows] = useState(() => saved.words.map(toRow));
+  const nextKey = useRef(rows.length);
+  const [hasPendingImport, setHasPendingImport] = useState(false);
+  const [isImportForgotten, setIsImportForgotten] = useState(false);
+
+  const save = useMutation({
+    mutationKey: saveKey(lessonId),
+    // Offline must be an error: a save waiting for the network would keep the dialog locked.
+    networkMode: 'always',
+    mutationFn: () => apiClient.saveLessonWords(lessonId, { version: saved.version, words: rows.map(toWord) }),
+    onSuccess: () => onDone('Đã lưu từ vựng.'),
+  });
+
+  const update = useCallback(
+    (change: (prev: WordRow[]) => WordRow[]) => {
+      onDirty();
+      setRows(change);
+    },
+    [onDirty]
+  );
+  const changeCell = useCallback(
+    (key: number, column: Column, value: string) =>
+      update((prev) => prev.map((row) => (row.key === key ? { ...row, [column]: value } : row))),
+    [update]
+  );
+  const move = useCallback(
+    (key: number, offset: 1 | -1) =>
+      update((prev) => {
+        const index = prev.findIndex((row) => row.key === key);
+        const next = [...prev];
+        [next[index], next[index + offset]] = [next[index + offset], next[index]];
+        return next;
+      }),
+    [update]
+  );
+  const remove = useCallback((key: number) => update((prev) => prev.filter((row) => row.key !== key)), [update]);
+
+  return (
+    <div className="space-y-4">
+      {/* Outside the form: Enter in this panel must not save the words. */}
+      <WordImportPanel
+        existing={rows.map(toWord)}
+        language={language}
+        onDirty={onDirty}
+        onPendingChange={setHasPendingImport}
+        onImport={(words, replace) => {
+          const added = words.map((word) => toRow(word, nextKey.current++));
+          update((prev) => (replace ? added : [...prev, ...added]));
+        }}
+      />
+
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setIsImportForgotten(hasPendingImport);
+          if (!hasPendingImport && !save.isPending) save.mutate();
+        }}
+      >
+        {rows.length === 0 ? (
+          <p className="py-4 text-center text-sm text-slate-500">Bài này chưa có từ nào.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[52rem] text-sm">
+              <thead className="text-left text-xs">
+                <tr>
+                  <th scope="col">
+                    <span className="sr-only">Số thứ tự</span>
+                  </th>
+                  {COLUMNS.map(({ column, label, isRequired }) => (
+                    <th key={column} scope="col" className="px-1 font-semibold">
+                      {label}
+                      {isRequired && ' *'}
+                    </th>
+                  ))}
+                  <th scope="col">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <WordRowEditor
+                    key={row.key}
+                    row={row}
+                    number={index + 1}
+                    isLast={index === rows.length - 1}
+                    language={language}
+                    onChange={changeCell}
+                    onMove={move}
+                    onDelete={remove}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {isImportForgotten && hasPendingImport && (
+          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+            Chưa lưu: khung "Nhập nhanh" còn từ chưa đưa vào bảng. Hãy bấm "Nhập" để đưa vào bảng, hoặc "Xóa nội dung" để
+            bỏ.
+          </p>
+        )}
+        {save.error && (
+          <ul role="alert" className="space-y-1 text-sm text-rose-700 dark:text-rose-300">
+            {itemErrorMessages(save.error, 'Không lưu được từ vựng. Vui lòng thử lại.', 'Dòng').map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={rows.length >= MAX_WORDS}
+              onClick={() => {
+                const key = nextKey.current++;
+                update((prev) => [...prev, { key, text: '', textAlt: '', reading: '', meaningVi: '', example: '' }]);
+              }}
+            >
+              <Plus className="w-4 h-4" /> Thêm từ
+            </Button>
+            <span className="text-xs text-slate-500">
+              {rows.length}/{MAX_WORDS} từ
+            </span>
+          </div>
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? 'Đang lưu...' : 'Lưu từ vựng'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Edits all words of one lesson. Mount it to open it. */
+export function LessonWordsEditor({
+  lesson,
+  language,
+  onClose,
+  onDone,
+}: {
+  lesson: { id: string; title: string };
+  language: Language | undefined;
+  onClose: () => void;
+  /** Called with a message after the words were saved. */
+  onDone: (message: string) => void;
+}) {
+  const isDirty = useRef(false);
+  const isSaving = useIsMutating({ mutationKey: saveKey(lesson.id) }) > 0;
+  const markDirty = useCallback(() => {
+    isDirty.current = true;
+  }, []);
+  // Loaded once per opening: a background reload must not replace what is being typed.
+  const words = useQuery({
+    queryKey: ['manage-lesson-words', lesson.id],
+    queryFn: () => apiClient.getManageLessonWords(lesson.id),
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  return (
+    <Modal
+      open
+      onClose={() => {
+        if (!isDirty.current || window.confirm('Đóng mà không lưu từ vựng?')) onClose();
+      }}
+      title={`Từ vựng: ${lesson.title}`}
+      maxWidth="max-w-6xl"
+      isBusy={isSaving}
+    >
+      {words.isLoading ? (
+        <p role="status" className="py-8 text-center text-sm text-slate-500">
+          Đang tải từ vựng...
+        </p>
+      ) : !words.data ? (
+        <div className="py-8 text-center space-y-3">
+          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+            {getUserErrorMessage(words.error, 'Không tải được từ vựng.')}
+          </p>
+          <Button variant="outline" size="sm" disabled={words.isFetching} onClick={() => void words.refetch()}>
+            Tải lại
+          </Button>
+        </div>
+      ) : (
+        <WordsForm lessonId={lesson.id} saved={words.data} language={language} onDirty={markDirty} onDone={onDone} />
+      )}
+    </Modal>
+  );
+}

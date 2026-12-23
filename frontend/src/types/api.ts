@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: LessonDetail có language và words; thêm type từ của bài; câu quiz quản lý có wordText
 // 2026-12-23: quiz quản lý có version; kết quả làm quiz có passPercent
 // 2026-12-23: thêm type quiz; khóa học có languageCode, languageName, track; LessonDetail có quiz
 // 2026-12-23: thêm type từ vựng và ôn tập (Language, WordList, ReviewCard, SubmitReviewInput...)
@@ -88,6 +89,9 @@ export interface LessonDetail {
   orderIndex: number;
   /** null when the lesson has no quiz: the learner then marks it as done. */
   quiz: LessonQuiz | null;
+  /** null when the course has no language yet. */
+  language: Language | null;
+  words: LessonWord[];
   isCompleted: boolean;
   lessonPosition?: number;
   totalCourseLessons?: number;
@@ -95,6 +99,22 @@ export interface LessonDetail {
   prevLessonTitle?: string | null;
   nextLessonId?: string | null;
   nextLessonTitle?: string | null;
+}
+
+/** A word the author listed for one lesson. Unlike `ReviewWord`, it is not part of the shared vocabulary. */
+export interface LessonWord {
+  text: string;
+  /** Second written form; null when it is the same as `text`. */
+  textAlt: string | null;
+  reading: string | null;
+  meaningVi: string;
+  example: string | null;
+}
+
+/** Read and saved as a whole. Send back the `version` that was loaded; it is 0 before the first save. */
+export interface ManageLessonWords {
+  version: number;
+  words: LessonWord[];
 }
 
 export interface UpsertCourseInput {
@@ -159,7 +179,7 @@ export interface LessonQuiz {
   bestScorePercent: number | null;
 }
 
-/** A question before submitting: the API never sends its answers or explanation here. */
+/** A question before submitting: the API never sends its answers, explanation or word here. */
 export interface QuizQuestion {
   id: string;
   type: QuizQuestionType;
@@ -205,6 +225,8 @@ export interface QuizAttemptResult {
 export interface ManageQuizQuestion extends QuizQuestion {
   answers: string[];
   explanation: string | null;
+  /** The word this question tests, at most 200 characters. */
+  wordText: string | null;
 }
 
 export interface ManageQuiz {

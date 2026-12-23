@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
 using Llm.Domain.Enums;
@@ -22,4 +23,7 @@ public class QuizQuestion : Entity
     /// <summary>Accepted answers. Never sent to learners before they submit.</summary>
     public List<string> Answers { get; set; } = [];
     public string? Explanation { get; set; }
+
+    /// <summary>The word this question tests. Can give the answer away: never sent to learners before they submit.</summary>
+    public string? WordText { get; set; }
 }

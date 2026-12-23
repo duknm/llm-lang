@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: GetAsync trả thêm ngôn ngữ và từ của bài
 // 2026-12-23: gom kiểm tra quyền vào RequireAccessAsync; bài có quiz không tự đánh dấu xong; trả tóm tắt quiz
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bài học luôn tính xong khi người học tự đánh dấu; bỏ nhánh bài tập / bài nộp AC
@@ -8,6 +9,7 @@ using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Llm.Application.Courses;
 using Llm.Application.Lessons.Dtos;
+using Llm.Application.Vocabulary.Dtos;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +43,16 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
                     // Integer division: rounded down, like QuizGrading.ScorePercent.
                     db.QuizAttempts.Where(a => a.QuizId == l.Quiz.Id && a.UserId == access.UserId)
                         .Max(a => (int?)(a.CorrectCount * 100 / a.TotalCount))),
+                Language = l.Chapter.Course.Language == null ? null : new LanguageResponse(
+                    l.Chapter.Course.Language.Code,
+                    l.Chapter.Course.Language.Name,
+                    l.Chapter.Course.Language.NativeName,
+                    l.Chapter.Course.Language.Direction,
+                    l.Chapter.Course.Language.FontFamily,
+                    l.Chapter.Course.Language.TtsLocale),
+                Words = l.Words.OrderBy(w => w.OrderIndex)
+                    .Select(w => new LessonWordResponse(w.Text, w.TextAlt, w.Reading, w.MeaningVi, w.Example))
+                    .ToList(),
                 IsCompleted = access.Completed.Contains(id),
                 LessonPosition = neighbours.Position,
                 TotalCourseLessons = neighbours.Total,

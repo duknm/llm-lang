@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: GET quiz không có WordText, nộp bài chụp lại WordText
 // 2026-12-23: kết quả chấm có PassPercent
 // 2026-12-23: tạo file
 
@@ -35,6 +36,7 @@ public class QuizServiceTests
                 {
                     OrderIndex = 1, Type = QuizQuestionType.SingleChoice, Prompt = "Pick", AudioText = "nǐ",
                     Options = ["right", "wrong"], Answers = ["right"], Explanation = "SECRET-EXPLANATION",
+                    WordText = "SECRET-WORD",
                 },
                 new QuizQuestion
                 {
@@ -78,6 +80,7 @@ public class QuizServiceTests
         Assert.DoesNotContain("SECRET", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("answers", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("explanation", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("wordText", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -146,6 +149,7 @@ public class QuizServiceTests
         var attempt = await db.QuizAttempts.AsNoTracking().Include(a => a.Answers).SingleAsync();
         Assert.False(attempt.Passed);
         Assert.Equal(["Pick", "Type"], attempt.Answers.Select(a => a.Prompt).Order());
+        Assert.Equal([null, "SECRET-WORD"], attempt.Answers.Select(a => a.WordText).Order());
         Assert.Contains(attempt.Answers, a => a is { Prompt: "Pick", GivenAnswer: "right", IsCorrect: true });
 
         var lesson = await new LessonService(db, FakeCurrentUser.Learner).GetAsync(SeedIds.CppLesson1, Ct);

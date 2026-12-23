@@ -1,0 +1,40 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: tạo file
+
+using FluentValidation;
+using Llm.Application.Lessons.Dtos;
+using Llm.Application.Quizzes;
+
+namespace Llm.Application.Lessons.Validators;
+
+public class UpsertLessonWordsRequestValidator : AbstractValidator<UpsertLessonWordsRequest>
+{
+    public const int MaxWords = 200;
+
+    public UpsertLessonWordsRequestValidator()
+    {
+        RuleFor(x => x.Words).Cascade(CascadeMode.Stop)
+            .NotNull().WithMessage("Thiếu danh sách từ.")
+            .Must(words => words.Count <= MaxWords).WithMessage($"Mỗi bài tối đa {MaxWords} từ.")
+            .Must(words => words.All(w => w is not null)).WithMessage("Danh sách từ không hợp lệ.")
+            .Custom(ReportDuplicates);
+        RuleForEach(x => x.Words).SetValidator(new UpsertLessonWordRequestValidator());
+    }
+
+    private static void ReportDuplicates(
+        IReadOnlyList<UpsertLessonWordRequest> words, ValidationContext<UpsertLessonWordsRequest> context)
+    {
+        var firstRows = new Dictionary<(string, string, string), int>();
+        for (var i = 0; i < words.Count; i++)
+        {
+            var word = words[i];
+            // Missing texts are reported by the validator of the word.
+            if (string.IsNullOrWhiteSpace(word.Text) || string.IsNullOrWhiteSpace(word.MeaningVi))
+                continue;
+
+            var key = (QuizGrading.Clean(word.Text), QuizGrading.Clean(word.Reading ?? ""), QuizGrading.Clean(word.MeaningVi));
+            if (!firstRows.TryAdd(key, i + 1))
+                context.AddFailure($"Dòng {i + 1} trùng với dòng {firstRows[key]}.");
+        }
+    }
+}

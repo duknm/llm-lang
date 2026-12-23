@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm SeededOptionsAsync (chuyển từ QuizManageServiceTests)
 // 2026-12-23: thêm AddLanguageAsync
 // 2026-12-23: CreateEmpty nhận interceptor để giả lỗi khi lưu
 // 2026-12-23: thêm CreateEmpty
@@ -32,6 +33,15 @@ public static class TestDb
         await new DbSeeder(db, new PasswordHasher<User>(), NullLogger<DbSeeder>.Instance).SeedAsync(CancellationToken.None);
         db.ChangeTracker.Clear();
         return db;
+    }
+
+    /// <summary>Lets several contexts share one seeded in-memory database.</summary>
+    public static async Task<DbContextOptionsBuilder<AppDbContext>> SeededOptionsAsync()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString());
+        await using var db = new AppDbContext(options.Options, TimeProvider.System);
+        await new DbSeeder(db, new PasswordHasher<User>(), NullLogger<DbSeeder>.Instance).SeedAsync(CancellationToken.None);
+        return options;
     }
 
     /// <summary>Marks a lesson as completed for a user (one LessonProgress row).</summary>

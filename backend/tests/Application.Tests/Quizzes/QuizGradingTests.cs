@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm ca ký tự ẩn
 // 2026-12-23: thêm ca các kiểu dấu '
 // 2026-12-23: tạo file
 
@@ -23,6 +24,10 @@ public class QuizGradingTests
     [InlineData("Xi'an", "xi‘an", true)]
     [InlineData("Xi'an", "xi＇an", true)]
     [InlineData("Xi＇an", "xi‘an", true)]
+    [InlineData("nǐ hǎo", "\uFEFFnǐ\u200B hǎo\u2060", true)]
+    [InlineData("nǐ\u200Bhǎo", "nǐhǎo", true)]
+    [InlineData("نمی\u200Cخواهم", "نمیخواهم", false)] // a letter of its own in Persian
+    [InlineData("क\u094D\u200Dष", "क\u094Dष", false)]
     [InlineData("nǐ", "ni", false)]
     [InlineData("nǐ", "ní", false)]
     [InlineData("nǐ hǎo", "nǐhǎo", false)]

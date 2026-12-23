@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: bài học có language, words
 // 2026-12-23: thêm languageCode, track, quiz vào dữ liệu mẫu
 // 2026-12-23: thêm ca trang đăng nhập hiện thông báo 429
 // 2026-12-18: viết lại bằng fetch giả (bỏ Mock): trang chủ, chặn Learner ở /manage, hoàn thành bài học, ghi danh khóa học; gỡ ca bài tập / chạy thử / nộp bài
@@ -89,6 +90,8 @@ function lessonDetail(id: string, title: string, overrides: Partial<LessonDetail
     contentMarkdown: `Nội dung ${title}`,
     orderIndex: 1,
     quiz: null,
+    language: null,
+    words: [],
     isCompleted: false,
     ...overrides,
   };

@@ -1,14 +1,20 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: khóa cửa sổ khi đang lưu hoặc xóa quiz
+// 2026-12-23: thêm nút tạo câu hỏi từ danh sách từ và ô từ được kiểm tra
 // 2026-12-23: gửi version đã tải khi lưu
 // 2026-12-23: tạo file
 
 import { useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
+import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
+import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/types/api';
+
+/** Shared by saving and deleting. */
+const changeKey = (lessonId: string) => ['change-quiz', lessonId];
 
 const DEFAULT_PASS_PERCENT = 80;
 const MAX_QUESTIONS = 100;
@@ -28,11 +34,11 @@ interface QuestionDraft {
   /** One accepted answer per line. */
   typedAnswers: string;
   explanation: string;
+  wordText: string;
 }
 
-function toDrafts(quiz: ManageQuiz | null): QuestionDraft[] {
-  if (!quiz) return [emptyDraft(0)];
-  return quiz.questions.map((q, key) => ({
+function toDraft(q: UpsertQuizInput['questions'][number], key: number): QuestionDraft {
+  return {
     key,
     id: q.id,
     type: q.type,
@@ -42,7 +48,8 @@ function toDrafts(quiz: ManageQuiz | null): QuestionDraft[] {
     correctOption: q.type === 'SingleChoice' ? q.options.indexOf(q.answers[0]) : -1,
     typedAnswers: q.type === 'TypedAnswer' ? q.answers.join('\n') : '',
     explanation: q.explanation ?? '',
-  }));
+    wordText: q.wordText ?? '',
+  };
 }
 
 function emptyDraft(key: number): QuestionDraft {
@@ -55,7 +62,13 @@ function emptyDraft(key: number): QuestionDraft {
     correctOption: -1,
     typedAnswers: '',
     explanation: '',
+    wordText: '',
   };
+}
+
+/** A new question in which nothing was typed yet. */
+function isBlank(d: QuestionDraft): boolean {
+  return !d.id && ![d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
 }
 
 function toInput(version: number | null, passPercent: number, drafts: QuestionDraft[]): UpsertQuizInput {
@@ -74,20 +87,10 @@ function toInput(version: number | null, passPercent: number, drafts: QuestionDr
           ? d.options.filter((_, index) => index === d.correctOption)
           : d.typedAnswers.split('\n').filter((line) => line.trim()),
         explanation: d.explanation || null,
+        wordText: d.wordText || null,
       };
     }),
   };
-}
-
-/** Field errors come keyed like "questions[3].Options": say which question they are about. */
-function errorMessages(error: unknown, fallback: string): string[] {
-  if (error instanceof ApiError && error.errors) {
-    return Object.entries(error.errors).flatMap(([field, messages]) => {
-      const index = /^questions\[(\d+)\]/i.exec(field)?.[1];
-      return messages.map((message) => (index === undefined ? message : `Câu ${Number(index) + 1}: ${message}`));
-    });
-  }
-  return [getUserErrorMessage(error, fallback)];
 }
 
 function QuestionEditor({
@@ -259,6 +262,16 @@ function QuestionEditor({
           onChange={(e) => onChange({ explanation: e.target.value })}
         />
       </label>
+      <label className="block space-y-1 text-xs font-semibold">
+        <span>Từ được kiểm tra (tùy chọn, người học không thấy)</span>
+        <Input
+          {...textProps}
+          className="font-normal"
+          maxLength={200}
+          value={draft.wordText}
+          onChange={(e) => onChange({ wordText: e.target.value })}
+        />
+      </label>
     </fieldset>
   );
 }
@@ -277,14 +290,19 @@ function QuizEditorForm({
   onDone: (message: string) => void;
 }) {
   const [passPercent, setPassPercent] = useState(quiz?.passPercent ?? DEFAULT_PASS_PERCENT);
-  const [drafts, setDrafts] = useState(() => toDrafts(quiz));
+  const [drafts, setDrafts] = useState(() => quiz?.questions.map(toDraft) ?? [emptyDraft(0)]);
   const nextKey = useRef(drafts.length);
 
   const save = useMutation({
+    mutationKey: changeKey(lessonId),
+    // Offline must be an error: a save waiting for the network would keep the dialog locked.
+    networkMode: 'always',
     mutationFn: () => apiClient.saveQuiz(lessonId, toInput(quiz?.version ?? null, passPercent, drafts)),
     onSuccess: () => onDone('Đã lưu quiz.'),
   });
   const remove = useMutation({
+    mutationKey: changeKey(lessonId),
+    networkMode: 'always',
     mutationFn: () => apiClient.deleteQuiz(lessonId),
     onSuccess: () => onDone('Đã xóa quiz.'),
   });
@@ -296,100 +314,114 @@ function QuizEditorForm({
     setDrafts(change);
   };
 
+  const written = drafts.filter((d) => !isBlank(d));
+
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (isPending) return;
-        remove.reset();
-        save.mutate();
-      }}
-    >
-      <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-        <span>Ngưỡng đạt (%)</span>
-        <Input
-          required
-          type="number"
-          min={1}
-          max={100}
-          className="w-24"
-          value={passPercent || ''}
-          onChange={(e) => {
-            onDirty();
-            setPassPercent(Number(e.target.value));
-          }}
-        />
-      </label>
-
-      {drafts.map((draft, index) => (
-        <QuestionEditor
-          key={draft.key}
-          draft={draft}
-          number={index + 1}
-          isLast={index === drafts.length - 1}
-          canDelete={drafts.length > 1}
-          language={language}
-          onChange={(changes) => update((prev) => prev.map((d) => (d.key === draft.key ? { ...d, ...changes } : d)))}
-          onMove={(offset) =>
-            update((prev) => {
-              const next = [...prev];
-              [next[index], next[index + offset]] = [next[index + offset], next[index]];
-              return next;
-            })
-          }
-          onDelete={() => update((prev) => prev.filter((d) => d.key !== draft.key))}
-        />
-      ))}
-
-      <Button
-        type="button"
-        variant="outline"
-        disabled={drafts.length >= MAX_QUESTIONS}
-        onClick={() => {
-          const key = nextKey.current++;
-          update((prev) => [...prev, emptyDraft(key)]);
+    <div className="space-y-4">
+      {/* Outside the form: Enter in this panel must not save the quiz. */}
+      <QuizGeneratorPanel
+        lessonId={lessonId}
+        existing={toInput(null, passPercent, written).questions}
+        room={MAX_QUESTIONS - written.length}
+        onGenerate={(questions) => {
+          const added = questions.map((q) => toDraft(q, nextKey.current++));
+          update((prev) => [...prev.filter((d) => !isBlank(d)), ...added]);
+        }}
+      />
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isPending) return;
+          remove.reset();
+          save.mutate();
         }}
       >
-        <Plus className="w-4 h-4" /> Thêm câu hỏi
-      </Button>
-
-      {error && (
-        <ul role="alert" className="space-y-1 text-sm text-rose-700 dark:text-rose-300">
-          {errorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.').map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap justify-between gap-2">
-        {quiz ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-rose-600"
-            disabled={isPending}
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Xóa quiz của bài này? Toàn bộ kết quả làm quiz của người học cũng bị xóa. Bài đã hoàn thành vẫn giữ nguyên.'
-                )
-              ) {
-                save.reset();
-                remove.mutate();
-              }
+        <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          <span>Ngưỡng đạt (%)</span>
+          <Input
+            required
+            type="number"
+            min={1}
+            max={100}
+            className="w-24"
+            value={passPercent || ''}
+            onChange={(e) => {
+              onDirty();
+              setPassPercent(Number(e.target.value));
             }}
-          >
-            <Trash2 className="w-4 h-4" /> Xóa quiz
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" disabled={isPending}>
-          {save.isPending ? 'Đang lưu...' : 'Lưu quiz'}
+          />
+        </label>
+
+        {drafts.map((draft, index) => (
+          <QuestionEditor
+            key={draft.key}
+            draft={draft}
+            number={index + 1}
+            isLast={index === drafts.length - 1}
+            canDelete={drafts.length > 1}
+            language={language}
+            onChange={(changes) => update((prev) => prev.map((d) => (d.key === draft.key ? { ...d, ...changes } : d)))}
+            onMove={(offset) =>
+              update((prev) => {
+                const next = [...prev];
+                [next[index], next[index + offset]] = [next[index + offset], next[index]];
+                return next;
+              })
+            }
+            onDelete={() => update((prev) => prev.filter((d) => d.key !== draft.key))}
+          />
+        ))}
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={drafts.length >= MAX_QUESTIONS}
+          onClick={() => {
+            const key = nextKey.current++;
+            update((prev) => [...prev, emptyDraft(key)]);
+          }}
+        >
+          <Plus className="w-4 h-4" /> Thêm câu hỏi
         </Button>
-      </div>
-    </form>
+
+        {error && (
+          <ul role="alert" className="space-y-1 text-sm text-rose-700 dark:text-rose-300">
+            {itemErrorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.', 'Câu').map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap justify-between gap-2">
+          {quiz ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-rose-600"
+              disabled={isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Xóa quiz của bài này? Toàn bộ kết quả làm quiz của người học cũng bị xóa. Bài đã hoàn thành vẫn giữ nguyên.'
+                  )
+                ) {
+                  save.reset();
+                  remove.mutate();
+                }
+              }}
+            >
+              <Trash2 className="w-4 h-4" /> Xóa quiz
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="submit" disabled={isPending}>
+            {save.isPending ? 'Đang lưu...' : 'Lưu quiz'}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -407,6 +439,7 @@ export function QuizEditor({
   onDone: (message: string) => void;
 }) {
   const isDirty = useRef(false);
+  const isSaving = useIsMutating({ mutationKey: changeKey(lesson.id) }) > 0;
   // Loaded once per opening: a background reload must not replace what is being typed.
   const quiz = useQuery({
     queryKey: ['manage-quiz', lesson.id],
@@ -423,6 +456,7 @@ export function QuizEditor({
       }}
       title={`Quiz: ${lesson.title}`}
       maxWidth="max-w-3xl"
+      isBusy={isSaving}
     >
       {quiz.isLoading ? (
         <p role="status" className="py-8 text-center text-sm text-slate-500">

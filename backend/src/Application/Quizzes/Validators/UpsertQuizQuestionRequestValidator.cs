@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: kiểm tra WordText
 // 2026-12-23: tạo file
 
 using FluentValidation;
@@ -19,6 +20,10 @@ public class UpsertQuizQuestionRequestValidator : AbstractValidator<UpsertQuizQu
             .MaximumLength(1000).WithMessage("Câu hỏi tối đa 1000 ký tự.");
         RuleFor(x => x.AudioText).MaximumLength(500).WithMessage("Chữ để đọc thành tiếng tối đa 500 ký tự.");
         RuleFor(x => x.Explanation).MaximumLength(2000).WithMessage("Giải thích tối đa 2000 ký tự.");
+        // Measured as stored: composing a text can make it longer. PostgreSQL text cannot hold \0.
+        RuleFor(x => x.WordText).Must(v => v is null || QuizGrading.Clean(v).Length <= 200)
+            .WithMessage("Từ được kiểm tra tối đa 200 ký tự.")
+            .Must(v => v?.Contains('\0') != true).WithMessage("Từ được kiểm tra có ký tự không hợp lệ.");
 
         When(x => x.Type == QuizQuestionType.SingleChoice, () =>
         {

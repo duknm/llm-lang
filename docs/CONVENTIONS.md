@@ -121,7 +121,7 @@ public abstract class Entity
 - `AppDbContext.SaveChangesAsync` tự điền `CreatedAt` / `UpdatedAt` theo UTC. Không gán tay trong service.
 - Không xóa mềm (soft delete) trong MVP. Dự án cũ có `deleted`, `deleted_by`; ở đây chưa cần.
 - Cấu hình EF mỗi entity một file `IEntityTypeConfiguration<T>` trong `Infrastructure/Persistence/Configurations/`, giống `*_configuration.cs` của dự án cũ.
-- Index bắt buộc: unique `Users.Email`, `Courses.Slug`; unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`; unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
+- Index bắt buộc: unique `Users.Email`, `Courses.Slug`; unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`; unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`, `LessonWordSets.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
 
 ### 3.5 API
 

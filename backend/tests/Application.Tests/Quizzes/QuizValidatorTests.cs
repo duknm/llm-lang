@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm giới hạn của WordText
 // 2026-12-23: tạo file
 
 using Llm.Application.Quizzes.Dtos;
@@ -96,6 +97,9 @@ public class QuizValidatorTests
         Assert.False(IsValid(Typed with { Explanation = new string('a', 2001) }));
         Assert.False(IsValid(Typed with { Answers = [new string('a', 301)] }));
         Assert.False(IsValid(Choice with { Options = ["a", new string('b', 301)] }));
+        Assert.True(IsValid(Typed with { WordText = new string('a', 200) }));
+        Assert.False(IsValid(Typed with { WordText = new string('a', 201) }));
+        Assert.False(IsValid(Typed with { WordText = "a\0" }));
     }
 
     [Fact]

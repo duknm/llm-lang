@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: bài học có language, words; câu quiz quản lý có wordText
 // 2026-12-23: thêm ca tải lại bài học hoặc đề bị lỗi, ngưỡng đã chấm, version của quiz
 // 2026-12-23: tạo file
 
@@ -74,6 +75,8 @@ const lesson = (overrides: Partial<LessonDetail> = {}): LessonDetail => ({
   contentMarkdown: 'Nội dung',
   orderIndex: 1,
   quiz: { questionCount: 2, passPercent: 80, bestScorePercent: null },
+  language: chinese,
+  words: [],
   isCompleted: false,
   nextLessonId: 'l-2',
   nextLessonTitle: 'Bài 2',
@@ -397,8 +400,8 @@ describe('Quiz editor', () => {
     version: 3,
     passPercent: 80,
     questions: [
-      { ...quiz.questions[0], answers: ['你好'], explanation: null },
-      { ...quiz.questions[1], answers: ['nǐ'], explanation: 'Thanh 3' },
+      { ...quiz.questions[0], answers: ['你好'], explanation: null, wordText: null },
+      { ...quiz.questions[1], answers: ['nǐ'], explanation: 'Thanh 3', wordText: '你' },
     ],
   };
 
@@ -449,8 +452,8 @@ describe('Quiz editor', () => {
       version: 3,
       passPercent: 80,
       questions: [
-        { id: 'q-2', type: 'TypedAnswer', prompt: 'Gõ pinyin của 你', audioText: null, options: [], answers: ['nǐ'], explanation: 'Thanh 3' },
-        { type: 'SingleChoice', prompt: 'Chọn nghĩa', audioText: null, options: ['China', 'china'], answers: ['China'], explanation: null },
+        { id: 'q-2', type: 'TypedAnswer', prompt: 'Gõ pinyin của 你', audioText: null, options: [], answers: ['nǐ'], explanation: 'Thanh 3', wordText: '你' },
+        { type: 'SingleChoice', prompt: 'Chọn nghĩa', audioText: null, options: ['China', 'china'], answers: ['China'], explanation: null, wordText: null },
       ],
     });
   });

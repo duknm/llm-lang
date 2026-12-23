@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm API danh sách từ của bài; thêm itemErrorMessages (chuyển từ QuizEditor)
 // 2026-12-23: saveQuiz và deleteQuiz trả 409 khi quiz được sửa ở nơi khác
 // 2026-12-23: thêm API quiz; completeLesson có thể trả 409
 // 2026-12-23: thêm API ngôn ngữ, bộ từ, thẻ ôn tập
@@ -19,6 +20,7 @@ import type {
   Language,
   LessonDetail,
   ManageDashboardStats,
+  ManageLessonWords,
   ManageQuiz,
   Quiz,
   QuizAttemptResult,
@@ -67,6 +69,17 @@ export function getUserErrorMessage(
     return notReadyMessage;
   }
   return err instanceof Error && err.message ? err.message : fallback;
+}
+
+/** Errors of a list come keyed like "questions[3].Options": say which item they are about, e.g. "Câu 4: ...". */
+export function itemErrorMessages(error: unknown, fallback: string, itemLabel: string): string[] {
+  if (error instanceof ApiError && error.errors) {
+    return Object.entries(error.errors).flatMap(([field, messages]) => {
+      const index = /^\w+\[(\d+)\]/.exec(field)?.[1];
+      return messages.map((message) => (index === undefined ? message : `${itemLabel} ${Number(index) + 1}: ${message}`));
+    });
+  }
+  return [getUserErrorMessage(error, fallback)];
 }
 
 export function getStoredToken(): string | null {
@@ -335,6 +348,18 @@ export const apiClient = {
   deleteLesson(lessonId: string): Promise<void> {
     return requestJson<void>(`/api/manage/lessons/${encodeURIComponent(lessonId)}`, {
       method: 'DELETE',
+    });
+  },
+
+  getManageLessonWords(lessonId: string): Promise<ManageLessonWords> {
+    return requestJson<ManageLessonWords>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/words`);
+  },
+
+  /** Replaces the whole list. 409 when someone else saved it after it was loaded. */
+  saveLessonWords(lessonId: string, input: ManageLessonWords): Promise<ManageLessonWords> {
+    return requestJson<ManageLessonWords>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/words`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
     });
   },
 

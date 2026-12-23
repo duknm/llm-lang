@@ -333,6 +333,99 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("lesson_progress", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.LessonWord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Example")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("example");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lesson_id");
+
+                    b.Property<string>("MeaningVi")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("meaning_vi");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_index");
+
+                    b.Property<string>("Reading")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reading");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("TextAlt")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text_alt");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lesson_words");
+
+                    b.HasIndex("LessonId", "OrderIndex")
+                        .HasDatabaseName("ix_lesson_words_lesson_id_order_index");
+
+                    b.ToTable("lesson_words", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.LessonWordSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lesson_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lesson_word_sets");
+
+                    b.HasIndex("LessonId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lesson_word_sets_lesson_id");
+
+                    b.ToTable("lesson_word_sets", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>
                 {
                     b.Property<Guid>("Id")
@@ -457,6 +550,11 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("WordText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("word_text");
+
                     b.HasKey("Id")
                         .HasName("pk_quiz_attempt_answers");
 
@@ -523,6 +621,11 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<string>("WordText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("word_text");
 
                     b.HasKey("Id")
                         .HasName("pk_quiz_questions");
@@ -990,6 +1093,30 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.LessonWord", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Lesson", "Lesson")
+                        .WithMany("Words")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lesson_words_lessons_lesson_id");
+
+                    b.Navigation("Lesson");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.LessonWordSet", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Lesson", "Lesson")
+                        .WithOne()
+                        .HasForeignKey("Llm.Domain.Entities.LessonWordSet", "LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lesson_word_sets_lessons_lesson_id");
+
+                    b.Navigation("Lesson");
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>
                 {
                     b.HasOne("Llm.Domain.Entities.Lesson", "Lesson")
@@ -1146,6 +1273,8 @@ namespace Llm.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Llm.Domain.Entities.Lesson", b =>
                 {
                     b.Navigation("Quiz");
+
+                    b.Navigation("Words");
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>
