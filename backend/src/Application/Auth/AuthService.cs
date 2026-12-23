@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: NormalizeEmail thành internal để AdminBootstrapper dùng lại
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Application.Abstractions;
@@ -106,5 +107,5 @@ public class AuthService(
             throw new ForbiddenException(ErrorMessages.NoPermission);
     }
 
-    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+    internal static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

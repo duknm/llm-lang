@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: dùng DbInitializer (AutoMigrate không còn seed), thêm forwarded headers và rate limit đăng nhập / đăng ký
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: gỡ JudgeWorker, rate limiter run/submit/comment, nạp khóa từ SQL (Database:ImportCourses) và phục vụ SPA từ wwwroot
 
@@ -6,15 +7,14 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Llm.Api.Auth;
 using Llm.Api.ErrorHandling;
+using Llm.Api.RateLimiting;
 using Llm.Api.Validation;
 using Llm.Application;
 using Llm.Application.Abstractions;
 using Llm.Application.Auth;
 using Llm.Infrastructure;
 using Llm.Infrastructure.Persistence;
-using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -55,6 +55,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 builder.Services.AddHealthChecks();
 builder.Services.AddEndpointsApiExplorer();
@@ -80,7 +81,10 @@ if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString(Llm.Infrastr
         "ConnectionStrings:Default is not set. Set it with dotnet user-secrets or the ConnectionStrings__Default environment variable (see .env.example).");
 }
 
-// Request logging goes first so it records the final status code set by the exception handler.
+// Restores the client address before anything reads it (see AuthRateLimiting).
+app.UseForwardedHeaders();
+
+// Request logging goes before the exception handler so it records the final status code set by the exception handler.
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -91,13 +95,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-    await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync(CancellationToken.None);
+    await scope.ServiceProvider.GetRequiredService<DbInitializer>().InitializeAsync(CancellationToken.None);
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

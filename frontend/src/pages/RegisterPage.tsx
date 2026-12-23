@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: placeholder email sang example.com
+
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
@@ -78,7 +81,7 @@ export function RegisterPage() {
             <Input
               type="email"
               required
-              placeholder="sinhvien@hust.edu.vn"
+              placeholder="ban@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />

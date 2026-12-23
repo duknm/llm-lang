@@ -1,6 +1,6 @@
 # Handoff: LLM (Last-minute Language Model)
 
-Cập nhật: 18/12/2026, sau giai đoạn 4 (đổi tên thành LLM, tạo lại migration, chạy thử thật lần đầu).
+Cập nhật: 23/12/2026, sau giai đoạn 5 (bảo mật trước khi deploy).
 
 Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent. Thứ tự đọc tiếp theo: `AGENTS.md` → `CONTEXT.md` → `docs/CONVENTIONS.md`.
 
@@ -37,26 +37,45 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `chore/rename-to-llm`.
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). Nhánh đang làm: `fix/auth-security`.
 
-**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, tiến độ (người học tự đánh dấu xong, có khóa tuần tự), trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền. Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** chỉ một `InitialCreate` (6 bảng: `users`, `courses`, `chapters`, `lessons`, `enrollments`, `lesson_progress`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder (`sinhvien@hust.edu.vn`, "Nhập môn Java...") và 2 tài khoản seed `@hust.edu.vn`. Chưa có `Language`, `Word`, `ReviewCard`, `Quiz`.
+**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, tiến độ (người học tự đánh dấu xong, có khóa tuần tự), trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền. Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** chỉ một `InitialCreate` (6 bảng: `users`, `courses`, `chapters`, `lessons`, `enrollments`, `lesson_progress`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java..."). Chưa có `Language`, `Word`, `ReviewCard`, `Quiz`.
 
-**Chạy thử thật (18/12/2026, Postgres dev + `dotnet run` + `vite`):** đăng ký Learner, đăng xuất / đăng nhập lại, xem danh sách khóa, ghi danh và mở bài, đánh dấu hoàn thành (ghi `lesson_progress`, tiến độ 1/5), đăng nhập Author tạo khóa (Draft) và sửa slug/mô tả. Đều chạy được. Lỗi gặp: log API có một dòng `ERR Failed executing DbCommand ... __EFMigrationsHistory` ở lần khởi động đầu trên DB trống; đây là log bình thường của EF khi bảng lịch sử chưa có, sau đó migration và seed áp thành công.
+**Bảo mật (giai đoạn 5):**
+- `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
+- Email bootstrap đã thuộc tài khoản thường thì bỏ qua và log cảnh báo, không nâng quyền: đăng ký đang mở nên tài khoản đó có thể của người khác.
+- Rate limit theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ, đếm cả lần thành công. IPv6 gom theo /64; không có IP thì gom chung một nhóm `unknown`. Bộ đếm nằm trong RAM của từng instance.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 4.
+**Chạy thử thật (23/12/2026, Postgres dev):** Development trên DB `llm` giữ nguyên dữ liệu, trên DB trống seed đủ 6 user / 3 khóa; Production trên DB trống với `AutoMigrate` + `Bootstrap__*` chỉ có đúng 1 Admin và 0 khóa, đăng nhập được, khởi động lại không tạo thêm; đăng nhập sai liên tục nhận 429 tiếng Việt cả qua API lẫn giao diện. Lần khởi động đầu trên DB trống có một dòng `ERR Failed executing DbCommand ... __EFMigrationsHistory`; đây là log bình thường của EF khi bảng lịch sử chưa có.
 
-**Build/test (18/12/2026, Windows):**
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 5.
 
-| Lệnh | Mốc trước giai đoạn 3 | Sau giai đoạn 4 |
+**Build/test (23/12/2026, Windows):**
+
+| Lệnh | Sau giai đoạn 4 | Sau giai đoạn 5 |
 | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 8 warning (`NU1903`) | 0 lỗi, 8 warning (`NU1903`, xem mục 5) |
-| `dotnet test backend/App.sln` | 118 passed | 42 passed, 0 failed |
-| `dotnet ef migrations has-pending-model-changes` | | Không có thay đổi |
+| `dotnet build backend/App.sln` | 0 lỗi, 8 warning (`NU1903`) | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 42 passed | 77 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | `Microsoft.Bcl.Cryptography` 10.0.2 (high) | Không có |
 | `npm run lint` (frontend) | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 2 file, 50 passed | 2 file, 14 passed, 0 failed |
-| `npm run build` (frontend) | Cảnh báo chunk > 900 kB (Monaco) | Thành công, không cảnh báo chunk |
+| `npm test` (frontend) | 14 passed | 2 file, 15 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công |
 
-Số test giảm từ giai đoạn 3 vì test của phần chấm code đã xóa cùng code, và test frontend chạy trên Mock được viết lại thành vài ca dùng `fetch` giả.
+### Biến môi trường khi deploy API (Render)
+
+| Biến | Giá trị |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | `Production` (mặc định khi không đặt). **Không đặt `Development`**: sẽ seed tài khoản có mật khẩu công khai |
+| `ConnectionStrings__Default`, `Jwt__Secret` | Bí mật, xem `.env.example` |
+| `Database__AutoMigrate` | `true` để tự áp migration. Không seed dữ liệu mẫu |
+| `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` | Admin đầu tiên, mật khẩu 12–100 ký tự. Chỉ có tác dụng khi DB chưa có Admin; tạo xong nên xóa biến mật khẩu. Không thấy Admin thì xem cảnh báo `First admin not created` trong log |
+| `Proxy__ForwardLimit` | Số proxy đứng trước API, số nguyên >= 1. Không đặt thì là `1`; giá trị sai (kể cả chuỗi rỗng) thì API dừng lúc khởi động |
+
+**ForwardedHeaders chỉ an toàn khi API chỉ truy cập được qua proxy.** Với `Proxy__ForwardLimit = N`, API lấy mục thứ N tính từ phải của `X-Forwarded-For` làm IP của client (N = 1 là mục ngoài cùng bên phải), vì N mục cuối do N proxy đứng trước API ghi. Header có ít hơn N mục thì lấy mục ngoài cùng bên trái. Nếu API lộ trực tiếp ra Internet, client tự ghi được header này, giả mạo IP và vượt qua rate limit. Đặt `Proxy__ForwardLimit` cao hơn số proxy thật cũng gây lỗi tương tự.
+
+Render không công bố số proxy, nên **phải kiểm tra sau lần deploy đầu**:
+1. Máy A đăng nhập sai đến khi nhận 429. Máy B ở mạng khác (vd 4G) phải vẫn đăng nhập được. Nếu B cũng bị 429 thì mọi người đang chung một IP proxy: tăng `Proxy__ForwardLimit` thêm 1 rồi thử lại.
+2. Khi A đang bị 429, gửi lại kèm header `X-Forwarded-For` giả: phải vẫn 429. Nếu không thì giá trị đang quá cao.
 
 ## 4. Thứ tự giai đoạn
 
@@ -65,22 +84,23 @@ Số test giảm từ giai đoạn 3 vì test của phần chấm code đã xóa
 | 1–2 (xong) | Lấy mốc build/test, thêm `.gitattributes`, viết lại tài liệu |
 | 3 (xong) | Gỡ chấm code + Mock: `Problem`, `TestCase`, `Submission`, `SubmissionTestResult`, `Verdict`, Judge (`IJudgeClient`, `DockerJudgeClient`, `LocalProcessJudgeClient`, `JudgeWorker`, Run), `ProblemComment`, Leaderboard, chống sao chép code mẫu, Monaco Editor; chế độ Mock (`mockEngine.ts`, `seedData.ts`, cờ `VITE_USE_MOCK`, `VITE_ENABLE_P2`); test liên quan; file chỉ phục vụ chấm/demo cũ (`docker-compose.yml`, `Dockerfile`, `run_demo.py`, `start-tunnel.ps1`, `stop-tunnel.ps1`, `backend/data/*.sql`, `frontend/e2e/codeforge.spec.ts`) ; sửa `docs/CONVENTIONS.md` cho khớp |
 | 4 (xong) | Đổi tên thành LLM (namespace, assembly, package, `.env.example`, compose, README, câu chữ chấm code trên giao diện và seed); email mẫu chuyển sang `example.com`; tạo lại migration thành một `InitialCreate`; chạy thử thật lần đầu với Postgres dev |
-| **5** | **Sửa bảo mật:** không seed tài khoản mẫu ở Production; Admin đầu tiên lấy từ biến môi trường; rate limit đăng nhập / đăng ký |
+| 5 (xong) | Bảo mật trước khi deploy: không seed tài khoản mẫu ở Production; Admin đầu tiên lấy từ biến môi trường; rate limit đăng nhập / đăng ký; email mẫu còn lại sang `example.com`; vá `NU1903` |
 | **6** | **Lõi từ vựng + FSRS:** `Language`, `Word`, `ReviewCard`, `ts-fsrs` |
 
 Sau giai đoạn 6 (chưa xếp thứ tự): `Quiz` và quy tắc tiến độ mới, Công khai / Riêng tư cho khóa học, chọn dạng chữ trong hồ sơ, giao diện mèo mun, deploy Cloudflare Pages + Render + Neon, Gemini.
 
 ## 5. Hạn chế / nợ đã biết
 
-- **`NU1903`:** `Microsoft.Bcl.Cryptography` 10.0.2 có lỗ hổng mức high, vào gián tiếp qua `Microsoft.IdentityModel.JsonWebTokens`. Cách sửa: thêm `PackageReference` ghim bản đã vá (cần người dùng đồng ý vì là thêm package), rồi bỏ `-warnnotaserror:NU1903` trong CI.
+- **Ghim `Microsoft.Bcl.Cryptography` 10.0.16** trong `Application.csproj` (GHSA-jhxf-6qff-p2jg). Bỏ dòng ghim khi `Microsoft.IdentityModel.*` tự kéo bản >= 10.0.16.
+- **Runtime .NET <= 10.0.15 dính cùng lỗ hổng** (từ chối dịch vụ). Máy dev đang có 10.0.12, nên cập nhật. Khi deploy, build image mới từ `aspnet:10.0` và kiểm tra runtime >= 10.0.16.
 - **CI** chỉ build + test; frontend CI chưa chạy `npm run lint`.
-- **Seed Development** tạo tài khoản mẫu với mật khẩu công khai; giai đoạn 5 xử lý. Seed còn 2 Learner email `@hust.edu.vn` (trông như email thật) và placeholder `sinhvien@hust.edu.vn` / `ban@hust.edu.vn` ở trang đăng ký / đăng nhập; nên đổi sang `example.com` cùng giai đoạn 5.
+- **DB dev `llm`** được seed trước giai đoạn 5 nên vẫn giữ email cũ của 2 Learner mẫu; seed chỉ chạy trên DB trống.
 - **`UserSecretsId`** đổi thành `llm-api-dev`: user-secrets đặt trước đây (`codeforge-api-dev`) không còn được đọc. Đặt lại, hoặc nạp `.env` bằng `set -a; . ./.env; set +a` trước `dotnet run`.
 - **Docker cũ:** container `codeforge-dev-postgres-1` (đã dừng) và volume `codeforge-dev_pgdata` vẫn còn trên máy dev; không còn dùng, tự xóa khi chắc không cần (`docker rm`, `docker volume rm`).
 - `localStorage` đổi khóa sang `llm_*`: trình duyệt từng chạy bản cũ sẽ mất phiên đăng nhập và lựa chọn giao diện một lần.
 - API chưa có CORS. Khi tách frontend (Cloudflare Pages) và API (Render), cần cấu hình CORS với danh sách origin lấy từ biến môi trường.
-- Đã gỡ toàn bộ rate limiter; giai đoạn 5 thêm lại cho đăng nhập/đăng ký.
-- **Test frontend mỏng:** 2 file, 14 ca (utils, HTTP client, 4 luồng UI bằng `fetch` giả). Chưa có test cho trang quản lý, hồ sơ, cấp quyền.
+- Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
+- **Test frontend mỏng:** 2 file, 15 ca (utils, HTTP client, vài luồng UI bằng `fetch` giả). Chưa có test cho trang quản lý, hồ sơ, cấp quyền.
 
 ## 6. Lưu ý quan trọng
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: đăng ký DbInitializer
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký IJudgeClient (Docker / LocalProcess)
 
@@ -26,6 +27,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<DbSeeder>();
+        services.AddScoped<DbInitializer>();
 
         return services;
     }

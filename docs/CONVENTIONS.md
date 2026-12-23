@@ -144,6 +144,7 @@ public abstract class Entity
 | 403 | Đã đăng nhập nhưng không có quyền |
 | 404 | Không tìm thấy, **hoặc** có tồn tại nhưng người xem không được thấy (vd khóa Draft) |
 | 409 | Xung đột (email đã dùng, slug trùng) |
+| 429 | Vượt giới hạn theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ (`Api/RateLimiting/AuthRateLimiting.cs`) |
 
 ### 3.6 Xử lý lỗi
 
@@ -204,7 +205,9 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 
 - `appsettings.json` **chỉ chứa giá trị không bí mật** (mức log, giới hạn mặc định).
 - Bí mật lấy từ biến môi trường: `ConnectionStrings__Default`, `Jwt__Secret`. Lúc dev dùng `dotnet user-secrets` hoặc file `.env` (không commit).
-- `Database__AutoMigrate=true` để API tự áp migration và seed khi khởi động (Development luôn bật).
+- `Database__AutoMigrate=true` để API tự áp migration khi khởi động (Development luôn bật). Dữ liệu mẫu chỉ seed ở Development, không có cờ bật ở môi trường khác.
+- `Bootstrap__AdminEmail` + `Bootstrap__AdminPassword`: tạo Admin đầu tiên khi DB chưa có Admin (`AdminBootstrapper`).
+- `Proxy__ForwardLimit`: số proxy đứng trước API (mặc định 1), dùng để lấy IP thật của client.
 - `.env.example` liệt kê **mọi** key, giá trị giả, kèm một dòng mô tả.
 - Không commit bí mật dưới bất kỳ dạng nào. `.gitignore` phải chặn `appsettings.*.local.json`, `.env`, `*.pem`, `*.pfx`.
 
