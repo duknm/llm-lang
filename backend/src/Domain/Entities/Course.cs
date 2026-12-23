@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm Language và Track (nhãn kỳ thi)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Domain.Enums;
@@ -14,6 +15,13 @@ public class Course : Entity
     public string Description { get; set; } = string.Empty;
     public CourseLevel Level { get; set; }
     public string? ThumbnailUrl { get; set; }
+
+    /// <summary>Null only for courses created before this field existed; required when saving a course.</summary>
+    public Guid? LanguageId { get; set; }
+    public Language? Language { get; set; }
+
+    /// <summary>Exam label, e.g. "HSK", "TOEIC". Free text.</summary>
+    public string? Track { get; set; }
     public CourseStatus Status { get; set; } = CourseStatus.Draft;
     public int OrderIndex { get; set; }
 

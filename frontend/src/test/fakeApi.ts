@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: route có thể trả Promise
 // 2026-12-18: tạo file, fetch giả theo bảng "METHOD /path" cho test UI
 
 import { vi } from 'vitest';
@@ -39,7 +40,7 @@ export function fakeApi(routes: Record<string, FakeRoute>): FakeRequest[] {
       return jsonResponse(404, { title: 'Not Found', status: 404 });
     }
     const route = routes[key];
-    const result = typeof route === 'function' ? route(req) : route;
+    const result = await (typeof route === 'function' ? route(req) : route);
     if (result instanceof Response) return result;
     if (result === undefined) return new Response(null, { status: 204 });
     return jsonResponse(200, result);

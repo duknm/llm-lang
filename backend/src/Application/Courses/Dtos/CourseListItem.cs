@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm LanguageCode, LanguageName, Track
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Domain.Enums;
@@ -16,6 +17,11 @@ public record CourseListItem
     public string Description { get; init; } = string.Empty;
     public CourseLevel Level { get; init; }
     public string? ThumbnailUrl { get; init; }
+
+    /// <summary>Null for courses saved before languages were required.</summary>
+    public string? LanguageCode { get; init; }
+    public string? LanguageName { get; init; }
+    public string? Track { get; init; }
     public CourseStatus Status { get; init; }
     public int OrderIndex { get; init; }
     public int ChapterCount { get; init; }

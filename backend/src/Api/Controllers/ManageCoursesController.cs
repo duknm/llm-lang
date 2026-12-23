@@ -1,10 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm GET / PUT / DELETE quiz của bài học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
 using Llm.Application.Common;
 using Llm.Application.Courses;
 using Llm.Application.Courses.Dtos;
 using Llm.Application.Lessons.Dtos;
+using Llm.Application.Quizzes;
+using Llm.Application.Quizzes.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +16,7 @@ namespace Llm.Api.Controllers;
 [ApiController]
 [Authorize(Roles = Roles.Author + "," + Roles.Admin)]
 [Route("api/manage")]
-public class ManageCoursesController(CourseManageService courses) : ControllerBase
+public class ManageCoursesController(CourseManageService courses, QuizManageService quizzes) : ControllerBase
 {
     [HttpGet("courses")]
     public Task<IReadOnlyList<CourseListItem>> List(CancellationToken ct) =>
@@ -88,6 +91,21 @@ public class ManageCoursesController(CourseManageService courses) : ControllerBa
     public async Task<IActionResult> DeleteLesson(Guid id, CancellationToken ct)
     {
         await courses.DeleteLessonAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpGet("lessons/{id:guid}/quiz")]
+    public Task<ManageQuizResponse> GetQuiz(Guid id, CancellationToken ct) =>
+        quizzes.GetAsync(id, ct);
+
+    [HttpPut("lessons/{id:guid}/quiz")]
+    public Task<ManageQuizResponse> SaveQuiz(Guid id, UpsertQuizRequest request, CancellationToken ct) =>
+        quizzes.SaveAsync(id, request, ct);
+
+    [HttpDelete("lessons/{id:guid}/quiz")]
+    public async Task<IActionResult> DeleteQuiz(Guid id, CancellationToken ct)
+    {
+        await quizzes.DeleteAsync(id, ct);
         return NoContent();
     }
 }

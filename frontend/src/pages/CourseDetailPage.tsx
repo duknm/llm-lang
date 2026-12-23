@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: hiện ngôn ngữ và nhãn kỳ thi của khóa học
 // 2026-12-18: gỡ link và nút làm bài tập trong danh sách bài học
 
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -83,6 +84,14 @@ export function CourseDetailPage() {
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                 {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
               </span>
+              {[course.languageName, course.track].filter(Boolean).map((label) => (
+                <span
+                  key={label}
+                  className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                >
+                  {label}
+                </span>
+              ))}
               {course.status === 'Draft' && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
                   Bản nháp (Chỉ Tác giả / Admin thấy)

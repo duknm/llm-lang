@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: saveQuiz và deleteQuiz trả 409 khi quiz được sửa ở nơi khác
+// 2026-12-23: thêm API quiz; completeLesson có thể trả 409
 // 2026-12-23: thêm API ngôn ngữ, bộ từ, thẻ ôn tập
 // 2026-12-23: ghi chú lỗi 429 của register / login
 // 2026-12-18: đổi khóa localStorage và sự kiện unauthorized sang tiền tố llm
@@ -17,12 +19,17 @@ import type {
   Language,
   LessonDetail,
   ManageDashboardStats,
+  ManageQuiz,
+  Quiz,
+  QuizAttemptResult,
   ReviewCard,
   StartWordListResult,
+  SubmitQuizAnswer,
   SubmitReviewInput,
   UpsertChapterInput,
   UpsertCourseInput,
   UpsertLessonInput,
+  UpsertQuizInput,
   User,
   UserProfileStats,
   UserRole,
@@ -203,9 +210,22 @@ export const apiClient = {
     return requestJson<LessonDetail>(`/api/lessons/${encodeURIComponent(id)}`);
   },
 
+  /** Only for lessons without a quiz: 409 while a quiz has not been passed. */
   completeLesson(id: string): Promise<{ completed: boolean }> {
     return requestJson<{ completed: boolean }>(`/api/lessons/${encodeURIComponent(id)}/complete`, {
       method: 'POST',
+    });
+  },
+
+  getLessonQuiz(lessonId: string): Promise<Quiz> {
+    return requestJson<Quiz>(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`);
+  },
+
+  /** 409 when the author changed the quiz after it was loaded. */
+  submitQuiz(lessonId: string, answers: SubmitQuizAnswer[]): Promise<QuizAttemptResult> {
+    return requestJson<QuizAttemptResult>(`/api/lessons/${encodeURIComponent(lessonId)}/quiz/attempts`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
     });
   },
 
@@ -314,6 +334,31 @@ export const apiClient = {
 
   deleteLesson(lessonId: string): Promise<void> {
     return requestJson<void>(`/api/manage/lessons/${encodeURIComponent(lessonId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /** null when the lesson has no quiz yet (the API answers 404). */
+  async getManageQuiz(lessonId: string): Promise<ManageQuiz | null> {
+    try {
+      return await requestJson<ManageQuiz>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/quiz`);
+    } catch (error) {
+      if (isEndpointUnavailableError(error)) return null;
+      throw error;
+    }
+  },
+
+  /** 409 when the quiz was created, changed or deleted by someone else after it was loaded. */
+  saveQuiz(lessonId: string, input: UpsertQuizInput): Promise<ManageQuiz> {
+    return requestJson<ManageQuiz>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/quiz`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /** Also deletes the learners' attempts; completed lessons stay completed. */
+  deleteQuiz(lessonId: string): Promise<void> {
+    return requestJson<void>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/quiz`, {
       method: 'DELETE',
     });
   },

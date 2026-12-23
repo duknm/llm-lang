@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: trả ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thông tin bài tập trong danh sách bài học; tiến độ chỉ từ LessonProgress
 
@@ -27,6 +28,9 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
         Description = c.Description,
         Level = c.Level,
         ThumbnailUrl = c.ThumbnailUrl,
+        LanguageCode = c.Language == null ? null : c.Language.Code,
+        LanguageName = c.Language == null ? null : c.Language.Name,
+        Track = c.Track,
         Status = c.Status,
         OrderIndex = c.OrderIndex,
         ChapterCount = c.Chapters.Count,

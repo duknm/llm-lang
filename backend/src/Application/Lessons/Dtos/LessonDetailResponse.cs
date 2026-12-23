@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm Quiz
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ ProblemId, ProblemCode, ProblemTitle
 
@@ -17,6 +18,9 @@ public record LessonDetailResponse
     public string ContentMarkdown { get; init; } = string.Empty;
     public string? VideoUrl { get; init; }
     public int OrderIndex { get; init; }
+
+    /// <summary>Null when the lesson has no quiz.</summary>
+    public LessonQuizResponse? Quiz { get; init; }
     public bool IsCompleted { get; init; }
     public int LessonPosition { get; init; }
     public int TotalCourseLessons { get; init; }

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: hiện ngôn ngữ và nhãn kỳ thi của khóa học
 // 2026-12-18: bỏ câu chữ chấm tự động trong mô tả trang
 
 import { useState } from 'react';
@@ -87,10 +88,17 @@ export function CoursesPage() {
               <div>
                 <div className="h-28 bg-gradient-to-br from-indigo-600 via-indigo-500 to-emerald-500 p-5 flex flex-col justify-between text-white">
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-sm">
-                      {LEVEL_LABELS[course.level]}
-                    </span>
-                    <span className="text-xs font-medium bg-slate-950/30 px-2.5 py-0.5 rounded-full">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[LEVEL_LABELS[course.level], course.languageName, course.track].filter(Boolean).map((label) => (
+                        <span
+                          key={label}
+                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-sm"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="shrink-0 text-xs font-medium bg-slate-950/30 px-2.5 py-0.5 rounded-full">
                       {course.lessonCount} bài học
                     </span>
                   </div>
