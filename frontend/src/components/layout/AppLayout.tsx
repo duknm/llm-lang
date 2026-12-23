@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm mục Ôn tập khi đã đăng nhập
 // 2026-12-18: đổi logo chữ và footer thành LLM (LLM — Last-minute Language Model)
 // 2026-12-18: gỡ menu Bài tập / Lịch sử nộp / Xếp hạng, nút chuyển Mock/Live và nút khôi phục dữ liệu mẫu
 
@@ -13,6 +14,7 @@ import {
   BookOpen,
   Code2,
   FolderKanban,
+  Layers,
   LogOut,
   Menu,
   Moon,
@@ -62,6 +64,12 @@ export function AppLayout() {
                 <BookOpen className="w-4 h-4" />
                 Khóa học
               </NavLink>
+              {user && (
+                <NavLink to="/review" className={navClass}>
+                  <Layers className="w-4 h-4" />
+                  Ôn tập
+                </NavLink>
+              )}
               {canManage && (
                 <NavLink to="/manage" className={navClass}>
                   <FolderKanban className="w-4 h-4" />
@@ -142,6 +150,11 @@ export function AppLayout() {
             <NavLink to="/courses" className={navClass} onClick={() => setMobileMenuOpen(false)}>
               <BookOpen className="w-4 h-4" /> Khóa học
             </NavLink>
+            {user && (
+              <NavLink to="/review" className={navClass} onClick={() => setMobileMenuOpen(false)}>
+                <Layers className="w-4 h-4" /> Ôn tập
+              </NavLink>
+            )}
             {user && (
               <NavLink to="/profile" className={navClass} onClick={() => setMobileMenuOpen(false)}>
                 <UserIcon className="w-4 h-4" /> Hồ sơ ({user.displayName})

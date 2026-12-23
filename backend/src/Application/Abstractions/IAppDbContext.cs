@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm DbSet từ vựng và ôn tập
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ DbSet của bài tập, test, bài nộp, bình luận
 
@@ -15,6 +16,12 @@ public interface IAppDbContext
     DbSet<Lesson> Lessons { get; }
     DbSet<LessonProgress> LessonProgress { get; }
     DbSet<Enrollment> Enrollments { get; }
+    DbSet<Language> Languages { get; }
+    DbSet<Word> Words { get; }
+    DbSet<WordList> WordLists { get; }
+    DbSet<WordListEntry> WordListEntries { get; }
+    DbSet<ReviewCard> ReviewCards { get; }
+    DbSet<ReviewLog> ReviewLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

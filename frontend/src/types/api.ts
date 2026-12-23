@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm type từ vựng và ôn tập (Language, WordList, ReviewCard, SubmitReviewInput...)
 // 2026-12-23: ghi chú lỗi 429 của đăng nhập / đăng ký
 // 2026-12-18: gỡ type bài tập, test, chạy thử, bài nộp, verdict, bảng xếp hạng, bình luận, lời giải, gợi ý AI; sửa LessonSummary, LessonDetail, UserProfileStats, CourseLearnerProgress, ManageDashboardStats, UpsertLessonInput cho khớp backend
 
@@ -134,4 +135,84 @@ export interface ManageDashboardStats {
   publishedCourses: number;
   draftCourses: number;
   totalLessons: number;
+}
+
+// Vocabulary and reviews. All times are UTC ISO strings.
+
+export interface Language {
+  code: string;
+  name: string;
+  nativeName: string;
+  /** HTML dir attribute. */
+  direction: string;
+  /** CSS font-family value. */
+  fontFamily: string;
+  ttsLocale: string;
+}
+
+/** A set of words, with the caller's own progress in it. */
+export interface WordList {
+  id: string;
+  code: string;
+  languageCode: string;
+  languageName: string;
+  name: string;
+  description: string;
+  wordCount: number;
+  startedCount: number;
+  dueCount: number;
+}
+
+export interface StartWordListResult {
+  addedCount: number;
+  /** Counts every list: the daily limit is per learner. */
+  newCardsToday: number;
+  dailyLimit: number;
+  remainingWords: number;
+}
+
+export type ReviewState = 'New' | 'Learning' | 'Review' | 'Relearning';
+export type ReviewRating = 'Again' | 'Hard' | 'Good' | 'Easy';
+
+export interface ReviewWord {
+  id: string;
+  languageCode: string;
+  direction: string;
+  fontFamily: string;
+  text: string;
+  /** Second written form (e.g. traditional Chinese); null when it is the same as `text`. */
+  textAlt: string | null;
+  reading: string | null;
+  meaningVi: string | null;
+  meaningsEn: string[];
+}
+
+/** FSRS-6 card state, computed by ts-fsrs in `lib/fsrs.ts` and stored by the API. */
+export interface ReviewCardState {
+  state: ReviewState;
+  dueAt: string;
+  stability: number;
+  difficulty: number;
+  scheduledDays: number;
+  learningStep: number;
+  reps: number;
+  lapses: number;
+}
+
+export interface ReviewCard extends ReviewCardState {
+  id: string;
+  lastReviewAt: string | null;
+  word: ReviewWord;
+}
+
+export interface DueCards {
+  /** All due cards; `cards` may hold fewer. */
+  total: number;
+  cards: ReviewCard[];
+}
+
+/** 409 when the card was already reviewed elsewhere (`reps` must be the stored value + 1). */
+export interface SubmitReviewInput extends ReviewCardState {
+  rating: ReviewRating;
+  reviewedAt: string;
 }

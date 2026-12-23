@@ -39,6 +39,7 @@ Những chỗ cố ý **làm khác** dự án cũ được ghi rõ ở từng m�
 │       └── Application.Tests/ # xUnit
 ├── frontend/
 │   └── src/                   # test Vitest trong src/test/
+├── scripts/                   # script Node sinh dữ liệu tham chiếu, kèm test (node --test)
 ├── deploy/
 │   └── docker-compose.dev.yml # chỉ postgres, dùng lúc code
 └── docs/
@@ -75,6 +76,8 @@ Application/
 ├── Courses/             # CourseService (đọc), CourseManageService (Author/Admin)
 ├── Lessons/
 ├── Dashboard/           # ManageStatsService
+├── Vocabulary/          # VocabularyService: ngôn ngữ, bộ từ
+├── Reviews/             # ReviewService: thẻ ôn tập, LocalDay
 ├── Users/               # UserProfileService
 └── DependencyInjection.cs
 ```
@@ -117,7 +120,7 @@ public abstract class Entity
 - `AppDbContext.SaveChangesAsync` tự điền `CreatedAt` / `UpdatedAt` theo UTC. Không gán tay trong service.
 - Không xóa mềm (soft delete) trong MVP. Dự án cũ có `deleted`, `deleted_by`; ở đây chưa cần.
 - Cấu hình EF mỗi entity một file `IEntityTypeConfiguration<T>` trong `Infrastructure/Persistence/Configurations/`, giống `*_configuration.cs` của dự án cũ.
-- Index bắt buộc: unique `Users.Email`, `Courses.Slug`; unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`.
+- Index bắt buộc: unique `Users.Email`, `Courses.Slug`; unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`; unique `Languages.Code`, `WordLists.Code`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
 
 ### 3.5 API
 
@@ -126,7 +129,7 @@ public abstract class Entity
   **Khác dự án cũ** (kiểu `campaign/get-detail`, `campaign/create`, tên route để trong class hằng số): REST dễ đọc trên Swagger và sinh client TypeScript gọn hơn. Route viết thẳng trong attribute, không cần class hằng số.
 - API cho Author / Admin nằm dưới `/api/manage/*`, API chỉ Admin dùng nằm dưới `/api/admin/*`.
 - **JSON camelCase** (mặc định của ASP.NET). Enum trả dạng chuỗi (`"Published"`, `"Learner"`) qua `JsonStringEnumConverter`.
-- **Thời gian:** UTC, ISO 8601.
+- **Thời gian:** UTC, ISO 8601. API cần biết "hôm nay" của người dùng thì nhận mốc đầu ngày / cuối ngày địa phương (UTC) từ client và kiểm tra bằng `LocalDay`, không tự lấy nửa đêm UTC.
 - **Thành công thì trả thẳng DTO**, không bọc thêm lớp ngoài. **Khác dự án cũ** (`Response<T> { Result, Errors, Message }`): frontend đọc thẳng `data`, không phải `data.result`.
 - **Phân trang:** query `page` (bắt đầu từ 1) và `pageSize` (mặc định 20, tối đa 100). Response:
   ```json
@@ -199,7 +202,20 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 - **Đọc dữ liệu:** `AsNoTracking()` + `Select(...)` thẳng sang DTO. Không load cả entity rồi mới map.
 - **Không dùng AutoMapper.** Bản mới cần license key (dự án cũ phải khai `AutoMapperKey` trong cấu hình); MVP map tay là đủ và dễ đọc hơn.
 - Tránh N+1: dùng `Select` lồng hoặc `Include`, không gọi DB trong vòng lặp.
+- Chèn nhiều dòng có index unique mà request có thể chạy đồng thời: cấp `Id` tăng dần theo một thứ tự cố định (`Guid.CreateVersion7`), vì EF chèn theo thứ tự `Id` và `Id` ngẫu nhiên gây deadlock.
 - Migration đặt tên PascalCase dạng động từ: `AddEnrollments`, `RemoveJudging`.
+
+### 3.9.1 Dữ liệu tham chiếu và dữ liệu mẫu
+
+| | Dữ liệu tham chiếu | Dữ liệu mẫu |
+| --- | --- | --- |
+| Gồm | `Language`, `Word`, `WordList` | Tài khoản và khóa học thử |
+| Môi trường | Mọi môi trường | Chỉ Development |
+| Nguồn | JSON nhúng trong `Infrastructure/Persistence/ReferenceData/` | `Persistence/Seed/SeedData.cs` |
+| Nạp | `ReferenceDataLoader`, mỗi lần khởi động, chạy lại không nhân đôi | `DbSeeder`, chỉ khi DB chưa có user |
+
+- Thêm bộ từ: thêm một file JSON cùng dạng `hsk3-2026-1.json`, không sửa code. Ghi nguồn và giấy phép vào `ATTRIBUTION.md`.
+- Loader không xóa dòng và không ghi đè `MeaningVi`, `Language.IsActive`. Đổi `Text`, `Reading` hay `TextAlt` trong file tạo ra `Word` **mới**; từ cũ và thẻ của nó vẫn còn, nên cần migration dữ liệu.
 
 ### 3.10 Cấu hình và bí mật
 
@@ -264,6 +280,7 @@ frontend/src/
 | Loại | Ở đâu | Ai | Test gì |
 | --- | --- | --- | --- |
 | Unit (xUnit) | `backend/tests/Application.Tests` | Đức | Service với EF InMemory: `EnsureCanEdit`, tính % tiến độ, khóa tuần tự, thống kê quản lý |
+| Script (`node --test`) | `scripts/*.test.mjs` | Đức | Chuyển đổi dữ liệu HSK: chọn âm, `textAlt`, file đã sinh |
 | Frontend (Vitest) | `frontend/src/test` | Đức | HTTP client và vài luồng UI chính, gọi API bằng `fetch` giả (`src/test/fakeApi.ts`) |
 
 Tên test mô tả hành vi: `Complete_MarksFirstLessonDone_AndUnlocksNext_WhenSequentialLock`.

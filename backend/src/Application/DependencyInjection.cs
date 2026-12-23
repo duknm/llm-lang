@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: đăng ký VocabularyService, ReviewService
 // 2026-12-23: đăng ký AdminBootstrapper
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký service bài tập, bình luận, chấm code, nộp bài, bảng xếp hạng
@@ -7,7 +8,9 @@ using Llm.Application.Auth;
 using Llm.Application.Courses;
 using Llm.Application.Dashboard;
 using Llm.Application.Lessons;
+using Llm.Application.Reviews;
 using Llm.Application.Users;
+using Llm.Application.Vocabulary;
 using Llm.Domain.Entities;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +40,8 @@ public static class DependencyInjection
         services.AddScoped<LessonService>();
         services.AddScoped<ManageStatsService>();
         services.AddScoped<UserProfileService>();
+        services.AddScoped<VocabularyService>();
+        services.AddScoped<ReviewService>();
 
         return services;
     }

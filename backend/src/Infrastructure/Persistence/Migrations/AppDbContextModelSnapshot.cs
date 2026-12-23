@@ -171,6 +171,71 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("enrollments", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.Language", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("FontFamily")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("font_family");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NativeName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("native_name");
+
+                    b.Property<string>("TtsLocale")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tts_locale");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_languages");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_languages_code");
+
+                    b.ToTable("languages", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Lesson", b =>
                 {
                     b.Property<Guid>("Id")
@@ -255,6 +320,178 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("lesson_progress", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.ReviewCard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double>("Difficulty")
+                        .HasColumnType("double precision")
+                        .HasColumnName("difficulty");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<int>("Lapses")
+                        .HasColumnType("integer")
+                        .HasColumnName("lapses");
+
+                    b.Property<DateTime?>("LastReviewAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_review_at");
+
+                    b.Property<int>("LearningStep")
+                        .HasColumnType("integer")
+                        .HasColumnName("learning_step");
+
+                    b.Property<int>("Reps")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("reps");
+
+                    b.Property<double>("ScheduledDays")
+                        .HasColumnType("double precision")
+                        .HasColumnName("scheduled_days");
+
+                    b.Property<double>("Stability")
+                        .HasColumnType("double precision")
+                        .HasColumnName("stability");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("word_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_review_cards");
+
+                    b.HasIndex("WordId")
+                        .HasDatabaseName("ix_review_cards_word_id");
+
+                    b.HasIndex("UserId", "DueAt")
+                        .HasDatabaseName("ix_review_cards_user_id_due_at");
+
+                    b.HasIndex("UserId", "WordId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_review_cards_user_id_word_id");
+
+                    b.ToTable("review_cards", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.ReviewLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<double>("DifficultyAfter")
+                        .HasColumnType("double precision")
+                        .HasColumnName("difficulty_after");
+
+                    b.Property<double>("DifficultyBefore")
+                        .HasColumnType("double precision")
+                        .HasColumnName("difficulty_before");
+
+                    b.Property<DateTime>("DueAtAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at_after");
+
+                    b.Property<DateTime>("DueAtBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at_before");
+
+                    b.Property<DateTime?>("LastReviewAtBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_review_at_before");
+
+                    b.Property<int>("LearningStepAfter")
+                        .HasColumnType("integer")
+                        .HasColumnName("learning_step_after");
+
+                    b.Property<int>("LearningStepBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("learning_step_before");
+
+                    b.Property<string>("Rating")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rating");
+
+                    b.Property<Guid>("ReviewCardId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_card_id");
+
+                    b.Property<DateTime>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<double>("ScheduledDaysAfter")
+                        .HasColumnType("double precision")
+                        .HasColumnName("scheduled_days_after");
+
+                    b.Property<double>("ScheduledDaysBefore")
+                        .HasColumnType("double precision")
+                        .HasColumnName("scheduled_days_before");
+
+                    b.Property<double>("StabilityAfter")
+                        .HasColumnType("double precision")
+                        .HasColumnName("stability_after");
+
+                    b.Property<double>("StabilityBefore")
+                        .HasColumnType("double precision")
+                        .HasColumnName("stability_before");
+
+                    b.Property<string>("StateAfter")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state_after");
+
+                    b.Property<string>("StateBefore")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state_before");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_review_logs");
+
+                    b.HasIndex("ReviewCardId", "ReviewedAt")
+                        .HasDatabaseName("ix_review_logs_review_card_id_reviewed_at");
+
+                    b.ToTable("review_logs", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -301,6 +538,157 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_users_email");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.Word", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Extra")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("extra");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("language_id");
+
+                    b.Property<string>("MeaningVi")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("meaning_vi");
+
+                    b.Property<string>("Reading")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reading");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("TextAlt")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text_alt");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_words");
+
+                    b.HasIndex("LanguageId", "Text", "Reading", "TextAlt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_words_language_id_text_reading_text_alt");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("LanguageId", "Text", "Reading", "TextAlt"), false);
+
+                    b.ToTable("words", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.WordList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("language_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_index");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_word_lists");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_word_lists_code");
+
+                    b.HasIndex("LanguageId")
+                        .HasDatabaseName("ix_word_lists_language_id");
+
+                    b.ToTable("word_lists", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.WordListEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_index");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("word_id");
+
+                    b.Property<Guid>("WordListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("word_list_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_word_list_entries");
+
+                    b.HasIndex("WordId")
+                        .HasDatabaseName("ix_word_list_entries_word_id");
+
+                    b.HasIndex("WordListId", "WordId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_word_list_entries_word_list_id_word_id");
+
+                    b.ToTable("word_list_entries", (string)null);
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Chapter", b =>
@@ -381,6 +769,84 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.ReviewCard", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_cards_users_user_id");
+
+                    b.HasOne("Llm.Domain.Entities.Word", "Word")
+                        .WithMany()
+                        .HasForeignKey("WordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_cards_words_word_id");
+
+                    b.Navigation("User");
+
+                    b.Navigation("Word");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.ReviewLog", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.ReviewCard", "ReviewCard")
+                        .WithMany()
+                        .HasForeignKey("ReviewCardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_logs_review_cards_review_card_id");
+
+                    b.Navigation("ReviewCard");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.Word", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Language", "Language")
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_words_languages_language_id");
+
+                    b.Navigation("Language");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.WordList", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Language", "Language")
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_word_lists_languages_language_id");
+
+                    b.Navigation("Language");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.WordListEntry", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Word", "Word")
+                        .WithMany()
+                        .HasForeignKey("WordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_word_list_entries_words_word_id");
+
+                    b.HasOne("Llm.Domain.Entities.WordList", "WordList")
+                        .WithMany("Entries")
+                        .HasForeignKey("WordListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_word_list_entries_word_lists_word_list_id");
+
+                    b.Navigation("Word");
+
+                    b.Navigation("WordList");
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Chapter", b =>
                 {
                     b.Navigation("Lessons");
@@ -389,6 +855,11 @@ namespace Llm.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Llm.Domain.Entities.Course", b =>
                 {
                     b.Navigation("Chapters");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.WordList", b =>
+                {
+                    b.Navigation("Entries");
                 });
 #pragma warning restore 612, 618
         }

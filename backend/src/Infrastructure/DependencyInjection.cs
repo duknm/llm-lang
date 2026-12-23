@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: đăng ký ReferenceDataLoader
 // 2026-12-23: đăng ký DbInitializer
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký IJudgeClient (Docker / LocalProcess)
 
 using Llm.Application.Abstractions;
 using Llm.Infrastructure.Persistence;
+using Llm.Infrastructure.Persistence.ReferenceData;
 using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -27,6 +29,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<DbSeeder>();
+        services.AddScoped<ReferenceDataLoader>();
         services.AddScoped<DbInitializer>();
 
         return services;

@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- LỊCH SỬ THAY ĐỔI
+       2026-12-23: nhúng ReferenceData/*.json vào assembly -->
 
   <PropertyGroup>
     <RootNamespace>Llm.Infrastructure</RootNamespace>
@@ -7,6 +9,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Application\Application.csproj" />
+  </ItemGroup>
+
+  <!-- Embedded so every deployment carries the reference data (see ReferenceDataLoader). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Persistence\ReferenceData\*.json" />
   </ItemGroup>
 
   <ItemGroup>

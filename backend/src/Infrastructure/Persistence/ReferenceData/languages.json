@@ -1,0 +1,20 @@
+[
+  {
+    "code": "zh",
+    "name": "Tiếng Trung",
+    "nativeName": "中文",
+    "direction": "ltr",
+    "fontFamily": "'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif",
+    "ttsLocale": "zh-CN",
+    "isActive": true
+  },
+  {
+    "code": "en",
+    "name": "Tiếng Anh",
+    "nativeName": "English",
+    "direction": "ltr",
+    "fontFamily": "system-ui, sans-serif",
+    "ttsLocale": "en-US",
+    "isActive": true
+  }
+]

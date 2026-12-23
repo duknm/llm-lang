@@ -1,3 +1,6 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm localDay
+
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -44,4 +47,13 @@ export function getYoutubeEmbedUrl(url?: string | null): string | null {
     return null;
   }
   return null;
+}
+
+/** Start (inclusive) and end (exclusive) of the learner's local day. Date.setDate handles 23 and 25 hour days. */
+export function localDay(now: Date): { start: Date; end: Date } {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
 }
