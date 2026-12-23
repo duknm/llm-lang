@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: thêm ca khóa khi đang lưu, nội dung chưa nhập, chọn cách đọc CSV, file lỗi, số câu tự giảm
 // 2026-12-23: tạo file
 
@@ -63,7 +64,6 @@ async function openEditor(button: string, dialog: string, routes: Record<string,
     'GET /api/languages': [chinese],
     'GET /api/manage/courses': [course],
     'GET /api/manage/courses/c-words': course,
-    'GET /api/manage/courses/c-words/learners': [],
     ...routes,
   });
   window.history.pushState({}, '', '/manage');

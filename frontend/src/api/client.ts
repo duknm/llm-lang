@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm API tiến độ lớp; getCourseLearners trả { total, learners }
 // 2026-12-23: thêm API danh sách từ của bài; thêm itemErrorMessages (chuyển từ QuizEditor)
 // 2026-12-23: saveQuiz và deleteQuiz trả 409 khi quiz được sửa ở nơi khác
 // 2026-12-23: thêm API quiz; completeLesson có thể trả 409
@@ -14,10 +15,13 @@
 import type {
   AuthResponse,
   CourseDetail,
-  CourseLearnerProgress,
+  CourseLearners,
   CourseSummary,
+  CourseWeakWords,
   DueCards,
   Language,
+  LearnerAttemptDetail,
+  LearnerProgress,
   LessonDetail,
   ManageDashboardStats,
   ManageLessonWords,
@@ -388,9 +392,24 @@ export const apiClient = {
     });
   },
 
-  getCourseLearners(courseId: string): Promise<CourseLearnerProgress[]> {
-    return requestJson<CourseLearnerProgress[]>(
-      `/api/manage/courses/${encodeURIComponent(courseId)}/learners`
+  // Class progress. 404 for someone who is not a learner of the course, and for an attempt that is not theirs.
+  getCourseLearners(courseId: string): Promise<CourseLearners> {
+    return requestJson<CourseLearners>(`/api/manage/courses/${encodeURIComponent(courseId)}/learners`);
+  },
+
+  getCourseWeakWords(courseId: string): Promise<CourseWeakWords> {
+    return requestJson<CourseWeakWords>(`/api/manage/courses/${encodeURIComponent(courseId)}/weak-words`);
+  },
+
+  getLearnerProgress(courseId: string, userId: string): Promise<LearnerProgress> {
+    return requestJson<LearnerProgress>(
+      `/api/manage/courses/${encodeURIComponent(courseId)}/learners/${encodeURIComponent(userId)}`
+    );
+  },
+
+  getLearnerAttempt(courseId: string, userId: string, attemptId: string): Promise<LearnerAttemptDetail> {
+    return requestJson<LearnerAttemptDetail>(
+      `/api/manage/courses/${encodeURIComponent(courseId)}/learners/${encodeURIComponent(userId)}/attempts/${encodeURIComponent(attemptId)}`
     );
   },
 

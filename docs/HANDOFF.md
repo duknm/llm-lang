@@ -1,6 +1,6 @@
 # Handoff: LLM (Last-minute Language Model)
 
-Cập nhật: 23/12/2026, sau giai đoạn 7B (từ của bài học, nhập CSV, tự sinh quiz).
+Cập nhật: 23/12/2026, sau giai đoạn 7C (trang gia sư).
 
 Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent. Thứ tự đọc tiếp theo: `AGENTS.md` → `CONTEXT.md` → `docs/CONVENTIONS.md`.
 
@@ -41,9 +41,9 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend) và PR #7 (giai đoạn 7A) đã merge vào `main`. Nhánh đang làm: `feat/lesson-words` (giai đoạn 7B, chưa commit).
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A) và PR #8 (giai đoạn 7B) đã merge vào `main`. Nhánh đang làm: `feat/tutor-page` (giai đoạn 7C, chưa commit).
 
-**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java...").
+**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python), icon `Code2`, vài placeholder ("Nhập môn Java...").
 
 **Quiz và tiến độ (giai đoạn 7A):**
 - Mỗi bài tối đa một quiz. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở trang Quản lý, nút "Quiz" của từng bài.
@@ -51,7 +51,7 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
 - Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409, người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
 - Trình soạn gửi lại `version` đã tải (`null` khi tạo mới). Quiz đã được sửa, tạo hoặc xóa ở nơi khác thì `PUT` trả 409, bản đang soạn vẫn còn trên màn hình. Hai thao tác lưu/xóa khóa chéo nhau (deadlock) thì backend tự lưu lại một lần rồi mới trả 409.
-- Xóa quiz thì xóa luôn các lần làm; tiến độ đã có thì giữ. Author và Admin cũng làm được quiz, lần làm được lưu: 7C cần lọc nếu không muốn tính.
+- Xóa quiz thì xóa luôn các lần làm; tiến độ đã có thì giữ. Author và Admin cũng làm được quiz và lần làm được lưu, nhưng trang gia sư chỉ tính người đã ghi danh, trừ chủ khóa.
 - Khóa cũ chưa có ngôn ngữ vẫn chạy; lần sửa kế tiếp bắt buộc chọn ngôn ngữ.
 
 **Từ của bài học và tự sinh quiz (giai đoạn 7B):**
@@ -63,7 +63,14 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Nút "Tạo câu hỏi từ danh sách từ" trong trình soạn quiz sinh 5 dạng câu ở frontend (`lib/quizGenerator.ts`) và thêm vào bản nháp. Từ nào có thể đúng thì không làm lựa chọn sai và không bị chấm sai. Từ thiếu phiên âm bị bỏ qua ở dạng nghe; nếu cả danh sách không có phiên âm thì vẫn sinh câu nghe, kèm cảnh báo không loại được từ đồng âm.
 - Câu nghe loại cả dạng chữ khi chỉ một dòng của nó đồng âm với đáp án (行 có cách đọc háng nên không đi cùng 航). So phiên âm bỏ qua `/ [ ] ˈ ˌ` và dấu chấm; ô ghi nhiều cách đọc tách bằng `/` hoặc `;`.
 - Câu gõ phiên âm nhận mọi cách ghép của từ 2 đến 4 âm tiết (dài hơn chỉ nhận dạng cách và dạng liền), tối đa 10 đáp án: vượt thì bớt các cách ghép một phần trước, vẫn vượt mới bỏ qua từ.
-- `QuizQuestion.WordText` là từ mà câu hỏi kiểm tra; `QuizAttemptAnswer.WordText` là bản chụp lúc nộp, để 7C biết người học sai từ nào.
+- `QuizQuestion.WordText` là từ mà câu hỏi kiểm tra; `QuizAttemptAnswer.WordText` là bản chụp lúc nộp, để trang gia sư biết người học sai từ nào.
+
+**Trang gia sư (giai đoạn 7C):**
+- Chỉ đọc, cho chủ khóa và Admin. Vào từ nút "Tiến độ lớp" của khóa ở trang Quản lý; danh sách người học đã chuyển hẳn từ đó sang đây. Trang: `/manage/courses/{id}/progress` (người học, từ lớp hay sai) và `/manage/courses/{id}/learners/{userId}` (các bài, mục còn yếu, lần làm; `?attempt=` mở một lần làm).
+- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`. Tất cả nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
+- Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
+- Số truy vấn mỗi API cố định: 8 / 4 / 13 / 5. Không cần migration hay index mới.
+- Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
 
 **Từ vựng và ôn tập (giai đoạn 6):**
 - Dữ liệu tham chiếu nạp mỗi lần khởi động, ở mọi môi trường: 2 ngôn ngữ (`zh`, `en`), bộ HSK 3.0 cấp 1. DB còn migration chưa áp thì bỏ qua cả dữ liệu tham chiếu lẫn tạo Admin đầu tiên, và log cảnh báo `Database has pending migrations`: bật `Database__AutoMigrate` hoặc chạy migration rồi khởi động lại. Nguồn, giấy phép, cách chọn âm: `backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md`.
@@ -88,20 +95,24 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Sau review 7B (23/12/2026, Postgres dev):** API bị làm chậm 10 giây: khi đang lưu từ, lưu quiz và xóa quiz, mọi ô nhập và nút đều khóa, gõ thêm, Esc và X đều không có tác dụng; gặp 409 thì mở khóa và còn nguyên bản nháp. Xóa bài cùng lúc tạo / sửa / xóa quiz và lưu từ (lần đầu và đã có danh sách): 200 lượt qua API và 20 lượt giữ sẵn lệnh xóa chưa commit, không có 500, lượt đến sau lệnh xóa nhận 404. Xóa khóa thử xong, mọi bảng giống hệt trước khi thử.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 7B.
+**Chạy thử thật giai đoạn 7C (23/12/2026, Postgres dev):** một khóa thử 3 bài (một bài không quiz), 3 người học: An làm lại tới khi đúng, Bình lần cuối vẫn sai, Chi chưa học; thêm lần làm của chính chủ khóa, một câu bị xóa, một câu sửa đáp án, một câu sửa đề, hai lần làm trùng `created_at`. Mọi số của 4 API khớp với SQL viết riêng bằng `DISTINCT ON`. Truy vấn "lần gần nhất" dịch thành `NOT EXISTS`, khớp `ORDER BY created_at DESC, id DESC` ở 300 quiz có lần làm trùng giờ; số truy vấn không đổi giữa lớp 3 người / 3 bài và 40 người / 12 bài. Quyền qua API: chủ khóa và Admin 200, Author khác và người học 403, chưa đăng nhập 401, id lạ 404. Trên trình duyệt: 375px không tràn ngang, mở và đóng lần làm bằng bàn phím, F5 giữ đúng chỗ, id lần làm lạ báo không tìm thấy và trang sau vẫn dùng được, tắt API khi đang xem thì dữ liệu còn nguyên và "Tải lại" phục hồi khi API bật lại. Xóa dữ liệu thử xong, mọi bảng giống hệt trước khi thử (so checksum).
+
+**Sau review 7C (23/12/2026, Postgres dev):** đóng một lần làm mở từ trong trang thì lùi lại lịch sử, nên xem bao nhiêu lần làm cũng chỉ cần bấm Back một lần là về Tiến độ lớp (đã thử 3 lần làm, có F5 ở giữa); mở thẳng bằng `?attempt=` thì đóng lại vẫn ở trang đó. Tên và tên bài dài 60 ký tự không khoảng trắng không tràn ở 375px và 700px. Lần làm 25 câu cuộn được bằng mũi tên, PageDown, End. Xóa bài rồi mở Tiến độ lớp ngay thì thấy số mới. Dữ liệu thử đã xóa, mọi bảng giống hệt trước khi thử.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md` và file này đã khớp với code sau giai đoạn 7C.
 
 **Build/test (23/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B |
-| --- | --- | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
-| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
-| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công |
-| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C |
+| --- | --- | --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
 ### Biến môi trường khi deploy API (Render)
 
@@ -136,7 +147,7 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 | 6 (xong) | Lõi từ vựng + FSRS: `Language`, `Word`, `WordList`, `ReviewCard`, `ReviewLog`, dữ liệu HSK 3.0 cấp 1, trang Ôn tập dùng `ts-fsrs` |
 | 7A (xong) | Quiz cuối bài học, tiến độ theo quiz, ngôn ngữ và nhãn kỳ thi của khóa học |
 | 7B (xong) | Danh sách từ của bài, nhập CSV, tự sinh quiz |
-| 7C | Trang gia sư |
+| 7C (xong) | Trang gia sư: tiến độ lớp, từ lớp hay sai, chi tiết từng người và từng lần làm |
 | 7D | CORS + deploy (Cloudflare Pages, Render, Neon) |
 | 8 | Nghĩa tiếng Việt cho từ vựng, giao diện mèo mun, Công khai / Riêng tư, chọn giản thể / phồn thể trong hồ sơ. Đề xuất: đưa từ của bài vào trang Ôn tập, làm cùng phần nghĩa tiếng Việt (cần `LessonWord.Id` ổn định, hiện mỗi lần lưu là chèn lại) |
 | 9 | Đủ 6 khóa (Trung: mới bắt đầu, HSK, TOCFL; Anh: mới bắt đầu, TOEIC, IELTS) + khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
@@ -153,7 +164,8 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 - `localStorage` đổi khóa sang `llm_*`: trình duyệt từng chạy bản cũ sẽ mất phiên đăng nhập và lựa chọn giao diện một lần.
 - API chưa có CORS. Khi tách frontend (Cloudflare Pages) và API (Render), cần cấu hình CORS với danh sách origin lấy từ biến môi trường.
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend mỏng:** 7 file, 134 ca (utils, HTTP client, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, vài luồng UI bằng `fetch` giả). Chưa có test cho hồ sơ, cấp quyền và phần lớn trang quản lý.
+- **Test frontend mỏng:** 8 file, 165 ca (utils, HTTP client, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, vài luồng UI bằng `fetch` giả). Chưa có test cho hồ sơ, cấp quyền và phần lớn trang quản lý.
+- **`npm test` in ra một vết lỗi React** (`Cannot read properties of null (reading 'slice')`): đến từ ca thẻ hỏng cố ý trong `review.test.tsx`, không phải lỗi thật.
 - **Nút nghe chỉ nhận giọng khớp đúng `ttsLocale`** của ngôn ngữ: máy chỉ có `en-GB` sẽ báo không có giọng `en-US`. Khi đó người học bấm "Hiện chữ" để làm câu nghe.
 - **Author xóa câu đúng lúc người học nộp bài** có thể gây deadlock và trả 500. Người học nộp lại được.
 - **Ký tự `\0` trong nội dung quiz do Author gửi** gây 500: PostgreSQL không lưu được, và validator chưa chặn ở các ô cũ của quiz: câu hỏi, chữ để đọc, lựa chọn, đáp án, giải thích. `WordText`, từ của bài và câu trả lời của người học thì đã chặn.
@@ -163,7 +175,11 @@ Render không công bố số proxy, nên **phải kiểm tra sau lần deploy �
 - **Phiên âm nên nhập cách từng âm tiết** ("bù kè qi"): "bù kèqi" không tự tách được thành "bù kè qi", nên câu gõ phiên âm sẽ không nhận cách viết đó.
 - **Yêu cầu lưu không có timeout ở frontend:** API nhận mà không trả lời thì cửa sổ soạn khóa tới khi trình duyệt tự ngắt, hoặc Author tải lại trang và mất bản nháp.
 - **Quiz bị xóa rồi tạo lại** đếm `version` lại từ 1. Tab còn mở bản cũ có thể trùng số: có câu cũ thì nhận 400, chỉ toàn câu mới thì lưu đè được.
-
+- **Trang gia sư gom câu không có `WordText` theo đề bài:** nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
+- **Từ đồng tự khác âm bị gộp ở trang gia sư** (行 xíng / háng), vì `WordText` chỉ lưu chữ.
+- **Từ còn yếu có thể ở lại mãi:** người đã đạt quiz thường không làm lại, nên từ sai ở lần gần nhất vẫn tính là yếu, kể cả khi Author đã xóa câu đó.
+- **Đổi thứ tự câu cũng bị coi là đã sửa** khi xem lại một lần làm (theo `QuizQuestion.UpdatedAt`): đáp án vẫn hiện, kèm cảnh báo. Muốn biết chắc đáp án lúc đó thì phải chụp lại khi nộp (cần migration, chỉ có tác dụng với lần làm mới). Thứ tự câu lúc làm bài cũng không được lưu.
+- **Vẫn có thể ghi nhầm "Đáp án đúng"** khi Author sửa đáp án đúng lúc hệ thống đang chấm bài, mà câu trả lời đúng (hoặc sai) với cả đáp án cũ lẫn mới: chấm lại không thấy khác. Rất hiếm; cũng chỉ hết khi chụp lại đáp án lúc nộp.
 - **EF InMemory khác Postgres:** không kiểm tra unique, `jsonb`, deadlock, và đọc `Word.Extra` khác Postgres. Hai lỗi của giai đoạn 6 chỉ lộ khi chạy thật; chưa có test tự động với Postgres.
 - **FSRS-6 đếm số ngày theo ngày UTC** (cách của `ts-fsrs`), tức đổi ngày lúc 7 giờ sáng giờ Việt Nam. Chỉ ảnh hưởng nhẹ tới độ dài khoảng ôn, không ảnh hưởng danh sách "hôm nay".
 - **Giới hạn 10 thẻ mới/ngày** là hằng số trong `ReviewService`, chưa cho người học tự chỉnh; bắt đầu hai bộ khác nhau đúng cùng lúc có thể vượt giới hạn.

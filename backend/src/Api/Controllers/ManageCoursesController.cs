@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm API tiến độ lớp: từ hay sai, chi tiết người học, chi tiết lần làm
 // 2026-12-23: thêm GET / PUT danh sách từ của bài học
 // 2026-12-23: thêm GET / PUT / DELETE quiz của bài học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -19,7 +20,8 @@ namespace Llm.Api.Controllers;
 [Authorize(Roles = Roles.Author + "," + Roles.Admin)]
 [Route("api/manage")]
 public class ManageCoursesController(
-    CourseManageService courses, LessonWordManageService words, QuizManageService quizzes) : ControllerBase
+    CourseManageService courses, CourseProgressService progress, LessonWordManageService words, QuizManageService quizzes)
+    : ControllerBase
 {
     [HttpGet("courses")]
     public Task<IReadOnlyList<CourseListItem>> List(CancellationToken ct) =>
@@ -30,8 +32,20 @@ public class ManageCoursesController(
         courses.GetAsync(id, ct);
 
     [HttpGet("courses/{id:guid}/learners")]
-    public Task<IReadOnlyList<CourseLearnerResponse>> Learners(Guid id, CancellationToken ct) =>
-        courses.GetLearnersAsync(id, ct);
+    public Task<CourseLearnersResponse> Learners(Guid id, CancellationToken ct) =>
+        progress.GetLearnersAsync(id, ct);
+
+    [HttpGet("courses/{id:guid}/weak-words")]
+    public Task<CourseWeakWordsResponse> WeakWords(Guid id, CancellationToken ct) =>
+        progress.GetWeakWordsAsync(id, ct);
+
+    [HttpGet("courses/{id:guid}/learners/{userId:guid}")]
+    public Task<LearnerProgressResponse> Learner(Guid id, Guid userId, CancellationToken ct) =>
+        progress.GetLearnerAsync(id, userId, ct);
+
+    [HttpGet("courses/{id:guid}/learners/{userId:guid}/attempts/{attemptId:guid}")]
+    public Task<LearnerAttemptResponse> Attempt(Guid id, Guid userId, Guid attemptId, CancellationToken ct) =>
+        progress.GetAttemptAsync(id, userId, attemptId, ct);
 
     [HttpPost("courses")]
     public async Task<ActionResult<CourseListItem>> Create(UpsertCourseRequest request, CancellationToken ct)

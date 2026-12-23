@@ -73,7 +73,7 @@ Application/
 ├── Abstractions/        # IAppDbContext, ICurrentUser
 ├── Common/              # Exceptions, PagedResult, PageQuery, ErrorMessages, Roles
 ├── Auth/                # AuthService, Dtos/, Validators/
-├── Courses/             # CourseService (đọc), CourseManageService (Author/Admin)
+├── Courses/             # CourseService (đọc), CourseManageService (Author/Admin), CourseProgressService (tiến độ lớp, chỉ đọc)
 ├── Lessons/
 ├── Quizzes/             # QuizService (làm bài), QuizManageService (soạn), QuizGrading (chấm)
 ├── Dashboard/           # ManageStatsService

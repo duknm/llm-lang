@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm route tiến độ lớp và tiến độ của một người học
 // 2026-12-23: bỏ prop future của BrowserRouter (React Router 7 đã bật mặc định)
 // 2026-12-23: thêm route /review
 // 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
@@ -17,6 +18,8 @@ import { CoursesPage } from '@/pages/CoursesPage';
 import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
 import { ManagePage } from '@/pages/ManagePage';
+import { ClassProgressPage } from '@/pages/ClassProgressPage';
+import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { ReviewPage } from '@/pages/ReviewPage';
@@ -91,6 +94,22 @@ export default function App() {
                   element={
                     <ProtectedRoute roles={['Author', 'Admin']}>
                       <ManagePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/manage/courses/:courseId/progress"
+                  element={
+                    <ProtectedRoute roles={['Author', 'Admin']}>
+                      <ClassProgressPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/manage/courses/:courseId/learners/:userId"
+                  element={
+                    <ProtectedRoute roles={['Author', 'Admin']}>
+                      <LearnerProgressPage />
                     </ProtectedRoute>
                   }
                 />

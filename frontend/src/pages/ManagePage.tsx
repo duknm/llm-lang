@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: sửa khóa học thì làm mới cả số liệu của trang gia sư
+// 2026-12-23: chuyển danh sách người học sang trang Tiến độ lớp, thay bằng nút mở trang đó
 // 2026-12-23: thêm nút mở trình soạn từ vựng của bài học
 // 2026-12-23: thêm ô ngôn ngữ và nhãn kỳ thi cho khóa học, nút mở trình soạn quiz của bài học
 // 2026-12-18: gỡ tab bài tập & test, upload .zip, kiểm tra lời giải mẫu, chọn bài tập cho bài học và bài nộp gần nhất của học viên
@@ -9,6 +11,7 @@
  * - Hỗ trợ tạo/sửa Khóa học, Chương, Bài học Markdown (kèm Live Preview), xuất bản Nháp <-> Công khai.
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -34,7 +37,6 @@ import {
   Card,
   Input,
   Modal,
-  ProgressBar,
   Select,
   Textarea,
 } from '@/components/ui/primitives';
@@ -115,16 +117,12 @@ export function ManagePage() {
     enabled: Boolean(selectedCourseId),
   });
 
-  const { data: courseLearners = [], isLoading: learnersLoading, error: learnersError } = useQuery({
-    queryKey: ['manage-course-learners', selectedCourseId],
-    queryFn: () => apiClient.getCourseLearners(selectedCourseId!),
-    enabled: Boolean(selectedCourseId),
-  });
-
   const refreshAll = () =>
     Promise.all(
-      ['manage-courses', 'manage-course-detail', 'manage-stats', 'courses', 'course', 'lesson']
-        .map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
+      [
+        'manage-courses', 'manage-course-detail', 'manage-stats', 'courses', 'course', 'lesson',
+        'manage-course-learners', 'manage-course-weak-words', 'manage-learner-progress', 'manage-learner-attempt',
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
     );
 
   // Course Mutations
@@ -438,13 +436,21 @@ export function ManagePage() {
               </Card>
             ) : (
               <Card className="p-5 sm:p-6 space-y-5">
-                <div className="pb-4 border-b border-slate-200 dark:border-slate-800">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                    Biên tập cấu trúc mục lục
+                <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      Biên tập cấu trúc mục lục
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5 break-words">
+                      {selectedCourse.title}
+                    </h2>
                   </div>
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                    {selectedCourse.title}
-                  </h2>
+                  <Link
+                    to={`/manage/courses/${selectedCourse.id}/progress`}
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  >
+                    <Users className="w-4 h-4" /> Tiến độ lớp
+                  </Link>
                 </div>
 
                 {/* Add Chapter Form */}
@@ -585,56 +591,6 @@ export function ManagePage() {
                       </div>
                     </div>
                   ))}
-                </div>
-
-                {/* Enrolled Learners Progress (F19) */}
-                <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                    Người học đã đăng ký khóa này ({courseLearners.length})
-                  </h3>
-
-                  {learnersLoading ? (
-                    <p role="status" className="text-xs text-slate-500">Đang tải danh sách học viên...</p>
-                  ) : learnersError ? (
-                    <p role="alert" className="text-xs text-slate-500">
-                      {getUserErrorMessage(
-                        learnersError,
-                        'Không tải được danh sách học viên.',
-                        'Tính năng theo dõi học viên đăng ký khóa đang chờ Backend triển khai.'
-                      )}
-                    </p>
-                  ) : courseLearners.length === 0 ? (
-                    <p className="text-xs text-slate-500">Chưa có người học nào đăng ký khóa học này.</p>
-                  ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
-                      {courseLearners.map((lr) => (
-                        <div
-                          key={lr.userId}
-                          className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                        >
-                          <div>
-                            <div className="font-semibold text-slate-900 dark:text-white">
-                              {lr.displayName}{' '}
-                              <span className="font-mono font-normal text-slate-400">({lr.email})</span>
-                            </div>
-                          </div>
-
-                          <div className="w-44 shrink-0 space-y-1">
-                            <div className="flex justify-between">
-                              <span className="text-slate-500">
-                                {lr.completedLessons}/{lr.totalLessons} bài
-                              </span>
-                              <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                                {lr.progressPercent}%
-                              </span>
-                            </div>
-                            <ProgressBar value={lr.progressPercent} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </Card>
             )}

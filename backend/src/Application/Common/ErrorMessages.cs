@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-23: thêm thông báo không tìm thấy người học của khóa, lần làm quiz
 // 2026-12-23: thêm thông báo hai nơi cùng sửa danh sách từ
 // 2026-12-23: thêm thông báo ngôn ngữ khóa học và quiz
 // 2026-12-23: thêm thông báo từ vựng và ôn tập
@@ -22,6 +23,8 @@ public static class ErrorMessages
     public const string CourseNotFound = "Không tìm thấy khóa học.";
     public const string CourseNotEnrolled = "Bạn cần đăng ký khóa học trước khi học bài này.";
     public const string LessonNotFound = "Không tìm thấy bài học.";
+    public const string LearnerNotFound = "Không tìm thấy người học này trong khóa học.";
+    public const string AttemptNotFound = "Không tìm thấy lần làm quiz này.";
 
     public const string LessonWordsEditConflict = "Danh sách từ vừa được sửa ở nơi khác. Vui lòng mở lại rồi lưu.";
 

@@ -23,6 +23,9 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Nhật ký ôn | `ReviewLog` | có | Mỗi lần ôn một dòng: mức đánh giá, thời điểm, trạng thái thẻ trước và sau. Chỉ thêm, không sửa: cần đủ lịch sử để tính lại lịch ôn khi đổi mô hình FSRS. |
 | Đăng ký khóa | `Enrollment` | có | Người học tham gia một khóa. |
 | Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. **Bài có quiz**: ghi khi đạt quiz. **Bài không có quiz**: người học tự đánh dấu (`POST /api/lessons/{id}/complete`). Đã xong thì không bị gỡ khi làm lại quiz bị trượt, hay khi quiz được sửa hoặc xóa. |
+| Lần làm gần nhất | `CourseProgressService.LatestOnly` | có | Lần làm mới nhất của **một người** ở **một quiz**. Hai lần trùng thời điểm thì `Id` lớn hơn là gần nhất, do DB so. |
+| Còn yếu | `WeakWords`, `WeakTotal` | có | Từ mà người học trả lời sai ở **lần làm gần nhất** của một quiz. Xét riêng từng quiz: sai ở một quiz là còn yếu, làm lại đúng quiz đó thì hết. Câu không có `WordText` gom theo đề bài và tính là **câu hỏi**, đếm riêng với từ. |
+| Người học của lớp | `ClassEnrollments` | có | Người có `Enrollment` ở khóa đó, trừ chủ khóa. Không xét role: Admin tự ghi danh cũng là người học của lớp. |
 | Người học | `Learner` | có | Role mặc định. Học viên **tự đăng ký** tài khoản. |
 | Tác giả | `Author` | có | Được Admin cấp quyền. Tạo và sửa khóa học **của chính mình**. |
 | Quản trị | `Admin` | có | Mọi quyền, kể cả sửa nội dung của người khác và cấp quyền Author. |
@@ -50,4 +53,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Sửa danh sách từ không đổi quiz đã tạo.** Câu sinh ra là câu hỏi độc lập, `WordText` là chữ chép lại, không phải khóa ngoại. Muốn quiz theo từ mới thì sinh lại hoặc sửa tay.
 - **Không trả đáp án trước khi nộp.** `GET /api/lessons/{id}/quiz` không có `answers`, `explanation` và `wordText` (từ được kiểm tra thường chính là đáp án). `audioText` buộc phải có vì trình duyệt tự đọc.
 - **Hai loại câu so khớp khác nhau** (`QuizGrading`): `SingleChoice` so chính xác, phân biệt hoa thường; `TypedAnswer` bỏ qua hoa thường, khoảng trắng thừa, kiểu dấu nháy (`‘` `’` `＇` như `'`) và ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF; **giữ** U+200C, U+200D vì có ngôn ngữ cần), nhưng **vẫn tính dấu thanh** (`ni hao` khác `nǐ hǎo`).
+- **Mọi số liệu quiz của một lớp phải bắt đầu từ `CourseProgressService.ClassAttempts`** (đúng khóa, đã ghi danh, không phải chủ khóa). Truy vấn thẳng `QuizAttempts` sẽ lẫn lần làm thử của Author/Admin.
+- **Chọn hay sắp "lần làm gần nhất" trong DB**, theo `created_at DESC, id DESC`, không sắp lại ở C# hay frontend.
+- **Không gọi đáp án của câu hỏi hiện tại là "đáp án đúng" của một lần làm cũ** khi chưa xét `QuestionState`: lần làm chỉ chụp lại đề bài và từ, không chụp đáp án.
 - **Gemini API (nếu có) chỉ gọi từ backend.** Key không bao giờ ra frontend.
