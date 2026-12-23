@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: test dòng ghi công nói rõ dữ liệu đã chỉnh sửa và có link chi tiết nguồn
+// 2026-12-24: thêm test thiếu nghĩa tiếng Việt và dòng ghi công
 // 2026-12-24: ca lỗi tải bộ từ dùng 429 (404 thì không có nút Tải lại)
 // 2026-12-23: thêm test đồng hồ thiết bị chạy chậm và lỗi bất ngờ khi lật, chấm thẻ
 // 2026-12-23: tạo file, luồng ôn tập với fetch giả và ts-fsrs thật
@@ -120,6 +122,32 @@ describe('review page', () => {
 
     expect(screen.getByText('yêu')).toBeInTheDocument();
     expect(screen.queryByText('to love')).not.toBeInTheDocument();
+  });
+
+  it.each([null, ''])('falls back to the English meanings when the Vietnamese one is %j', async (meaningVi) => {
+    const { user } = await openSession([newCard('c1', { meaningVi, meaningsEn: ['to love', 'affection'] })]);
+
+    await user.click(await screen.findByRole('button', { name: 'Lật thẻ' }));
+
+    expect(screen.getByText('to love')).toBeInTheDocument();
+    expect(screen.getByText('affection')).toBeInTheDocument();
+  });
+
+  it('credits the sources of both meanings and links their license', async () => {
+    await openSession([newCard('c1')]);
+
+    const link = (name: string) => screen.getByRole('link', { name });
+    expect(link('CVDICT')).toHaveAttribute('href', 'https://github.com/ph0ngp/CVDICT');
+    expect(link('CC-CEDICT')).toHaveAttribute('href', 'https://www.mdbg.net/chinese/dictionary?page=cc-cedict');
+    expect(link('CC BY-SA 4.0')).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/4.0/');
+    expect(link('Chi tiết nguồn')).toHaveAttribute(
+      'href',
+      'https://github.com/duknm/llm-lang/blob/main/backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md'
+    );
+    expect(link('CVDICT').parentElement).toHaveTextContent(
+      'Nghĩa tiếng Việt do LLMoon biên soạn với AI hỗ trợ, tham khảo CVDICT của Phong Phan. ' +
+        'Chữ, pinyin và nghĩa tiếng Anh từ CC-CEDICT, đã chọn lọc và chỉnh sửa. Giấy phép: CC BY-SA 4.0. Chi tiết nguồn.'
+    );
   });
 
   it('sends the state computed by ts-fsrs and finishes when no card is left today', async () => {

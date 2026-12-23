@@ -13,7 +13,7 @@ Sau mở rộng lên 15–20 ngôn ngữ. Ngôn ngữ là dữ liệu trong bả
 
 **Vai trò:** học viên tự đăng ký (Learner); Author tạo khóa học và đặt Công khai / Riêng tư; Admin quản trị và cấp quyền Author.
 
-> Dự án được chuyển từ một web dạy code cũ sang học ngoại ngữ. Code hiện tại vẫn còn phần cũ; lộ trình chuyển đổi nằm trong [docs/HANDOFF.md](docs/HANDOFF.md).
+> Dự án được chuyển từ một web dạy code cũ sang học ngoại ngữ. Phần chấm code đã gỡ hết, chỉ còn khóa học mẫu ở môi trường Development có nội dung lập trình; lộ trình nằm trong [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Stack
 
@@ -86,7 +86,7 @@ Dừng API đang chạy bằng `dotnet run` trước khi build backend, vì ti�
 
 ## Ghi công
 
-- Từ vựng HSK 3.0 cấp 1: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) (MIT); nghĩa tiếng Anh từ [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0).
+- Từ vựng HSK 3.0 cấp 1: [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) (MIT); nghĩa tiếng Anh từ [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0); nghĩa tiếng Việt tự soạn với AI hỗ trợ, tham khảo [CVDICT](https://github.com/ph0ngp/CVDICT) của Phong Phan (CC BY-SA 4.0).
 - Lịch ôn: [`ts-fsrs`](https://github.com/open-spaced-repetition/ts-fsrs) (MIT) và phụ thuộc `@open-spaced-repetition/srs-kit` (BSD-3-Clause).
 
 Chi tiết và các thay đổi so với nguồn: [ATTRIBUTION.md](backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md).

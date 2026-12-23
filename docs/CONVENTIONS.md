@@ -216,8 +216,9 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 | Nguồn | JSON nhúng trong `Infrastructure/Persistence/ReferenceData/` | `Persistence/Seed/SeedData.cs` |
 | Nạp | `ReferenceDataLoader`, mỗi lần khởi động, chạy lại không nhân đôi | `DbSeeder`, chỉ khi DB chưa có user |
 
-- Thêm bộ từ: thêm một file JSON cùng dạng `hsk3-2026-1.json`, không sửa code. Ghi nguồn và giấy phép vào `ATTRIBUTION.md`.
-- Loader không xóa dòng và không ghi đè `MeaningVi`, `Language.IsActive`. Đổi `Text`, `Reading` hay `TextAlt` trong file tạo ra `Word` **mới**; từ cũ và thẻ của nó vẫn còn, nên cần migration dữ liệu.
+- Thêm bộ từ: thêm một file JSON cùng dạng `hsk3-2026-1.json`, không sửa code. Ghi nguồn và giấy phép vào `ATTRIBUTION.md`. **Mọi file JSON trong thư mục này đều bị coi là bộ từ** (trừ `languages.json`), nên file soạn nghĩa nằm ở `scripts/`.
+- Sửa nghĩa tiếng Việt: sửa `scripts/hsk3-2026-1.vi.tsv` rồi chạy `node scripts/build-hsk-word-list.mjs`.
+- Loader không xóa dòng và không ghi đè `Language.IsActive`. `MeaningVi` thì ghi đè khi file có nghĩa, giữ giá trị trong DB khi file không có; nhiều bộ chung một từ thì lấy nghĩa đầu tiên theo thứ tự mã bộ từ. Đổi `Text`, `Reading` hay `TextAlt` trong file tạo ra `Word` **mới**; từ cũ và thẻ của nó vẫn còn, nên cần migration dữ liệu.
 
 ### 3.10 Cấu hình và bí mật
 
@@ -289,7 +290,7 @@ frontend/src/
 | Loại | Ở đâu | Ai | Test gì |
 | --- | --- | --- | --- |
 | Unit (xUnit) | `backend/tests/Application.Tests` | Đức | Service với EF InMemory: `EnsureCanEdit`, tính % tiến độ, khóa tuần tự, thống kê quản lý |
-| Script (`node --test`) | `scripts/*.test.mjs` | Đức | Chuyển đổi dữ liệu HSK: chọn âm, `textAlt`, file đã sinh |
+| Script (`node --test`) | `scripts/*.test.mjs` | Đức | Chuyển đổi dữ liệu HSK: chọn âm, `textAlt`, gộp nghĩa tiếng Việt, file đã sinh |
 | Frontend (Vitest) | `frontend/src/test` | Đức | HTTP client và vài luồng UI chính, gọi API bằng `fetch` giả (`src/test/fakeApi.ts`) |
 
 Tên test mô tả hành vi: `Complete_MarksFirstLessonDone_AndUnlocksNext_WhenSequentialLock`.

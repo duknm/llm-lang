@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 24/12/2026, sau khi deploy (giai đoạn 7D) và giai đoạn 8A (giao diện mèo mun, tên LLMoon).
+Cập nhật: 24/12/2026, sau giai đoạn 8B1 (nghĩa tiếng Việt cho 294 từ HSK 1). Giai đoạn 8A đã lên web thật.
 
 Web: https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com
 
@@ -42,10 +42,11 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 | D19 | **Từ của bài (`LessonWord`) tách khỏi kho `Word` dùng chung.** Author tự soạn từ cho bài của mình, không sửa được kho; không liên kết giữa hai bảng |
 | D20 | **Tên hiển thị là LLMoon**, đầy đủ "LLMoon — Last-minute Language Moon" (Moon, không phải Model). Đổi ngày 24/12/2026. **Tên kỹ thuật giữ nguyên:** repo `llm-lang`, namespace `Llm.*`, package `llm-frontend`, JWT Issuer/Audience `llm`, sự kiện `llm:*`, tiền tố `llm_*` trong localStorage, compose `llm-dev`, DB `llm` |
 | D21 | **Giao diện mèo mun với trăng khuyết**, màu nhấn hổ phách, **nền tối mặc định**. Chỉ lưu lựa chọn nền khi người dùng bấm nút. Màu khai báo theo vai trò ở một nơi (`docs/CONVENTIONS.md` mục 4.2) |
+| D22 | **Nghĩa tiếng Việt của kho `Word` soạn trong repo**, ở `scripts/hsk3-2026-1.vi.tsv`, là nguồn duy nhất: không có trang sửa, không gọi API dịch. Script gộp vào JSON, API ghi đè `MeaningVi` trong DB mỗi lần khởi động (nguồn trống thì giữ). Nghĩa tự viết với AI hỗ trợ, tham khảo CVDICT (CC BY-SA 4.0) |
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C) và PR #10 (giai đoạn 7D) đã merge vào `main`. Nhánh đang làm: `feat/black-cat-theme` (giai đoạn 8A, chưa commit).
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C), PR #10 (giai đoạn 7D) và PR #11 (giai đoạn 8A) đã merge vào `main`; PR #11 đã lên web thật ngày 24/12/2026. Nhánh đang làm: `feat/vietnamese-meanings` (giai đoạn 8B1).
 
 **Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python).
 
@@ -95,7 +96,8 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Từ vựng và ôn tập (giai đoạn 6):**
 - Dữ liệu tham chiếu nạp mỗi lần khởi động, ở mọi môi trường: 2 ngôn ngữ (`zh`, `en`), bộ HSK 3.0 cấp 1. DB còn migration chưa áp thì bỏ qua cả dữ liệu tham chiếu lẫn tạo Admin đầu tiên, và log cảnh báo `Database has pending migrations`: bật `Database__AutoMigrate` hoặc chạy migration rồi khởi động lại. Nguồn, giấy phép, cách chọn âm: `backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md`.
-- `MeaningVi` của mọi từ đang trống; giao diện hiện nghĩa tiếng Anh từ CC-CEDICT.
+- Cả 294 từ có nghĩa tiếng Việt (giai đoạn 8B1). Trang Ôn tập hiện nghĩa Việt, từ nào thiếu thì hiện nghĩa tiếng Anh từ CC-CEDICT.
+- Sửa nghĩa: sửa `scripts/hsk3-2026-1.vi.tsv`, chạy `node scripts/build-hsk-word-list.mjs` (cần mạng), rồi deploy; API ghi nghĩa mới vào DB lúc khởi động. Script dừng và liệt kê mọi lỗi khi thiếu, thừa, trùng dòng, sai pinyin, nghĩa rỗng, quá 80 ký tự, có khoảng trắng thừa ở đầu, cuối cột hoặc có ký tự điều khiển.
 - API: `GET /api/languages`, `GET /api/word-lists`, `POST /api/word-lists/{id}/start`, `GET /api/review-cards/due`, `POST /api/review-cards/{id}/reviews`. Thẻ của người khác luôn trả 404, kể cả với Admin; gửi lại một lần ôn đã lưu trả 409.
 - Thẻ đang học (1, 10 phút) hiện khi tới giờ hoặc còn dưới 20 phút; thẻ ôn hiện bất cứ lúc nào trong ngày đến hạn.
 
@@ -126,20 +128,22 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Chạy thử thật giai đoạn 8A (24/12/2026, Postgres dev, bản build):** mọi trang ở hai nền, 375px và 1280px: không tràn ngang, không lỗi console. CSS và JS bị làm chậm vài giây: màn hình đúng màu nền từ lần vẽ đầu, ở cả hai lựa chọn. Chặn `localStorage`, hoặc giả lỗi đầy bộ nhớ khi ghi: đăng nhập, mở trang Quản lý, đăng xuất được. Dòng báo chờ ở 320px và 375px, cả khi đang mở cửa sổ soạn quiz: không đè header và hộp thoại. Đi bằng phím Tab ở menu, bảng, các cửa sổ soạn và lần làm bài: viền focus thấy được ở mọi điểm dừng. Dữ liệu thử đã xóa.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 8A.
+**Chạy thử thật giai đoạn 8B1 (24/12/2026, Postgres dev có dữ liệu cũ):** trước đó 0/294 từ có nghĩa. Khởi động lần một log ghi 294 dòng, chỉ `meaning_vi` và `updated_at` của `words` đổi; lần hai không ghi gì, mọi bảng giống hệt (so checksum). Sau review sửa 11 nghĩa: lần một ghi đúng 11 dòng, lần hai không ghi gì. 70 thẻ và 7 log ôn giữ nguyên. Trên trình duyệt: `/review` ở hai nền, 375px và 1280px hiện nghĩa tiếng Việt và dòng ghi công, không tràn ngang, không lỗi console. Tài khoản thử đã xóa.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 8B1.
 
 **Build/test (23–24/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) |
-| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) |
-| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
-| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning |
+| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) |
+| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
 ### Deploy
 
@@ -157,9 +161,10 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 | 7A (xong) | Quiz cuối bài học, tiến độ theo quiz, ngôn ngữ và nhãn kỳ thi của khóa học |
 | 7B (xong) | Danh sách từ của bài, nhập CSV, tự sinh quiz |
 | 7C (xong) | Trang gia sư: tiến độ lớp, từ lớp hay sai, chi tiết từng người và từng lần làm |
-| 7D (xong, đã deploy 24/12/2026) | CORS, chịu được API và DB ngủ, Docker, `docs/DEPLOY.md`. Còn hai điều chưa biết, xem mục 5 |
-| 8A (code xong, chờ commit) | Giao diện mèo mun, nền tối mặc định, tên LLMoon, ghi kết quả deploy |
-| 8B | Nghĩa tiếng Việt cho từ vựng; đưa từ của bài vào trang Ôn tập (cần `LessonWord.Id` ổn định, hiện mỗi lần lưu là chèn lại) |
+| 7D (xong, đã deploy 24/12/2026) | CORS, chịu được API và DB ngủ, Docker, `docs/DEPLOY.md`. Còn một điều chưa biết, xem mục 5 |
+| 8A (xong, đã lên web 24/12/2026) | Giao diện mèo mun, nền tối mặc định, tên LLMoon, ghi kết quả deploy |
+| 8B1 (code xong) | Nghĩa tiếng Việt cho 294 từ HSK 1 |
+| 8B2 | Đưa từ của bài vào trang Ôn tập (cần `LessonWord.Id` ổn định, hiện mỗi lần lưu là chèn lại) |
 | 8C | Công khai / Riêng tư cho khóa học |
 | 8D | Chọn giản thể / phồn thể trong hồ sơ |
 | 9 | Đủ 6 khóa (Trung: mới bắt đầu, HSK, TOCFL; Anh: mới bắt đầu, TOEIC, IELTS) + khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
@@ -173,10 +178,11 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 - **DB dev `llm`** được seed trước giai đoạn 5 nên vẫn giữ email cũ của 2 Learner mẫu; seed chỉ chạy trên DB trống.
 - **`UserSecretsId`** đổi thành `llm-api-dev`: user-secrets đặt trước đây (`codeforge-api-dev`) không còn được đọc. Đặt lại, hoặc nạp `.env` bằng `set -a; . ./.env; set +a` trước `dotnet run`.
 - **Docker cũ:** container `codeforge-dev-postgres-1` (đã dừng) và volume `codeforge-dev_pgdata` vẫn còn trên máy dev; không còn dùng, tự xóa khi chắc không cần (`docker rm`, `docker volume rm`).
-- **Chưa biết trên web thật:** trang hiện gì khi API đang ngủ (Render giữ request chờ, hay trả ngay 502/503 không có header CORS; trường hợp sau thì phải chỉnh cách thử lại ở frontend); và người ở mạng khác có đăng nhập được khi một người đang bị chặn không. Cách kiểm tra: `docs/DEPLOY.md` mục 5 và 6, ghi kết quả vào đây.
+- **Chưa biết trên web thật:** người ở mạng khác (vd 4G) có đăng nhập được khi một máy đang bị chặn không. Cách kiểm tra: `docs/DEPLOY.md` mục 6, ghi kết quả vào đây.
+- **API ngủ:** đã dùng được trên web thật, chưa đo tab Network nên chưa biết Render giữ request hay trả 502/503.
 - **Chưa xem màu thanh trình duyệt (`theme-color`) trên điện thoại thật.**
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend dùng `fetch` giả:** 12 file, 257 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi). Hồ sơ, cấp quyền và trang quản lý mới có test cho các ca lỗi, chưa có cho luồng chạy đúng.
+- **Test frontend dùng `fetch` giả:** 12 file, 260 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi). Hồ sơ, cấp quyền và trang quản lý mới có test cho các ca lỗi, chưa có cho luồng chạy đúng.
 - **Chưa có Content-Security-Policy** trong khi JWT nằm ở `localStorage`: script lạ chạy được trên trang là đọc được token.
 - **Chỉ đăng nhập và đăng ký có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
 - **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại.
@@ -200,11 +206,12 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 - **FSRS-6 đếm số ngày theo ngày UTC** (cách của `ts-fsrs`), tức đổi ngày lúc 7 giờ sáng giờ Việt Nam. Chỉ ảnh hưởng nhẹ tới độ dài khoảng ôn, không ảnh hưởng danh sách "hôm nay".
 - **Giới hạn 10 thẻ mới/ngày** là hằng số trong `ReviewService`, chưa cho người học tự chỉnh; bắt đầu hai bộ khác nhau đúng cùng lúc có thể vượt giới hạn.
 - **Giới hạn 10 thẻ mới/ngày và kiểm tra trạng thái FSRS chỉ chặn lỗi, không chặn gian lận:** người gọi API trực tiếp vẫn tự gửi được `dayStart` hay trạng thái thẻ lạ cho chính mình. Chỉ ảnh hưởng thẻ của họ, không ảnh hưởng người khác.
-- **Khi bổ sung `MeaningVi`:** 喂 (`wèi`) cần có nghĩa "alo" (nghe điện thoại), không chỉ dịch theo nghĩa tiếng Anh của nguồn.
+- **`addMeanings` tra nghĩa theo chữ.** Thêm bộ từ có một chữ hai âm (vd 还 `hái` / `huán`) thì phải đổi sang tra theo chữ + pinyin.
+- **Nghĩa tiếng Việt chưa được người biết tiếng Trung đọc lại.** Nghĩa do AI hỗ trợ soạn; thấy sai thì sửa trong `scripts/hsk3-2026-1.vi.tsv`.
 - **Danh sách HSK 1 của nguồn có 294 mục**, đề cương thường được nhắc với 300 từ. Chưa đối chiếu với văn bản chính thức.
 - **DB dev `llm`** có thêm 2 tài khoản thử `gd6-learner-a@example.com`, `gd6-learner-b@example.com` cùng thẻ của chúng.
 - **`npm audit` còn 4 mức low**, cùng một gốc `katex` 0.16 (GHSA-238p-pmpm-9mq7): `katex`, `rehype-katex`, `remark-math`, `micromark-extension-math`. Chỉ khai thác được khi trang đã bị prototype pollution từ lỗi khác. Bản vá là `katex` >= 0.18.2, nhưng `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16`. Nâng khi hai gói này hỗ trợ bản mới; không chạy `npm audit fix --force`.
-- CI chưa chạy test của `scripts/`.
+- **CI chưa chạy test của `scripts/`**, nên sửa `.tsv` mà quên chạy script thì chỉ phát hiện khi chạy `node --test scripts/*.test.mjs` ở máy.
 - **9 chỗ đặt `Button` bên trong `Link`** (có từ trước 8A): hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage` (2), `LessonPage` (2), `ProfilePage`.
 - **Trang Quản lý có thể hiện hai hộp thoại cùng lúc** (có từ trước 8A): bấm "Sửa" bài học khi mạng chậm rồi mở hộp thoại khác, thì hộp thoại bài học vẫn mở ra khi tải xong (`openEditLessonModal` trong `ManagePage.tsx`).
 

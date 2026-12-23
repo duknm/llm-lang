@@ -46,6 +46,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Giờ trong DB luôn là UTC**, kể cả hạn ôn của FSRS. Frontend đổi sang giờ địa phương khi hiển thị.
 - **"Hôm nay" là ngày địa phương của người học.** Frontend gửi mốc đầu ngày / cuối ngày dạng UTC (`localDay`), backend kiểm tra mốc trong khoảng 25 giờ (cộng 1 phút lệch đồng hồ). Không dùng nửa đêm UTC, không lưu múi giờ.
 - **Lịch ôn đang dùng mô hình FSRS-6.** Đổi sang FSRS-7 phải chạy lại toàn bộ `ReviewLog`, không chỉ đổi `version` trong `frontend/src/lib/fsrs.ts`.
+- **Không sửa `Word.MeaningVi` thẳng trong DB.** Nguồn là `scripts/hsk3-2026-1.vi.tsv`; lần khởi động sau, `ReferenceDataLoader` ghi đè theo nguồn. `LessonWord.MeaningVi` thì khác: Author sửa trên web, loader không đụng.
 - **Không đọc `Word.Extra.<trường>` trong truy vấn EF.** Trên PostgreSQL nó âm thầm trả `null`, còn EF InMemory trong test lại trả đúng. Lấy cả cột `Extra` rồi đọc ở C# (xem `ReviewService.MeaningsOf`).
 - **Khóa `Draft` / Riêng tư không hiện với người không có quyền**, kể cả khi gọi thẳng API bằng slug: trả 404, không trả 403.
 - **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.

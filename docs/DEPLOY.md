@@ -34,7 +34,7 @@ Tạo **Web Service** từ repo này:
 | Dockerfile Path | để mặc định (`Dockerfile` trong Root Directory) |
 | Instance Type | Free |
 | Health Check Path | `/health` |
-| Auto-Deploy | **After CI Checks Pass** (kiểm tra lại tên tùy chọn) |
+| Auto-Deploy | **After CI Checks Pass** |
 
 - `/health` không đụng DB. Render gọi nó liên tục, nên nếu có truy vấn thì Neon không bao giờ ngủ và sẽ hết giờ compute miễn phí.
 - Chỉ sửa frontend thì Render không deploy lại, **vì Root Directory là `backend`**: Render chỉ tự deploy khi commit có đổi file trong thư mục đó. Việc này không liên quan tới CI.
@@ -110,7 +110,10 @@ Kết quả trên web thật ngày 24/12/2026:
 | `X-Frame-Options`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` trên Pages | Đạt |
 | F5 ở `/courses` | Đạt |
 | Rate limit đăng nhập với `Proxy__ForwardLimit=3` | Đạt, số đo ở [mục 6](#6-số-proxy-trước-api) |
-| Trang hiện gì khi API đang ngủ (bước 7) | **Chưa biết** |
+| Trang hiện gì khi API đang ngủ (bước 7) | Đạt: sau hơn 15 phút không dùng, trang hiện "Máy chủ đang khởi động, có thể mất khoảng 1 phút", chờ khoảng 1 phút rồi chạy bình thường. Chưa đo tab Network nên không kết luận Render giữ request hay trả 502/503 |
+| Trang Ôn tập | Đạt |
+| Xóa `Bootstrap__AdminPassword` trên Render | Đã xóa |
+| Auto-Deploy trên Render | Đã là "After CI Checks Pass" |
 | Người ở mạng khác có đăng nhập được khi một người đang bị chặn không | **Chưa biết** |
 
 Các bước, làm lại sau mỗi lần đổi hạ tầng:
@@ -130,7 +133,7 @@ Các bước, làm lại sau mỗi lần đổi hạ tầng:
    - *Giữ request chờ rồi trả 200:* đúng như code đang giả định. Trang hiện "Máy chủ đang khởi động" rồi tự chạy tiếp.
    - *Trả ngay 502/503 không có header CORS:* trình duyệt chỉ báo lỗi mạng, người dùng thấy "Không kết nối được máy chủ" và phải bấm "Thử lại". Khi đó cần chỉnh cách thử lại ở frontend.
 
-   **Ghi kết quả vào `docs/HANDOFF.md`**, mục 5.
+   Ghi kết quả vào bảng ở đầu mục này.
 
 ## 6. Số proxy trước API
 
