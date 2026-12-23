@@ -1,4 +1,4 @@
-# Frontend của LLM
+# Frontend của LLMoon
 
 React + Vite + TypeScript + Tailwind CSS + TanStack Query. Giới thiệu dự án và cách chạy cả hệ thống: xem [README gốc](../README.md).
 

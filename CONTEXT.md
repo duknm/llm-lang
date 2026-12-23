@@ -1,5 +1,7 @@
 # Thuật ngữ và bẫy của dự án
 
+Tên hiển thị của web là **LLMoon**, tên đầy đủ "LLMoon — Last-minute Language Moon". Tên kỹ thuật vẫn là `llm` (D20 trong `docs/HANDOFF.md`).
+
 Dùng đúng các tên dưới đây trong code, test và tài liệu. Muốn đổi tên một khái niệm thì sửa file này trước.
 
 Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã chốt nhưng chưa code.

@@ -1,4 +1,4 @@
-# LLM (Last-minute Language Model)
+# LLMoon (Last-minute Language Moon)
 
 Web học ngoại ngữ miễn phí, giao diện chủ đề mèo mun. Người học học theo khóa học → chương → bài học, làm quiz cuối mỗi bài và ôn từ vựng bằng flashcard lặp lại ngắt quãng (FSRS). Học được cả giao tiếp lẫn luyện thi.
 

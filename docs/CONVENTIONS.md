@@ -267,7 +267,12 @@ frontend/src/
 - **Form:** `react-hook-form` + `zod` (đi kèm shadcn Form). Quy tắc validate giống phía backend.
 - **Phân quyền ở giao diện:** `<RequireAuth roles={['Author', 'Admin']}>` bọc các route quản lý. Đây chỉ là để ẩn hiện; backend vẫn phải tự kiểm tra quyền.
 - **Markdown:** `react-markdown` + `remark-gfm`. **Không bật `rehype-raw`** (cho chạy HTML thô = lỗ hổng XSS).
-- **Token:** lưu `localStorage` trong MVP. Chấp nhận được vì đã chặn HTML thô ở trên.
+- **Token:** lưu `localStorage` trong MVP. Chấp nhận được vì đã chặn HTML thô ở trên. Trình duyệt chặn `localStorage` hoặc `localStorage` đầy thì token chỉ giữ trong tab, tải lại trang là mất và phải đăng nhập lại.
+- **Màu theo vai trò:** bảng màu khai báo một nơi trong `tailwind.config.js`, mỗi vai trò tự có giá trị cho nền sáng và nền tối. Trang chỉ viết `bg-surface`, `text-ink-muted`, `border-line`..., không viết cặp `dark:` và không dùng màu mặc định của Tailwind. Màu mặc định đã bị gỡ khỏi cấu hình: viết nhầm thì phần tử **mất màu mà build, lint và test không báo**. Thiếu màu thì thêm vai trò mới, đủ hai giá trị, chữ đạt tương phản 4.5:1 ở cả hai nền.
+  - `accent` là nền nút chính, chữ trên đó là `on-accent`; link, icon và viền focus dùng `accent-text`.
+  - `success` / `danger` / `warning` / `info` có thêm `-soft` (nền nhạt), `-fill` (nền nút, chữ trắng) và `-line` (viền, trừ `info`).
+- **Không báo nghĩa chỉ bằng màu:** câu báo đúng, lỗi, cảnh báo dùng `StatusText` (có icon riêng). Nhãn tự viết thì phải có icon hoặc chữ nói rõ.
+- **Viền focus** có một quy tắc chung trong `index.css`. Không tự thêm `focus:outline-none` hay `focus:ring-*`. Trong khung cuộn thì chừa chỗ cho viền bằng `scroll-p-*`.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.
 - **Biến môi trường:** chỉ `VITE_API_BASE_URL`. Không đưa bí mật nào vào frontend.
 

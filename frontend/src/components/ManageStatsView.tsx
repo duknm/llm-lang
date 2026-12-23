@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò; câu báo không có số liệu dễ hiểu hơn
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ thẻ bài tập, tỉ lệ AC, phân bố verdict / ngôn ngữ và bảng thống kê theo bài tập
 
@@ -22,21 +23,21 @@ export function ManageStatsView() {
         query={query}
         loading="Đang tổng hợp dữ liệu thống kê..."
         fallback="Không tải được dữ liệu thống kê."
-        notFound="API thống kê quản trị đang chờ Backend triển khai."
+        notFound="Không tìm thấy số liệu thống kê. Vui lòng thử lại sau."
       />
       {stats && (
         <div className="grid sm:grid-cols-2 gap-4">
           <Card className="p-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
               <span>Khóa học &amp; Bài giảng</span>
-              <BookOpen className="w-4 h-4 text-indigo-500" />
+              <BookOpen className="w-4 h-4 text-accent-text" />
             </div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            <div className="text-2xl font-extrabold text-ink">
               {stats.publishedCourses + stats.draftCourses}{' '}
-              <span className="text-xs font-medium text-slate-500">khóa</span>
+              <span className="text-xs font-medium text-ink-muted">khóa</span>
             </div>
-            <div className="text-xs text-slate-500">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div className="text-xs text-ink-muted">
+              <span className="text-success font-semibold">
                 {stats.publishedCourses} xuất bản
               </span>{' '}
               · {stats.draftCourses} bản nháp · {stats.totalLessons} bài học
@@ -44,14 +45,14 @@ export function ManageStatsView() {
           </Card>
 
           <Card className="p-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
               <span>{stats.scope === 'all' ? 'Tài khoản hệ thống' : 'Học viên tham gia'}</span>
-              <Users className="w-4 h-4 text-purple-500" />
+              <Users className="w-4 h-4 text-info" />
             </div>
-            <div className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            <div className="text-2xl font-extrabold text-ink">
               {stats.scope === 'all' ? stats.totalUsers : stats.totalLearners}
             </div>
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-ink-muted">
               {stats.scope === 'all'
                 ? `${stats.totalLearners} người học · ${stats.totalAuthors} tác giả`
                 : 'Học viên đã đăng ký các khóa học của bạn'}

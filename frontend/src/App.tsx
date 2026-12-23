@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: trang 404 có mèo, màu theo vai trò
 // 2026-12-24: thao tác ghi khi mất mạng thì báo lỗi ngay (networkMode 'always')
 // 2026-12-23: thêm dòng báo máy chủ đang khởi động; không tự gửi lại request bị timeout
 // 2026-12-23: thêm route tiến độ lớp và tiến độ của một người học
@@ -13,6 +14,7 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { SlowRequestNotice } from '@/components/SlowRequestNotice';
+import { Cat } from '@/components/Cat';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -49,10 +51,11 @@ const queryClient = new QueryClient({
 function NotFoundPage() {
   return (
     <div className="max-w-md mx-auto my-20 px-4 text-center space-y-4">
-      <div className="text-5xl font-extrabold text-indigo-600">404</div>
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white">Trang không tồn tại</h1>
-      <p className="text-sm text-slate-500">Đường dẫn bạn truy cập không có trong hệ thống.</p>
-      <Link to="/">
+      <Cat pose="confused" className="mx-auto h-40 w-40" />
+      <div className="text-5xl font-extrabold text-accent-text">404</div>
+      <h1 className="text-xl font-bold text-ink">Trang không tồn tại</h1>
+      <p className="text-sm text-ink-muted">Đường dẫn bạn truy cập không có trong hệ thống.</p>
+      <Link to="/" className="inline-block">
         <Button>Về trang chủ</Button>
       </Link>
     </div>

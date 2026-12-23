@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: hàng nút của hộp thoại khóa học tự xuống dòng
+// 2026-12-24: màu theo vai trò, câu báo có icon, mèo khi chưa có khóa; placeholder và bài mẫu về ngoại ngữ
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; thêm nút Tải lại cho danh sách khóa và ngôn ngữ
 // 2026-12-24: khóa cửa sổ khóa, chương, bài khi đang lưu; lỗi hiện trong khung đỏ
 // 2026-12-24: mất phản hồi khi xuất bản, xóa, thêm chương, tạo bài thì tải lại rồi mới cho bấm tiếp
@@ -34,8 +36,10 @@ import { useAuth } from '@/context/AuthContext';
 import { LessonWordsEditor } from '@/components/LessonWordsEditor';
 import { ManageStatsView } from '@/components/ManageStatsView';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuizEditor } from '@/components/QuizEditor';
+import { StatusText } from '@/components/StatusText';
 import {
   Button,
   Card,
@@ -278,22 +282,22 @@ export function ManagePage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Khu quản lý nội dung</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <h1 className="text-2xl font-bold text-ink">Khu quản lý nội dung</h1>
+          <p className="text-sm text-ink-muted mt-1">
             {user?.role === 'Admin'
               ? 'Chế độ Quản trị (Admin): Bạn đang thấy và có quyền chỉnh sửa nội dung của mọi Tác giả.'
               : 'Chế độ Tác giả (Author): Quản lý các khóa học và bài giảng do bạn biên soạn.'}
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
+        <div className="inline-flex rounded-xl border border-line bg-surface p-1">
           <button
             type="button"
             onClick={() => setActiveTab('courses')}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
               activeTab === 'courses'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink-soft hover:bg-raised'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -304,8 +308,8 @@ export function ManagePage() {
             onClick={() => setActiveTab('stats')}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
               activeTab === 'stats'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                ? 'bg-accent text-on-accent'
+                : 'text-ink-soft hover:bg-raised'
             }`}
           >
             <BarChart3 className="w-4 h-4" />
@@ -319,11 +323,13 @@ export function ManagePage() {
           className={cn(
             'px-4 py-3 rounded-xl border text-sm flex items-center justify-between',
             feedback.isError
-              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
-              : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200'
+              ? 'bg-danger-soft border-danger-line text-danger'
+              : 'bg-success-soft border-success-line text-success'
           )}
         >
-          <span role={feedback.isError ? 'alert' : 'status'}>{feedback.text}</span>
+          <StatusText tone={feedback.isError ? 'danger' : 'success'} role={feedback.isError ? 'alert' : 'status'}>
+            {feedback.text}
+          </StatusText>
           <button onClick={() => setFeedback(null)} className="text-xs font-bold underline">
             Đóng
           </button>
@@ -338,7 +344,7 @@ export function ManagePage() {
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Danh sách khóa học</h2>
+              <h2 className="text-base font-bold text-ink">Danh sách khóa học</h2>
               <Button size="sm" onClick={openNewCourseModal}>
                 <Plus className="w-4 h-4" />
                 Tạo khóa học
@@ -352,9 +358,7 @@ export function ManagePage() {
                 fallback="Không tải được danh sách khóa học quản lý."
               />
               {courses && (courses.length === 0 ? (
-                <Card className="p-6 text-center text-xs text-slate-500">
-                  Chưa có khóa học nào. Bấm "Tạo khóa học" để bắt đầu.
-                </Card>
+                <EmptyCard pose="sleepy">Chưa có khóa học nào. Bấm "Tạo khóa học" để bắt đầu.</EmptyCard>
               ) : (
                 courses.map((c) => {
                 const selected = c.id === selectedCourseId;
@@ -364,8 +368,8 @@ export function ManagePage() {
                     onClick={() => setSelectedCourseId(c.id)}
                     className={`p-4 cursor-pointer transition-all ${
                       selected
-                        ? 'border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'border-accent-text ring-1 ring-accent-text'
+                        : 'hover:border-line-strong'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -373,8 +377,8 @@ export function ManagePage() {
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                             c.status === 'Published'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                              ? 'bg-success-soft text-success'
+                              : 'bg-warning-soft text-warning'
                           }`}
                         >
                           {c.status === 'Published' ? (
@@ -387,15 +391,15 @@ export function ManagePage() {
                             </>
                           )}
                         </span>
-                        <h3 className="font-bold text-slate-900 dark:text-white mt-1.5">{c.title}</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <h3 className="font-bold text-ink mt-1.5">{c.title}</h3>
+                        <p className="text-xs text-ink-muted mt-0.5">
                           /{c.slug} · {c.chapterCount} chương · {c.lessonCount} bài · Tác giả: {c.ownerName}
                         </p>
                       </div>
                     </div>
 
                     <div
-                      className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2"
+                      className="mt-3 pt-3 border-t border-line flex flex-wrap items-center gap-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <Button
@@ -414,7 +418,7 @@ export function ManagePage() {
                         size="sm"
                         aria-label={`Xóa khóa học ${c.title}`}
                         disabled={deleteCourseMut.isPending || publishCourseMut.isPending || isListUnconfirmed}
-                        className="text-rose-600 hover:text-rose-700"
+                        className="text-danger hover:text-danger"
                         onClick={() => {
                           if (window.confirm(`Xóa khóa học "${c.title}"?`)) {
                             deleteCourseMut.mutate(c.id);
@@ -440,24 +444,24 @@ export function ManagePage() {
                 fallback="Không thể tải nội dung khóa học."
               />
             ) : (
-              <Card className="p-12 text-center text-sm text-slate-500">
+              <Card className="p-12 text-center text-sm text-ink-muted">
                 Chọn một khóa học ở cột bên trái để biên tập Chương và Bài học Markdown.
               </Card>
             )}
             {selectedCourse && (
               <Card className="p-5 sm:p-6 space-y-5">
-                <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-end justify-between gap-3">
+                <div className="pb-4 border-b border-line flex flex-wrap items-end justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-accent-text">
                       Biên tập cấu trúc mục lục
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5 break-words">
+                    <h2 className="text-xl font-bold text-ink mt-0.5 break-words">
                       {selectedCourse.title}
                     </h2>
                   </div>
                   <Link
                     to={`/manage/courses/${selectedCourse.id}/progress`}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-medium text-ink-soft hover:bg-raised"
                   >
                     <Users className="w-4 h-4" /> Tiến độ lớp
                   </Link>
@@ -474,7 +478,7 @@ export function ManagePage() {
                   className="flex gap-2"
                 >
                   <Input
-                    placeholder="Tên chương mới (VD: Chương 4: Đệ quy & Quay lui)..."
+                    placeholder="Tên chương mới (VD: Chương 1: Chào hỏi)..."
                     value={newChapterTitle}
                     onChange={(e) => setNewChapterTitle(e.target.value)}
                   />
@@ -491,10 +495,10 @@ export function ManagePage() {
                   {selectedCourse.chapters.map((ch) => (
                     <div
                       key={ch.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"
+                      className="rounded-xl border border-line overflow-hidden"
                     >
-                      <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2">
-                        <span className="break-words min-w-0 font-semibold text-sm text-slate-900 dark:text-white">
+                      <div className="px-4 py-3 bg-raised flex flex-wrap items-center justify-between gap-2">
+                        <span className="break-words min-w-0 font-semibold text-sm text-ink">
                           {ch.title}
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -519,7 +523,7 @@ export function ManagePage() {
                                 chapterId: ch.id,
                                 title: '',
                                 contentMarkdown:
-                                  '# Tiêu đề bài giảng\n\nViết nội dung lý thuyết bằng **Markdown** và ví dụ code:\n\n```cpp\n#include <iostream>\n```',
+                                  '# Tiêu đề bài học\n\nGiải thích mẫu câu bằng **Markdown**.\n\n## Ví dụ\n\n| Câu | Nghĩa |\n| --- | --- |\n| Nice to meet you. | Rất vui được gặp bạn. |',
                                 videoUrl: '',
                                 orderIndex: ch.lessons.length + 1,
                               });
@@ -533,7 +537,7 @@ export function ManagePage() {
                             size="sm"
                             aria-label={`Xóa chương ${ch.title}`}
                             disabled={deleteChapterMut.isPending || isContentUnconfirmed}
-                            className="text-rose-600"
+                            className="text-danger hover:text-danger"
                             onClick={() => {
                               if (window.confirm(`Xóa "${ch.title}" và các bài học bên trong?`)) {
                                 deleteChapterMut.mutate(ch.id);
@@ -545,9 +549,9 @@ export function ManagePage() {
                         </div>
                       </div>
 
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <div className="divide-y divide-line">
                         {ch.lessons.length === 0 ? (
-                          <div className="px-4 py-4 text-xs text-slate-400 text-center">
+                          <div className="px-4 py-4 text-xs text-ink-muted text-center">
                             Chưa có bài học nào trong chương này.
                           </div>
                         ) : (
@@ -557,7 +561,7 @@ export function ManagePage() {
                               className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
                             >
                               <div>
-                                <div className="font-medium text-slate-900 dark:text-slate-100">
+                                <div className="font-medium text-ink">
                                   {l.title}
                                 </div>
                               </div>
@@ -590,7 +594,7 @@ export function ManagePage() {
                                   size="sm"
                                   aria-label={`Xóa bài học ${l.title}`}
                                   disabled={deleteLessonMut.isPending || isContentUnconfirmed}
-                                  className="text-rose-600"
+                                  className="text-danger hover:text-danger"
                                   onClick={() => {
                                     if (window.confirm(`Xóa bài học "${l.title}"?`)) {
                                       deleteLessonMut.mutate(l.id);
@@ -647,7 +651,7 @@ export function ManagePage() {
               />
             </label>
             {updateChapterMut.error && (
-              <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{updateChapterMut.error.message}</p>
+              <StatusText tone="danger" role="alert">{updateChapterMut.error.message}</StatusText>
             )}
             <div className="flex justify-end">
               <Button type="submit" disabled={!chapterEdit.title.trim() || updateChapterMut.isPending}>
@@ -686,7 +690,7 @@ export function ManagePage() {
                   slug: editingCourse ? prev.slug : slugify(title),
                 }));
               }}
-              placeholder="VD: Nhập môn Java Hướng đối tượng"
+              placeholder="VD: Tiếng Trung cho người mới bắt đầu"
             />
           </div>
 
@@ -759,7 +763,7 @@ export function ManagePage() {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-medium text-ink-soft cursor-pointer">
             <input
               type="checkbox"
               checked={Boolean(courseForm.sequentialLock)}
@@ -770,11 +774,11 @@ export function ManagePage() {
             Bật chế độ mở khóa tuần tự (phải hoàn thành bài trước mới học được bài tiếp theo)
           </label>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             {saveCourseMut.error && (
-              <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+              <StatusText tone="danger" role="alert">
                 {getUserErrorMessage(saveCourseMut.error, 'Không thể lưu khóa học.')}
-              </p>
+              </StatusText>
             )}
             <Button type="button" variant="outline" onClick={() => setCourseModalOpen(false)}>
               Hủy
@@ -835,30 +839,30 @@ export function ManagePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Xem trước trực tiếp (Live Preview)</label>
-              <div className="h-[302px] overflow-y-auto p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950">
+              <div className="h-[302px] scroll-p-2 overflow-y-auto p-4 rounded-lg border border-line bg-page">
                 <MarkdownRenderer content={lessonForm.contentMarkdown} />
               </div>
             </div>
           </div>
 
           {saveLessonMut.error && (
-            <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+            <StatusText tone="danger" role="alert">
               {getUserErrorMessage(saveLessonMut.error, 'Không thể lưu bài học. Vui lòng thử lại.')}
-            </p>
+            </StatusText>
           )}
 
           {isNewLessonBlocked ? (
             selectedCourseQuery.error ? (
               <QueryStatus query={selectedCourseQuery} loading="" fallback="Không tải lại được danh sách bài học." />
             ) : (
-              <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+              <p role="status" className="text-sm text-ink-soft">
                 Đang tải lại danh sách bài học để kiểm tra...
               </p>
             )
           ) : (
             !editingLessonId &&
             saveLessonMut.error instanceof ConnectionError && (
-              <p role="status" className="text-sm text-slate-600 dark:text-slate-300 break-words">
+              <p role="status" className="text-sm text-ink-soft break-words">
                 {chapterLessons?.length
                   ? `Chương này đang có: ${chapterLessons.map((l) => l.title).join(', ')}. Nếu đã có bài vừa soạn thì đóng cửa sổ này.`
                   : 'Chương này chưa có bài nào, bạn có thể lưu lại.'}

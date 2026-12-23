@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò, cảnh báo và lỗi có icon
 // 2026-12-23: số câu tự giảm theo chỗ còn lại
 // 2026-12-23: tạo file
 
@@ -6,6 +7,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
+import { StatusText } from '@/components/StatusText';
 import { Button, Input } from '@/components/ui/primitives';
 import { generateQuestions, hasNoReadings } from '@/lib/quizGenerator';
 import type { GeneratedQuestion, GeneratedQuiz, QuestionKind, SkipReason } from '@/lib/quizGenerator';
@@ -66,7 +68,7 @@ function GeneratorForm({
             />
             <span>
               {label}
-              {note && <span className="text-slate-500"> ({note})</span>}
+              {note && <span className="text-ink-muted"> ({note})</span>}
             </span>
           </label>
         ))}
@@ -87,14 +89,14 @@ function GeneratorForm({
         <Button type="submit" size="sm" disabled={kinds.length === 0 || room <= 0}>
           Tạo câu hỏi
         </Button>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-ink-muted">
           {room > 0 ? `Bài có ${words.length} từ. Quiz còn chỗ cho ${room} câu.` : 'Quiz đã đủ 100 câu.'}
         </span>
       </div>
       {isUnsureListening && (
-        <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+        <StatusText tone="warning" role="alert">
           Danh sách không có phiên âm nên không loại được từ đồng âm, hãy xem lại các câu nghe trước khi lưu.
-        </p>
+        </StatusText>
       )}
       {result && (
         <div role="status" className="space-y-1 text-sm">
@@ -103,7 +105,7 @@ function GeneratorForm({
             {result.questions.length > 0 && ' Bấm "Lưu quiz" để ghi lại.'}
           </p>
           {result.skipped.map(({ kind, reason, count: skippedCount }) => (
-            <p key={`${kind}-${reason}`} className="text-slate-600 dark:text-slate-300">
+            <p key={`${kind}-${reason}`} className="text-ink-soft">
               {KINDS.find((k) => k.kind === kind)?.label}: bỏ qua {skippedCount} từ {SKIP_REASONS[reason]}.
             </p>
           ))}
@@ -147,24 +149,24 @@ export function QuizGeneratorPanel({
   return (
     <section
       aria-label="Tạo câu hỏi từ danh sách từ"
-      className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 p-4 space-y-3"
+      className="rounded-xl border border-accent bg-accent-soft p-4 space-y-3"
     >
       <h4 className="text-sm font-semibold">Tạo câu hỏi từ danh sách từ</h4>
       {saved.isLoading ? (
-        <p role="status" className="text-sm text-slate-500">
+        <p role="status" className="text-sm text-ink-muted">
           Đang tải danh sách từ...
         </p>
       ) : !saved.data ? (
         <div className="space-y-2">
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+          <StatusText tone="danger" role="alert">
             {getUserErrorMessage(saved.error, 'Không tải được danh sách từ.')}
-          </p>
+          </StatusText>
           <Button type="button" variant="outline" size="sm" disabled={saved.isFetching} onClick={() => void saved.refetch()}>
             Tải lại
           </Button>
         </div>
       ) : saved.data.words.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-ink-soft">
           Bài này chưa có từ nào được lưu. Hãy thêm bằng nút "Từ vựng" của bài học.
         </p>
       ) : (

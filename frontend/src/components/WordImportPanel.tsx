@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò; dùng StatusText chung, mọi câu báo có icon
 // 2026-12-23: chọn được dấu phân cách và dòng tiêu đề; nút xóa nội dung; file lỗi không làm mất nội dung, file chọn sau thắng
 // 2026-12-23: tạo file
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
+import { StatusText } from '@/components/StatusText';
 import { Button, Select, Textarea } from '@/components/ui/primitives';
 import { MAX_WORDS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
@@ -23,20 +24,6 @@ const DELIMITERS: { value: Delimiter; label: string }[] = [
 
 const NOT_UTF8 =
   'File này không phải UTF-8 nên chữ sẽ bị hỏng. Trong Excel, chọn Lưu thành (Save As) → "CSV UTF-8 (Comma delimited)" rồi chọn lại file.';
-
-function Messages({ tone, children }: { tone: 'error' | 'warning'; children: ReactNode }) {
-  return (
-    <div
-      className={
-        tone === 'error'
-          ? 'space-y-1 text-sm text-rose-700 dark:text-rose-300'
-          : 'space-y-1 text-sm text-amber-800 dark:text-amber-200'
-      }
-    >
-      {children}
-    </div>
-  );
-}
 
 /** Reads words from a CSV file or pasted cells, shows what was understood, then hands the words over. */
 export function WordImportPanel({
@@ -107,7 +94,7 @@ export function WordImportPanel({
   return (
     <section
       aria-label="Nhập nhanh"
-      className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+      className="rounded-xl border border-line p-4 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">Nhập nhanh</h4>
@@ -115,7 +102,7 @@ export function WordImportPanel({
         <a
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_CSV)}`}
           download="tu-vung-mau.csv"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline"
         >
           <Download className="w-3.5 h-3.5" /> Tải file CSV mẫu
         </a>
@@ -150,14 +137,14 @@ export function WordImportPanel({
       </label>
 
       {fileError && (
-        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+        <StatusText tone="danger" role="alert">
           {fileError}
-        </p>
+        </StatusText>
       )}
       {importedCount !== null && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <StatusText tone="success" role="status">
           Đã đưa {importedCount} từ vào bảng. Bấm "Lưu từ vựng" để ghi lại.
-        </p>
+        </StatusText>
       )}
 
       {source.trim() && (
@@ -196,25 +183,25 @@ export function WordImportPanel({
             {words.length} dòng hợp lệ · {parsed.errors.length} dòng lỗi · {repeatedLines.length} dòng trùng bị bỏ qua
           </p>
           {parsed.errors.length > 0 && (
-            <Messages tone="error">
+            <StatusText tone="danger">
               {parsed.errors.slice(0, MAX_LISTED_ERRORS).map(({ line, message }) => (
                 <p key={line}>
                   Dòng {line}: {message}
                 </p>
               ))}
               {parsed.errors.length > MAX_LISTED_ERRORS && <p>Và {parsed.errors.length - MAX_LISTED_ERRORS} dòng khác.</p>}
-            </Messages>
+            </StatusText>
           )}
           {repeatedLines.length > 0 && (
-            <Messages tone="warning">
-              <p className="break-words">Dòng trùng: {repeatedLines.join(', ')}.</p>
-            </Messages>
+            <StatusText tone="warning">
+              Dòng trùng: {repeatedLines.join(', ')}.
+            </StatusText>
           )}
 
           {words.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <caption className="pb-1 text-left text-slate-500">
+                <caption className="pb-1 text-left text-ink-muted">
                   {words.length > PREVIEW_ROWS ? `${PREVIEW_ROWS} từ đầu tiên` : 'Các từ sẽ nhập'}
                 </caption>
                 <thead>
@@ -228,7 +215,7 @@ export function WordImportPanel({
                 </thead>
                 <tbody>
                   {words.slice(0, PREVIEW_ROWS).map((word, index) => (
-                    <tr key={index} className="border-t border-slate-100 dark:border-slate-800">
+                    <tr key={index} className="border-t border-line">
                       {[word.text, word.reading, word.meaningVi, word.example, word.textAlt].map((value, column) => (
                         <td key={column} {...languageTextProps(language)} className="py-1 pr-3">
                           {value}
@@ -253,11 +240,11 @@ export function WordImportPanel({
             </label>
           </fieldset>
           {total > MAX_WORDS && (
-            <Messages tone="error">
+            <StatusText tone="danger">
               <p>
                 Mỗi bài tối đa {MAX_WORDS} từ, nhập xong sẽ có {total} từ. Hãy bớt dòng hoặc chọn "Thay toàn bộ".
               </p>
-            </Messages>
+            </StatusText>
           )}
           <div className="flex flex-wrap gap-2">
             <Button

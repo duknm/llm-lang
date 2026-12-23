@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: mặc định nền tối; chỉ lưu khi người dùng bấm đổi (khóa llm_theme_choice); localStorage lỗi thì vẫn chạy
 // 2026-12-18: đổi khóa localStorage thành llm_theme
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -11,29 +12,38 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: 'light',
+  theme: 'dark',
   toggleTheme: () => {},
 });
 
-const STORAGE_KEY = 'llm_theme';
+/** Read by public/theme.js, before the first paint. */
+const STORAGE_KEY = 'llm_theme_choice';
+
+function setMeta(name: string, content: string) {
+  document.querySelector(`meta[name="${name}"]`)?.setAttribute('content', content);
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved === 'dark' ? 'dark' : 'light';
-  });
+  // index.html and public/theme.js have already put the right theme on the page.
+  const [theme, setTheme] = useState<Theme>(() =>
+    document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  );
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem(STORAGE_KEY, theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    setMeta('color-scheme', theme);
+    setMeta('theme-color', getComputedStyle(document.body).backgroundColor);
   }, [theme]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  const toggleTheme = () => {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Blocked or full: the choice lasts until the page is reloaded.
+    }
+  };
 
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }

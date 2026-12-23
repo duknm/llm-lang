@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ô tìm kiếm vừa màn hình hẹp
+// 2026-12-24: màu theo vai trò, đầu thẻ một màu, mèo khi không có kết quả; viết lại mô tả trang
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-23: hiện ngôn ngữ và nhãn kỳ thi của khóa học
 // 2026-12-18: bỏ câu chữ chấm tự động trong mô tả trang
@@ -8,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Layers, Search, User as UserIcon } from 'lucide-react';
 import { apiClient } from '@/api/client';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, Input, ProgressBar, Select } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
@@ -40,15 +43,15 @@ export function CoursesPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Danh sách khóa học</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Học lý thuyết Markdown kết hợp video ngay trong từng bài học
+          <h1 className="text-2xl font-bold text-ink">Danh sách khóa học</h1>
+          <p className="text-sm text-ink-muted mt-1">
+            Bài giảng, từ vựng và quiz trong từng bài học
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <div className="relative w-64 max-w-full">
+            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
             <Input
               className="pl-9"
               placeholder="Tìm tên khóa học..."
@@ -67,44 +70,42 @@ export function CoursesPage() {
 
       <QueryStatus query={query} loading="Đang tải danh sách khóa học..." fallback="Không tải được danh sách khóa học." />
       {filtered && (filtered.length === 0 ? (
-        <Card className="p-12 text-center text-sm text-slate-500">
-          Không tìm thấy khóa học đã xuất bản nào phù hợp với bộ lọc.
-        </Card>
+        <EmptyCard pose="confused">Không tìm thấy khóa học đã xuất bản nào phù hợp với bộ lọc.</EmptyCard>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((course) => (
             <Card
               key={course.id}
-              className="overflow-hidden flex flex-col justify-between hover:border-indigo-400 dark:hover:border-indigo-500 transition-all"
+              className="overflow-hidden flex flex-col justify-between hover:border-accent-text transition-colors"
             >
               <div>
-                <div className="h-28 bg-gradient-to-br from-indigo-600 via-indigo-500 to-emerald-500 p-5 flex flex-col justify-between text-white">
+                <div className="h-24 border-b border-line bg-accent-soft p-5 flex flex-col justify-between text-ink">
                   <div className="flex items-center justify-between">
                     <div className="flex flex-wrap gap-1.5">
                       {[LEVEL_LABELS[course.level], course.languageName, course.track].filter(Boolean).map((label) => (
                         <span
                           key={label}
-                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-sm"
+                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface text-ink-soft"
                         >
                           {label}
                         </span>
                       ))}
                     </div>
-                    <span className="shrink-0 text-xs font-medium bg-slate-950/30 px-2.5 py-0.5 rounded-full">
+                    <span className="shrink-0 text-xs font-medium">
                       {course.lessonCount} bài học
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-indigo-100">
+                  <div className="flex items-center gap-1.5 text-xs text-ink-soft">
                     <UserIcon className="w-3.5 h-3.5" />
                     {course.ownerName}
                   </div>
                 </div>
 
                 <div className="p-5">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white line-clamp-2">{course.title}</h2>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-3">{course.description}</p>
+                  <h2 className="text-lg font-bold text-ink line-clamp-2">{course.title}</h2>
+                  <p className="mt-2 text-sm text-ink-soft line-clamp-3">{course.description}</p>
 
-                  <div className="mt-4 flex items-center gap-4 text-xs text-slate-500">
+                  <div className="mt-4 flex items-center gap-4 text-xs text-ink-muted">
                     <span className="inline-flex items-center gap-1">
                       <Layers className="w-3.5 h-3.5" />
                       {course.chapterCount} chương
@@ -117,11 +118,11 @@ export function CoursesPage() {
                 </div>
               </div>
 
-              <div className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="px-5 pb-5 pt-3 border-t border-line space-y-3">
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-500">Tiến độ khóa học</span>
-                    <span className="font-bold text-indigo-600 dark:text-indigo-400">{course.progressPercent}%</span>
+                    <span className="text-ink-muted">Tiến độ khóa học</span>
+                    <span className="font-bold text-accent-text">{course.progressPercent}%</span>
                   </div>
                   <ProgressBar value={course.progressPercent} />
                 </div>

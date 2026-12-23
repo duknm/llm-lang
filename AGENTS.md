@@ -3,7 +3,7 @@
 File này áp dụng cho mọi agent làm việc trong repo: Claude Code, Antigravity, Gemini, Codex...
 `CLAUDE.md` chỉ trỏ về file này, để mọi công cụ dùng chung một bộ quy tắc.
 
-Dự án: **LLM (Last-minute Language Model)**, web học ngoại ngữ. Một người làm cả backend lẫn frontend.
+Dự án: **LLMoon (Last-minute Language Moon)**, web học ngoại ngữ. Một người làm cả backend lẫn frontend.
 
 ## Đọc trước khi sửa code
 

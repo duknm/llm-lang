@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: màu theo vai trò cho bốn nút chấm; mèo khi trống và khi ôn xong; câu báo lỗi có icon
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem (danh sách bộ từ)
 // 2026-12-23: mất kết nối khi chấm thẻ thì báo chưa chắc đã lưu
 // 2026-12-23: lỗi khi lật hoặc chấm thẻ hiện thông báo tiếng Việt thay vì trắng trang
@@ -9,7 +10,10 @@ import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Layers } from 'lucide-react';
 import { ApiError, ConnectionError, apiClient, getUserErrorMessage } from '@/api/client';
+import { Cat } from '@/components/Cat';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { StatusText } from '@/components/StatusText';
 import { Button, Card } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { formatInterval, getScheduler, previewReviews, RATINGS } from '@/lib/fsrs';
@@ -22,10 +26,10 @@ const LEARN_AHEAD_MS = 20 * 60_000;
 const MAX_MEANINGS = 5;
 
 const RATING_BUTTONS: Record<ReviewRating, { label: string; className: string }> = {
-  Again: { label: 'Quên', className: 'bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-700' },
-  Hard: { label: 'Khó', className: 'bg-amber-700 hover:bg-amber-800 dark:bg-amber-700 dark:hover:bg-amber-800' },
-  Good: { label: 'Được', className: 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-800' },
-  Easy: { label: 'Dễ', className: 'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-700' },
+  Again: { label: 'Quên', className: 'bg-danger-fill hover:bg-danger-fill hover:brightness-90' },
+  Hard: { label: 'Khó', className: 'bg-warning-fill hover:bg-warning-fill hover:brightness-90' },
+  Good: { label: 'Được', className: 'bg-success-fill hover:bg-success-fill hover:brightness-90' },
+  Easy: { label: 'Dễ', className: 'bg-info-fill hover:bg-info-fill hover:brightness-90' },
 };
 
 const isLearning = (card: ReviewCard) => card.state === 'Learning' || card.state === 'Relearning';
@@ -54,7 +58,7 @@ function startMessage(result: StartWordListResult): string {
 function ErrorCard({ error, fallback, onRetry }: { error: unknown; fallback: string; onRetry: () => void }) {
   return (
     <Card className="p-6 text-center space-y-3">
-      <p role="alert" className="text-sm text-slate-700 dark:text-slate-300">
+      <p role="alert" className="text-sm text-ink-soft">
         {getUserErrorMessage(error, fallback)}
       </p>
       <Button variant="outline" size="sm" onClick={onRetry}>
@@ -106,23 +110,23 @@ function Flashcard({
 
   return (
     <Card className="p-6 sm:p-10 text-center space-y-6">
-      <div {...wordProps} className="space-y-2 text-slate-900 dark:text-white">
+      <div {...wordProps} className="space-y-2 text-ink">
         <p className="text-6xl font-semibold break-words">{word.text}</p>
         {word.textAlt && word.textAlt !== word.text && (
-          <p className="text-3xl text-slate-500 dark:text-slate-400 break-words">{word.textAlt}</p>
+          <p className="text-3xl text-ink-muted break-words">{word.textAlt}</p>
         )}
       </div>
 
       {previews ? (
         <>
-          <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-6">
+          <div className="space-y-3 border-t border-line pt-6">
             {word.reading && (
-              <p className="text-2xl font-medium text-indigo-600 dark:text-indigo-400">{word.reading}</p>
+              <p className="text-2xl font-medium text-accent-text">{word.reading}</p>
             )}
             {word.meaningVi ? (
-              <p className="text-lg text-slate-800 dark:text-slate-200">{word.meaningVi}</p>
+              <p className="text-lg text-ink">{word.meaningVi}</p>
             ) : (
-              <ul lang="en" className="space-y-1 text-slate-700 dark:text-slate-300">
+              <ul lang="en" className="space-y-1 text-ink-soft">
                 {word.meaningsEn.slice(0, MAX_MEANINGS).map((meaning) => (
                   <li key={meaning}>{meaning}</li>
                 ))}
@@ -204,7 +208,7 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft className="w-4 h-4" /> Chọn bộ khác
         </Button>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-ink-soft">
           {list.name}
           {due.data && (
             <>
@@ -216,17 +220,17 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
       </div>
 
       {notice && (
-        <p role="status" className="text-sm text-center text-slate-600 dark:text-slate-300">
+        <p role="status" className="text-sm text-center text-ink-soft">
           {notice}
         </p>
       )}
 
       {submit.error && (
-        <p role="alert" className="text-sm text-center text-rose-600 dark:text-rose-400">
+        <StatusText tone="danger" role="alert" className="justify-center">
           {submit.error instanceof ApiError || submit.error instanceof ConnectionError
             ? submit.error.message
             : 'Không lưu được kết quả. Vui lòng thử lại.'}
-        </p>
+        </StatusText>
       )}
 
       {loadError ? (
@@ -239,7 +243,7 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
           }}
         />
       ) : !due.data || !scheduler.data ? (
-        <p className="py-16 text-center text-sm text-slate-500">Đang tải thẻ ôn tập...</p>
+        <p className="py-16 text-center text-sm text-ink-muted">Đang tải thẻ ôn tập...</p>
       ) : card ? (
         <CardErrorBoundary key={`${card.id}-${card.reps}`} onRetry={() => void reloadCards()}>
           <Flashcard
@@ -251,7 +255,7 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
         </CardErrorBoundary>
       ) : due.data.cards.length > 0 ? (
         <Card className="p-8 text-center space-y-3">
-          <p className="text-slate-700 dark:text-slate-300">
+          <p className="text-ink-soft">
             Thẻ tiếp theo đến hạn sau{' '}
             {formatInterval(now, new Date(due.data.cards.map((c) => c.dueAt).sort()[0]))}.
           </p>
@@ -261,8 +265,9 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
         </Card>
       ) : (
         <Card className="p-8 text-center space-y-2">
-          <p className="font-semibold text-slate-900 dark:text-white">Bạn đã ôn hết thẻ hôm nay.</p>
-          <p className="text-sm text-slate-500">Hãy quay lại vào ngày mai để ôn tiếp.</p>
+          <Cat pose="happy" className="mx-auto" />
+          <p className="font-semibold text-ink">Bạn đã ôn hết thẻ hôm nay.</p>
+          <p className="text-sm text-ink-muted">Hãy quay lại vào ngày mai để ôn tiếp.</p>
         </Card>
       )}
     </div>
@@ -288,8 +293,8 @@ export function ReviewPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-        <Layers className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+      <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
+        <Layers className="w-6 h-6 text-accent-text" />
         Ôn tập
       </h1>
 
@@ -305,21 +310,19 @@ export function ReviewPage() {
       ) : (
         <>
           <QueryStatus query={lists} loading="Đang tải bộ từ..." fallback="Không tải được bộ từ." />
-          {shownLists?.length === 0 && (
-            <Card className="p-8 text-center text-sm text-slate-500">Chưa có bộ từ nào.</Card>
-          )}
+          {shownLists?.length === 0 && <EmptyCard pose="sleepy">Chưa có bộ từ nào.</EmptyCard>}
           {start.error && (
-            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+            <StatusText tone="danger" role="alert">
               {getUserErrorMessage(start.error, 'Không thêm được từ mới. Vui lòng thử lại.')}
-            </p>
+            </StatusText>
           )}
           {shownLists?.map((list) => (
             <Card key={list.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{list.languageName}</p>
-                <h2 className="font-bold text-slate-900 dark:text-white">{list.name}</h2>
-                <p className="text-sm text-slate-500">{list.description}</p>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-medium text-accent-text">{list.languageName}</p>
+                <h2 className="font-bold text-ink">{list.name}</h2>
+                <p className="text-sm text-ink-muted">{list.description}</p>
+                <p className="text-sm text-ink-soft">
                   Đã học {list.startedCount}/{list.wordCount} từ · <strong>{list.dueCount} thẻ đến hạn hôm nay</strong>
                 </p>
               </div>
@@ -342,7 +345,7 @@ export function ReviewPage() {
         </>
       )}
 
-      <p className="text-xs text-center text-slate-500">
+      <p className="text-xs text-center text-ink-muted">
         Nghĩa tiếng Anh từ{' '}
         <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noreferrer" className="underline">
           CC-CEDICT

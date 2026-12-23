@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
+// 2026-12-24: màu theo vai trò, câu báo lỗi có icon
 // 2026-12-24: networkMode đặt chung trong App
 // 2026-12-23: khóa cửa sổ khi đang lưu; không lưu khi khung Nhập nhanh còn nội dung
 // 2026-12-23: tạo file
@@ -7,6 +9,7 @@ import { memo, useCallback, useRef, useState } from 'react';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
+import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal } from '@/components/ui/primitives';
 import { WordImportPanel } from '@/components/WordImportPanel';
 import { cleanText, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
@@ -63,7 +66,7 @@ const WordRowEditor = memo(function WordRowEditor({
 }) {
   return (
     <tr>
-      <th scope="row" className="pr-2 text-right text-xs font-normal text-slate-500">
+      <th scope="row" className="pr-2 text-right text-xs font-normal text-ink-muted">
         {number}
       </th>
       {COLUMNS.map(({ column, label, isRequired, isForeign }) => (
@@ -105,7 +108,7 @@ const WordRowEditor = memo(function WordRowEditor({
           type="button"
           variant="ghost"
           size="sm"
-          className="px-2 text-rose-600"
+          className="px-2 text-danger hover:text-danger"
           aria-label={`Xóa dòng ${number}`}
           onClick={() => onDelete(row.key)}
         >
@@ -188,9 +191,9 @@ function WordsForm({
         }}
       >
         {rows.length === 0 ? (
-          <p className="py-4 text-center text-sm text-slate-500">Bài này chưa có từ nào.</p>
+          <p className="py-4 text-center text-sm text-ink-muted">Bài này chưa có từ nào.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="-mx-1 scroll-p-1 scroll-pr-9 overflow-x-auto p-1">
             <table className="w-full min-w-[52rem] text-sm">
               <thead className="text-left text-xs">
                 <tr>
@@ -227,17 +230,19 @@ function WordsForm({
         )}
 
         {isImportForgotten && hasPendingImport && (
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+          <StatusText tone="danger" role="alert">
             Chưa lưu: khung "Nhập nhanh" còn từ chưa đưa vào bảng. Hãy bấm "Nhập" để đưa vào bảng, hoặc "Xóa nội dung" để
             bỏ.
-          </p>
+          </StatusText>
         )}
         {save.error && (
-          <ul role="alert" className="space-y-1 text-sm text-rose-700 dark:text-rose-300">
-            {itemErrorMessages(save.error, 'Không lưu được từ vựng. Vui lòng thử lại.', 'Dòng').map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
+          <StatusText tone="danger" role="alert">
+            <ul className="space-y-1">
+              {itemErrorMessages(save.error, 'Không lưu được từ vựng. Vui lòng thử lại.', 'Dòng').map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </StatusText>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -253,7 +258,7 @@ function WordsForm({
             >
               <Plus className="w-4 h-4" /> Thêm từ
             </Button>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-ink-muted">
               {rows.length}/{MAX_WORDS} từ
             </span>
           </div>
@@ -303,14 +308,14 @@ export function LessonWordsEditor({
       isBusy={isSaving}
     >
       {words.isLoading ? (
-        <p role="status" className="py-8 text-center text-sm text-slate-500">
+        <p role="status" className="py-8 text-center text-sm text-ink-muted">
           Đang tải từ vựng...
         </p>
       ) : !words.data ? (
         <div className="py-8 text-center space-y-3">
-          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
+          <StatusText tone="danger" role="alert" className="justify-center">
             {getUserErrorMessage(words.error, 'Không tải được từ vựng.')}
-          </p>
+          </StatusText>
           <Button variant="outline" size="sm" disabled={words.isFetching} onClick={() => void words.refetch()}>
             Tải lại
           </Button>

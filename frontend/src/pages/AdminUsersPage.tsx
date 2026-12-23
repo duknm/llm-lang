@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: vai trò và nút không ngắt dòng, ô tìm kiếm vừa màn hình hẹp, bảng chừa chỗ cho viền focus
+// 2026-12-24: màu theo vai trò, câu báo có icon; viết lại mô tả trang
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; lỗi đổi vai trò hiện trong khung đỏ
 
 /**
@@ -10,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownCircle, ArrowUpCircle, Search, ShieldCheck } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
 import { cn, formatDateTime } from '@/lib/utils';
@@ -46,17 +49,17 @@ export function AdminUsersPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+          <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
+            <ShieldCheck className="w-6 h-6 text-accent-text" />
             Quản lý tài khoản &amp; Cấp quyền Author
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Theo thiết kế phân quyền (F17): Người dùng không thể tự đăng ký làm Author mà do Admin xét duyệt cấp quyền.
+          <p className="text-sm text-ink-muted mt-1">
+            Người dùng không tự đăng ký làm Tác giả được. Quản trị cấp quyền ở đây.
           </p>
         </div>
 
-        <div className="relative w-64">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        <div className="relative w-64 max-w-full">
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
           <Input
             className="pl-9"
             placeholder="Tìm theo tên hoặc email..."
@@ -71,11 +74,13 @@ export function AdminUsersPage() {
           className={cn(
             'px-4 py-3 rounded-xl border text-sm flex items-center justify-between',
             message.isError
-              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
-              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              ? 'bg-danger-soft border-danger-line text-danger'
+              : 'bg-success-soft border-success-line text-success'
           )}
         >
-          <span role={message.isError ? 'alert' : 'status'}>{message.text}</span>
+          <StatusText tone={message.isError ? 'danger' : 'success'} role={message.isError ? 'alert' : 'status'}>
+            {message.text}
+          </StatusText>
           <button onClick={() => setMessage(null)} className="text-xs font-bold underline">
             Đóng
           </button>
@@ -90,9 +95,9 @@ export function AdminUsersPage() {
       />
       {filtered && (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="scroll-p-2 overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-raised text-xs uppercase tracking-wider text-ink-muted border-b border-line">
                 <tr>
                   <th className="px-4 py-3.5">Tên hiển thị</th>
                   <th className="px-4 py-3.5">Email</th>
@@ -101,24 +106,24 @@ export function AdminUsersPage() {
                   <th className="px-4 py-3.5 text-right">Cấp / Thu quyền</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {filtered.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">
+                  <tr key={u.id} className="hover:bg-raised">
+                    <td className="px-4 py-3.5 font-semibold text-ink">
                       {u.displayName}
                     </td>
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">
+                    <td className="px-4 py-3.5 font-mono text-xs text-ink-soft">
                       {u.email}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <RoleBadge role={u.role} />
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-500">
+                    <td className="px-4 py-3.5 text-xs text-ink-muted">
                       {formatDateTime(u.createdAt)}
                     </td>
-                    <td className="px-4 py-3.5 text-right">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right">
                       {u.id === currentUser?.id ? (
-                        <span className="text-xs text-slate-400">Tài khoản của bạn</span>
+                        <span className="text-xs text-ink-muted">Tài khoản của bạn</span>
                       ) : u.role === 'Learner' ? (
                         <Button
                           size="sm"
@@ -135,11 +140,11 @@ export function AdminUsersPage() {
                           disabled={roleMutation.isPending}
                           onClick={() => roleMutation.mutate({ userId: u.id, role: 'Learner' })}
                         >
-                          <ArrowDownCircle className="w-3.5 h-3.5 text-rose-500" />
+                          <ArrowDownCircle className="w-3.5 h-3.5 text-danger" />
                           Thu quyền về Learner
                         </Button>
                       ) : (
-                        <span className="text-xs text-slate-400">Quản trị viên</span>
+                        <span className="text-xs text-ink-muted">Quản trị viên</span>
                       )}
                     </td>
                   </tr>

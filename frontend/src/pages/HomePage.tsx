@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: hero có mèo mun trên trăng khuyết, màu theo vai trò; câu giới thiệu nói đúng cách tính tiến độ
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ khung code mẫu, bảng xếp hạng, link kho bài tập và phần giới thiệu chấm code; giữ danh sách khóa học
 
@@ -6,6 +7,8 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { apiClient } from '@/api/client';
+import { Cat } from '@/components/Cat';
+import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
@@ -19,72 +22,73 @@ export function HomePage() {
   return (
     <div className="space-y-14 pb-16">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 dark:border-slate-800 bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-            Học theo lộ trình,{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-emerald-500">
-              từng bài một
-            </span>
-            .
-          </h1>
+      <section className="border-b border-line bg-surface py-10 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-6 sm:gap-10">
+          <div className="space-y-6">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-tight">
+              Học theo lộ trình,{' '}
+              <span className="text-accent-text">từng bài một</span>.
+            </h1>
 
-          <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-            Khóa học chia theo chương và bài học. Đánh dấu hoàn thành từng bài để theo dõi tiến độ của bạn.
-          </p>
+            <p className="text-base sm:text-lg text-ink-soft max-w-2xl leading-relaxed">
+              Khóa học chia theo chương và bài học. Bài có quiz thì xong khi bạn đạt quiz, bài
+              không có quiz thì bạn tự đánh dấu đã học.
+            </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link to="/courses">
-              <Button size="lg">
-                Khám phá khóa học
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link to="/courses">
+                <Button size="lg">
+                  Khám phá khóa học
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
+            </div>
           </div>
+          <Cat className="h-40 w-40 shrink-0 self-center sm:h-60 sm:w-60" />
         </div>
       </section>
 
       {/* Featured Courses */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-accent-text" />
             Lộ trình khóa học nổi bật
           </h2>
-          <Link to="/courses" className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+          <Link to="/courses" className="text-sm font-medium text-accent-text hover:underline">
             Xem tất cả →
           </Link>
         </div>
 
         <QueryStatus query={query} loading="Đang tải danh sách khóa học..." fallback="Không tải được danh sách khóa học." />
         {courses && (courses.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-slate-500">Chưa có khóa học nào được xuất bản.</Card>
+          <EmptyCard pose="sleepy">Chưa có khóa học nào được xuất bản.</EmptyCard>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {courses.map((course) => (
-              <Card key={course.id} className="p-5 flex flex-col justify-between hover:border-indigo-400 transition-colors">
+              <Card key={course.id} className="p-5 flex flex-col justify-between hover:border-accent-text transition-colors">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-text">
                       {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-ink-muted">
                       {course.chapterCount} chương · {course.lessonCount} bài
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white line-clamp-2">
+                  <h3 className="text-base font-bold text-ink line-clamp-2">
                     {course.title}
                   </h3>
-                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+                  <p className="mt-1.5 text-sm text-ink-soft line-clamp-2">
                     {course.description}
                   </p>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="mt-5 pt-4 border-t border-line space-y-3">
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-slate-500">
+                    <div className="flex justify-between text-xs text-ink-muted">
                       <span>Tiến độ hoàn thành</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">{course.progressPercent}%</span>
+                      <span className="font-semibold text-ink-soft">{course.progressPercent}%</span>
                     </div>
                     <ProgressBar value={course.progressPercent} />
                   </div>

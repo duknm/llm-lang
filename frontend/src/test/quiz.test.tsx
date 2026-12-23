@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm ca cảnh báo câu bỏ trống biến mất khi có kết quả
 // 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: bài học có language, words; câu quiz quản lý có wordText
 // 2026-12-23: thêm ca tải lại bài học hoặc đề bị lỗi, ngưỡng đã chấm, version của quiz
@@ -189,6 +190,28 @@ describe('Lesson quiz', () => {
     expect(screen.getByRole('radio', { name: '你好' })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: '你好' })).toBeEnabled();
     expect(await screen.findByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('warns about blank answers only until there is a result, and again after starting over', async () => {
+    const actor = userEvent.setup();
+    const calls = await openLesson({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false) });
+    const answerOnlyTheFirst = async () => {
+      await actor.click(await screen.findByRole('radio', { name: '你好' }));
+      await actor.click(await screen.findByRole('button', { name: 'Nộp bài' }));
+    };
+
+    await answerOnlyTheFirst();
+    expect(screen.getByText(/Còn 1 câu chưa trả lời/)).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: 'Vẫn nộp bài' }));
+    expect(await screen.findByText(/Chưa đạt, cần 80%/)).toBeInTheDocument();
+    expect(screen.queryByText(/câu chưa trả lời/)).not.toBeInTheDocument();
+
+    await actor.click(screen.getByRole('button', { name: 'Làm lại' }));
+    expect(await screen.findByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    expect(screen.queryByText(/câu chưa trả lời/)).not.toBeInTheDocument();
+    await answerOnlyTheFirst();
+    expect(screen.getByText(/Còn 1 câu chưa trả lời/)).toBeInTheDocument();
     expect(posts(calls)).toHaveLength(1);
   });
 
