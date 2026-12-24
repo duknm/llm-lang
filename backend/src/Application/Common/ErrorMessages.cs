@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm thông báo không tìm thấy chương, chuyển bài sang khóa khác
+// 2026-12-24: thêm thông báo từ lạ khi lưu từ của bài, khóa chưa có ngôn ngữ khi thêm vào Ôn tập
 // 2026-12-23: thêm thông báo không tìm thấy người học của khóa, lần làm quiz
 // 2026-12-23: thêm thông báo hai nơi cùng sửa danh sách từ
 // 2026-12-23: thêm thông báo ngôn ngữ khóa học và quiz
@@ -22,11 +24,17 @@ public static class ErrorMessages
 
     public const string CourseNotFound = "Không tìm thấy khóa học.";
     public const string CourseNotEnrolled = "Bạn cần đăng ký khóa học trước khi học bài này.";
+    public const string ChapterNotFound = "Không tìm thấy chương.";
     public const string LessonNotFound = "Không tìm thấy bài học.";
+    public const string LessonCourseFixed = "Không chuyển được bài học sang khóa học khác. Hãy chọn chương trong cùng khóa học.";
     public const string LearnerNotFound = "Không tìm thấy người học này trong khóa học.";
     public const string AttemptNotFound = "Không tìm thấy lần làm quiz này.";
 
     public const string LessonWordsEditConflict = "Danh sách từ vừa được sửa ở nơi khác. Vui lòng mở lại rồi lưu.";
+
+    public const string LessonWordUnknown = "Có từ không thuộc bài học này. Vui lòng mở lại danh sách từ.";
+    public const string LessonWordsNeedLanguage =
+        "Khóa học này chưa chọn ngôn ngữ nên chưa thêm từ vào Ôn tập được. Tác giả cần chọn ngôn ngữ cho khóa học.";
 
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
 

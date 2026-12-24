@@ -1,8 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm test chuyển bài giữa các chương, hai người xóa cùng lúc
 // 2026-12-23: thêm ca ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: UpsertLessonRequest không còn ProblemId
 
+using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Llm.Application.Courses;
 using Llm.Application.Courses.Dtos;
@@ -10,6 +12,8 @@ using Llm.Application.Courses.Validators;
 using Llm.Application.Lessons.Dtos;
 using Llm.Application.Tests.TestSupport;
 using Llm.Domain.Enums;
+using Llm.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Application.Tests.Courses;
 
@@ -68,6 +72,56 @@ public class CourseManageServiceTests
         var admin = FakeCurrentUser.Admin;
         var adminService = new CourseManageService(db, admin, new CourseService(db, admin));
         Assert.Equal(course.Id, (await adminService.GetAsync(course.Id, ct)).Id);
+    }
+
+    [Fact]
+    public async Task SaveLesson_MovesBetweenChaptersOfOneCourse_ButNotToAnotherCourse()
+    {
+        await using var db = await TestDb.CreateSeededAsync();
+        var ct = CancellationToken.None;
+        // An admin may edit both courses, so only the rule itself can stop the move.
+        var service = new CourseManageService(db, FakeCurrentUser.Admin, new CourseService(db, FakeCurrentUser.Admin));
+        var from = await db.Lessons.Where(l => l.Id == SeedIds.CppLesson1).Select(l => l.ChapterId).SingleAsync(ct);
+        var to = await service.SaveChapterAsync(null, new(SeedIds.CppCourse, "Another chapter", 9), ct);
+
+        await service.SaveLessonAsync(SeedIds.CppLesson1, new(to, "Moved", "", null, 1), ct);
+        Assert.NotEqual(from, to);
+        db.ChangeTracker.Clear();
+        var error = await Assert.ThrowsAsync<BadRequestException>(
+            () => service.SaveLessonAsync(SeedIds.CppLesson1, new(SeedIds.PythonChapter1, "Elsewhere", "", null, 1), ct));
+
+        Assert.Equal(ErrorMessages.LessonCourseFixed, error.Message);
+        await db.SaveChangesAsync(ct);
+        var saved = await db.Lessons.AsNoTracking().SingleAsync(l => l.Id == SeedIds.CppLesson1, ct);
+        Assert.Equal((to, "Moved"), (saved.ChapterId, saved.Title));
+    }
+
+    [Theory]
+    [InlineData("course", ErrorMessages.CourseNotFound)]
+    [InlineData("chapter", ErrorMessages.ChapterNotFound)]
+    [InlineData("lesson", ErrorMessages.LessonNotFound)]
+    public async Task Delete_IsNotFound_WhenSomeoneElseDeletesItFirst(string what, string message)
+    {
+        var ct = CancellationToken.None;
+        var options = await TestDb.SeededOptionsAsync();
+        await using var other = new AppDbContext(options.Options, TimeProvider.System);
+        var chapterId = await other.Lessons.Where(l => l.Id == SeedIds.CppLesson1).Select(l => l.ChapterId).SingleAsync(ct);
+        Task DeleteAsync(AppDbContext db)
+        {
+            var service = new CourseManageService(db, FakeCurrentUser.Admin, new CourseService(db, FakeCurrentUser.Admin));
+            return what switch
+            {
+                "course" => service.DeleteCourseAsync(SeedIds.CppCourse, ct),
+                "chapter" => service.DeleteChapterAsync(chapterId, ct),
+                _ => service.DeleteLessonAsync(SeedIds.CppLesson1, ct),
+            };
+        }
+        var race = new BeforeFirstSave(() => DeleteAsync(other));
+        await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
+
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => DeleteAsync(db));
+
+        Assert.Equal(message, error.Message);
     }
 
     [Fact]

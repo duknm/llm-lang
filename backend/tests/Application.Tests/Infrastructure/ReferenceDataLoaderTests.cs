@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ReviewCard.Word có thể null
 // 2026-12-24: thêm test MeaningVi (đủ 294 nghĩa, điền, cập nhật, giữ, không ghi lại, thẻ ôn giữ nguyên)
 // 2026-12-23: thêm test thứ tự chèn theo khóa và thử lại khi trùng khóa, deadlock
 // 2026-12-23: tạo file
@@ -274,6 +275,6 @@ public class ReferenceDataLoaderTests
         Assert.Equal(1, await LoadAndCountChangesAsync(db, Data(Word("爱", "愛", "ài", meaningVi: "yêu"))));
 
         Assert.Equal(before, await ReviewsAsync());
-        Assert.Equal("yêu", (await db.ReviewCards.Include(c => c.Word).SingleAsync()).Word.MeaningVi);
+        Assert.Equal("yêu", (await db.ReviewCards.Include(c => c.Word).SingleAsync()).Word!.MeaningVi);
     }
 }

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: languageTextProps nhận cả từ của thẻ ôn
 // 2026-12-23: thêm languageTextProps
 // 2026-12-23: thêm localDay
 
@@ -65,7 +66,7 @@ export function localDay(now: Date): { start: Date; end: Date } {
  * fonts such as Microsoft YaHei lack some Vietnamese letters, which would mix two fonts inside one word.
  * Characters the app font does not have, such as Chinese, still use the font of the language.
  */
-export function languageTextProps(language: Language | null | undefined) {
+export function languageTextProps(language: Pick<Language, 'code' | 'direction' | 'fontFamily'> | null | undefined) {
   if (!language) return {};
   return { lang: language.code, dir: language.direction, style: { fontFamily: `Inter, ${language.fontFamily}` } };
 }

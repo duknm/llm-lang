@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: mỗi lần vào phiên ôn đều tải thẻ mới, mất mạng thì báo lỗi; câu báo thẻ không còn tách theo nguồn đang ôn
+// 2026-12-24: thêm mục Từ trong khóa học, ví dụ và nút nghe ở mặt sau thẻ; thẻ không còn thì tải lại
 // 2026-12-24: dòng ghi công nói rõ dữ liệu CC-CEDICT đã chỉnh sửa, thêm link chi tiết nguồn
 // 2026-12-24: dòng ghi công thêm nguồn nghĩa tiếng Việt (CVDICT)
 // 2026-12-24: màu theo vai trò cho bốn nút chấm; mèo khi trống và khi ôn xong; câu báo lỗi có icon
@@ -10,8 +12,8 @@
 import { Component, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Layers } from 'lucide-react';
-import { ApiError, ConnectionError, apiClient, getUserErrorMessage } from '@/api/client';
+import { ArrowLeft, Layers, Volume2 } from 'lucide-react';
+import { ApiError, ConnectionError, apiClient, getUserErrorMessage, isEndpointUnavailableError } from '@/api/client';
 import { Cat } from '@/components/Cat';
 import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
@@ -20,8 +22,9 @@ import { Button, Card } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { formatInterval, getScheduler, previewReviews, RATINGS } from '@/lib/fsrs';
 import type { Scheduler } from '@/lib/fsrs';
-import { cn, localDay } from '@/lib/utils';
-import type { DueCards, ReviewCard, ReviewRating, StartWordListResult, WordList } from '@/types/api';
+import { speak, useVoice } from '@/lib/speech';
+import { cn, languageTextProps, localDay } from '@/lib/utils';
+import type { DueCards, ReviewCard, ReviewRating, ReviewWord, StartWordListResult, WordList } from '@/types/api';
 
 /** Learning cards due this soon are shown right away instead of making the learner wait. */
 const LEARN_AHEAD_MS = 20 * 60_000;
@@ -33,6 +36,9 @@ const RATING_BUTTONS: Record<ReviewRating, { label: string; className: string }>
   Good: { label: 'Được', className: 'bg-success-fill hover:bg-success-fill hover:brightness-90' },
   Easy: { label: 'Dễ', className: 'bg-info-fill hover:bg-info-fill hover:brightness-90' },
 };
+
+/** What a session reviews: a word list, or the lesson words of a course. */
+type ReviewSource = { name: string; filter: { wordListId: string } | { courseId: string } };
 
 const isLearning = (card: ReviewCard) => card.state === 'Learning' || card.state === 'Relearning';
 
@@ -55,6 +61,19 @@ function startMessage(result: StartWordListResult): string {
   if (result.addedCount > 0) return `Đã thêm ${result.addedCount} từ mới.`;
   if (result.remainingWords === 0) return 'Bạn đã thêm hết từ trong bộ này.';
   return `Hôm nay bạn đã thêm đủ ${result.dailyLimit} từ mới. Hãy quay lại vào ngày mai.`;
+}
+
+const isCourse = (source: ReviewSource) => 'courseId' in source.filter;
+
+function submitErrorMessage(error: Error, source: ReviewSource): string {
+  if (isEndpointUnavailableError(error)) {
+    return isCourse(source)
+      ? 'Thẻ này không còn nữa: từ đã bị xóa khỏi bài học, hoặc bạn không còn mở được khóa học.'
+      : 'Thẻ này không còn nữa.';
+  }
+  return error instanceof ApiError || error instanceof ConnectionError
+    ? error.message
+    : 'Không lưu được kết quả. Vui lòng thử lại.';
 }
 
 function ErrorCard({ error, fallback, onRetry }: { error: unknown; fallback: string; onRetry: () => void }) {
@@ -93,6 +112,42 @@ class CardErrorBoundary extends Component<{ onRetry: () => void; children: React
   }
 }
 
+/** The reading with a button that reads the word aloud. An older API sends no `ttsLocale`: then there is no button. */
+function ReadingLine({ word, voice }: { word: ReviewWord; voice: SpeechSynthesisVoice | null | undefined }) {
+  const [failed, setFailed] = useState(false);
+  const canListen = Boolean(word.ttsLocale) && voice !== null && !failed;
+
+  return (
+    <>
+      <div className="flex items-center justify-center gap-2">
+        {word.reading && (
+          <p className="min-w-0 text-2xl font-medium text-accent-text [overflow-wrap:anywhere]">{word.reading}</p>
+        )}
+        {canListen && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 w-11 shrink-0 px-0"
+            aria-label={`Nghe ${word.text}`}
+            disabled={!voice}
+            onClick={() => voice && speak(word.text, voice, () => setFailed(true))}
+          >
+            <Volume2 className="w-5 h-5" />
+          </Button>
+        )}
+      </div>
+      {word.ttsLocale && !canListen && (
+        <StatusText tone="warning" role="status" className="justify-center">
+          {failed
+            ? 'Không phát được âm thanh trên thiết bị này.'
+            : `Thiết bị này không có giọng đọc phù hợp (${word.ttsLocale}).`}
+        </StatusText>
+      )}
+    </>
+  );
+}
+
+/** Mounted again for every card, which also stops the voice of the previous one (see `useVoice`). */
 function Flashcard({
   card,
   scheduler,
@@ -107,6 +162,8 @@ function Flashcard({
   const [flippedAt, setFlippedAt] = useState<Date | null>(null);
   const { word } = card;
   const wordProps = { lang: word.languageCode, dir: word.direction, style: { fontFamily: word.fontFamily } };
+  // Asked for before flipping, so the button is ready by then.
+  const voice = useVoice(word.ttsLocale);
   // Computed once per flip, so nothing that happens while saving can take the card away.
   const previews = useMemo(() => flippedAt && previewReviews(scheduler, card, flippedAt), [scheduler, card, flippedAt]);
 
@@ -122,9 +179,7 @@ function Flashcard({
       {previews ? (
         <>
           <div className="space-y-3 border-t border-line pt-6">
-            {word.reading && (
-              <p className="text-2xl font-medium text-accent-text">{word.reading}</p>
-            )}
+            <ReadingLine word={word} voice={voice} />
             {word.meaningVi ? (
               <p className="text-lg text-ink">{word.meaningVi}</p>
             ) : (
@@ -133,6 +188,14 @@ function Flashcard({
                   <li key={meaning}>{meaning}</li>
                 ))}
               </ul>
+            )}
+            {word.example && (
+              <p
+                {...languageTextProps({ code: word.languageCode, direction: word.direction, fontFamily: word.fontFamily })}
+                className="text-ink-soft [overflow-wrap:anywhere]"
+              >
+                {word.example}
+              </p>
             )}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -158,20 +221,30 @@ function Flashcard({
   );
 }
 
-function ReviewSession({ list, notice, onBack }: { list: WordList; notice: string | null; onBack: () => void }) {
+function ReviewSession({ source, notice, onBack }: { source: ReviewSource; notice: string | null; onBack: () => void }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   // Only moves on when a card is done, so the card on screen never changes by itself.
   const [now, setNow] = useState(() => new Date());
   const day = localDay(now);
-  const dueKey = ['due-cards', user?.id, list.id, day.start.toISOString()];
+  // A key of its own for every visit: the cards of the last visit, or an answer still on its way to it, would be out of
+  // date after words were added.
+  const [openedAt] = useState(() => Date.now());
+  const dueKey = ['due-cards', user?.id, source.filter, day.start.toISOString(), openedAt];
 
-  const scheduler = useQuery({ queryKey: ['fsrs-scheduler'], queryFn: getScheduler, staleTime: Infinity });
+  // Offline must be an error with a retry button here, not a wait without end.
+  const scheduler = useQuery({
+    queryKey: ['fsrs-scheduler'],
+    queryFn: getScheduler,
+    staleTime: Infinity,
+    networkMode: 'always',
+  });
   const due = useQuery({
     queryKey: dueKey,
-    queryFn: () => apiClient.getDueCards(list.id, day.end),
+    queryFn: () => apiClient.getDueCards(source.filter, day.end),
     staleTime: Infinity,
-    refetchOnMount: 'always',
+    gcTime: 0,
+    networkMode: 'always',
   });
 
   const reloadCards = async () => {
@@ -197,12 +270,11 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
       else setNow(new Date());
     },
     onError: async (error) => {
-      if (error instanceof ApiError && error.status === 409) await reloadCards();
+      if (error instanceof ApiError && (error.status === 409 || error.status === 404)) await reloadCards();
     },
   });
 
   const card = due.data && pickCard(due.data.cards, now);
-  const loadError = due.error ?? scheduler.error;
 
   return (
     <div className="space-y-5">
@@ -211,7 +283,7 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
           <ArrowLeft className="w-4 h-4" /> Chọn bộ khác
         </Button>
         <p className="text-sm text-ink-soft">
-          {list.name}
+          {source.name}
           {due.data && (
             <>
               {' · '}
@@ -229,22 +301,20 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
 
       {submit.error && (
         <StatusText tone="danger" role="alert" className="justify-center">
-          {submit.error instanceof ApiError || submit.error instanceof ConnectionError
-            ? submit.error.message
-            : 'Không lưu được kết quả. Vui lòng thử lại.'}
+          {submitErrorMessage(submit.error, source)}
         </StatusText>
       )}
 
-      {loadError ? (
+      {due.error || scheduler.error ? (
         <ErrorCard
-          error={loadError}
+          error={due.error}
           fallback="Không tải được thẻ ôn tập."
           onRetry={() => {
             void due.refetch();
             void scheduler.refetch();
           }}
         />
-      ) : !due.data || !scheduler.data ? (
+      ) : !due.data || !scheduler.data || (due.isFetching && due.data.cards.length === 0) ? (
         <p className="py-16 text-center text-sm text-ink-muted">Đang tải thẻ ôn tập...</p>
       ) : card ? (
         <CardErrorBoundary key={`${card.id}-${card.reps}`} onRetry={() => void reloadCards()}>
@@ -279,7 +349,7 @@ function ReviewSession({ list, notice, onBack }: { list: WordList; notice: strin
 export function ReviewPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [selected, setSelected] = useState<{ list: WordList; notice: string | null } | null>(null);
+  const [selected, setSelected] = useState<{ source: ReviewSource; notice: string | null } | null>(null);
   const day = localDay(new Date());
 
   const lists = useQuery({
@@ -288,9 +358,19 @@ export function ReviewPage() {
   });
   const shownLists = shownData(lists);
 
+  const courses = useQuery({
+    queryKey: ['review-courses', user?.id, day.start.toISOString()],
+    queryFn: () => apiClient.getReviewCourses(day.end),
+    refetchOnMount: 'always',
+  });
+  const shownCourses = shownData(courses);
+
+  const open = (source: ReviewSource, notice: string | null = null) => setSelected({ source, notice });
+  const listSource = (list: WordList): ReviewSource => ({ name: list.name, filter: { wordListId: list.id } });
+
   const start = useMutation({
     mutationFn: (list: WordList) => apiClient.startWordList(list.id, localDay(new Date()).start),
-    onSuccess: (result, list) => setSelected({ list, notice: startMessage(result) }),
+    onSuccess: (result, list) => open(listSource(list), startMessage(result)),
   });
 
   return (
@@ -302,11 +382,12 @@ export function ReviewPage() {
 
       {selected ? (
         <ReviewSession
-          list={selected.list}
+          source={selected.source}
           notice={selected.notice}
           onBack={() => {
             setSelected(null);
             void queryClient.invalidateQueries({ queryKey: ['word-lists'] });
+            void queryClient.invalidateQueries({ queryKey: ['review-courses'] });
           }}
         />
       ) : (
@@ -330,7 +411,7 @@ export function ReviewPage() {
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
                 {list.dueCount > 0 && (
-                  <Button onClick={() => setSelected({ list, notice: null })}>Ôn ngay</Button>
+                  <Button onClick={() => open(listSource(list))}>Ôn ngay</Button>
                 )}
                 {list.startedCount < list.wordCount && (
                   <Button
@@ -344,10 +425,43 @@ export function ReviewPage() {
               </div>
             </Card>
           ))}
+
+          {/* An older API does not have this yet: word lists work without it. */}
+          {!isEndpointUnavailableError(courses.error) && (
+            <section aria-labelledby="course-words-heading" className="space-y-4 pt-4">
+              <h2 id="course-words-heading" className="text-lg font-bold text-ink">
+                Từ trong khóa học
+              </h2>
+              <QueryStatus query={courses} loading="Đang tải khóa học..." fallback="Không tải được từ trong khóa học." />
+              {shownCourses?.length === 0 && (
+                <EmptyCard>Chưa có từ nào. Mở một bài học có bảng từ vựng rồi bấm "Thêm vào Ôn tập".</EmptyCard>
+              )}
+              {shownCourses?.map((course) => (
+                <Card key={course.courseId} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-medium text-accent-text">{course.languageName}</p>
+                    <h3 className="font-bold text-ink break-words">{course.title}</h3>
+                    <p className="text-sm text-ink-soft">
+                      Đã học {course.startedCount} từ · <strong>{course.dueCount} thẻ đến hạn hôm nay</strong>
+                    </p>
+                  </div>
+                  {course.dueCount > 0 && (
+                    <Button
+                      className="shrink-0"
+                      onClick={() => open({ name: course.title, filter: { courseId: course.courseId } })}
+                    >
+                      Ôn ngay
+                    </Button>
+                  )}
+                </Card>
+              ))}
+            </section>
+          )}
         </>
       )}
 
-      <p className="text-xs text-center text-ink-muted">
+      {/* The words of a course are its author's own, not from these sources. */}
+      <p hidden={selected !== null && isCourse(selected.source)} className="text-xs text-center text-ink-muted">
         Nghĩa tiếng Việt do LLMoon biên soạn với AI hỗ trợ, tham khảo{' '}
         <a href="https://github.com/ph0ngp/CVDICT" target="_blank" rel="noreferrer" className="underline">
           CVDICT

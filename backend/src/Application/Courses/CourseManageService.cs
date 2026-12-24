@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: không cho chuyển bài học sang khóa khác; xóa thứ người khác vừa xóa thì trả 404
 // 2026-12-23: chuyển GetLearnersAsync sang CourseProgressService
 // 2026-12-23: xóa khóa, chương, bài thử lại một lần khi deadlock với nơi đang lưu từ của bài
 // 2026-12-23: lưu ngôn ngữ và Track của khóa học
@@ -88,7 +89,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Courses.Remove(await FindCourseAsync(id, ct));
-        await db.SaveRetryingDeadlockAsync(ct);
+        await SaveDeleteAsync(ErrorMessages.CourseNotFound, ct);
     }
 
     public async Task<Guid> SaveChapterAsync(Guid? id, UpsertChapterRequest request, CancellationToken ct)
@@ -117,7 +118,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Chapters.Remove(await FindChapterAsync(id, ct));
-        await db.SaveRetryingDeadlockAsync(ct);
+        await SaveDeleteAsync(ErrorMessages.ChapterNotFound, ct);
     }
 
     public async Task<Guid> SaveLessonAsync(Guid? id, UpsertLessonRequest request, CancellationToken ct)
@@ -125,6 +126,9 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         user.RequireEditor();
         var lesson = id is { } lessonId ? await FindLessonAsync(lessonId, ct) : new Lesson();
         var chapter = await FindChapterAsync(request.ChapterId, ct);
+        // Learners' review cards take the course, its language and voice from the lesson.
+        if (id is not null && lesson.Chapter.CourseId != chapter.CourseId)
+            throw new BadRequestException(ErrorMessages.LessonCourseFixed);
 
         lesson.ChapterId = chapter.Id;
         lesson.Title = request.Title.Trim();
@@ -141,7 +145,20 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     {
         user.RequireEditor();
         db.Lessons.Remove(await FindLessonAsync(id, ct));
-        await db.SaveRetryingDeadlockAsync(ct);
+        await SaveDeleteAsync(ErrorMessages.LessonNotFound, ct);
+    }
+
+    /// <summary>Someone else may delete the same row, or what contains it, at the same time: then it is a 404.</summary>
+    private async Task SaveDeleteAsync(string notFoundMessage, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveRetryingDeadlockAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new NotFoundException(notFoundMessage);
+        }
     }
 
     private async Task<Course> FindCourseAsync(Guid id, CancellationToken ct)
@@ -154,7 +171,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
     private async Task<Chapter> FindChapterAsync(Guid id, CancellationToken ct)
     {
         var chapter = await db.Chapters.Include(ch => ch.Course).SingleOrDefaultAsync(ch => ch.Id == id, ct)
-            ?? throw new NotFoundException("Không tìm thấy chương.");
+            ?? throw new NotFoundException(ErrorMessages.ChapterNotFound);
         user.EnsureCanEdit(chapter.Course.OwnerId);
         return chapter;
     }

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thẻ trỏ tới một Word hoặc một LessonWord
 // 2026-12-23: tạo file
 
 using Llm.Domain.Enums;
@@ -6,15 +7,19 @@ using Llm.Domain.Enums;
 namespace Llm.Domain.Entities;
 
 /// <summary>
-/// One learner's flashcard for one word: the FSRS-6 card state computed by ts-fsrs in the frontend.
+/// One learner's flashcard for one word, either of the shared vocabulary or of a lesson: the FSRS-6 card state computed by ts-fsrs in the frontend.
 /// Private to its owner, including from Author and Admin. All times are UTC.
 /// </summary>
 public class ReviewCard : Entity
 {
     public Guid UserId { get; set; }
     public User User { get; set; } = null!;
-    public Guid WordId { get; set; }
-    public Word Word { get; set; } = null!;
+
+    /// <summary>Exactly one of WordId and LessonWordId is set (check constraint).</summary>
+    public Guid? WordId { get; set; }
+    public Word? Word { get; set; }
+    public Guid? LessonWordId { get; set; }
+    public LessonWord? LessonWord { get; set; }
 
     public ReviewState State { get; set; } = ReviewState.New;
     public DateTime DueAt { get; set; }

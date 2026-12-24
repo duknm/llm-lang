@@ -1,0 +1,117 @@
+[
+  {
+    "name": "an id wins over the content of other words",
+    "saved": [["学", "xué", "học"], ["人", "rén", "người"]],
+    "rows": [
+      {"id": 1, "text": "学", "reading": "xué", "meaning": "học"}
+    ],
+    "expected": [1]
+  },
+  {
+    "name": "a row with an id may change everything",
+    "saved": [["学", "xué", "học"]],
+    "rows": [
+      {"id": 0, "text": "人", "reading": "rén", "meaning": "người"}
+    ],
+    "expected": [0]
+  },
+  {
+    "name": "the same list in another order",
+    "saved": [["学", "xué", "học"], ["人", "rén", "người"], ["好", null, "tốt"]],
+    "rows": [
+      {"text": "好", "reading": null, "meaning": "tốt"},
+      {"text": "学", "reading": "xué", "meaning": "học"},
+      {"text": "人", "reading": "rén", "meaning": "người"}
+    ],
+    "expected": [2, 0, 1]
+  },
+  {
+    "name": "a new meaning, then a new reading",
+    "saved": [["学", "xué", "học"], ["人", "ren", "người"]],
+    "rows": [
+      {"text": "学", "reading": "xué", "meaning": "học tập"},
+      {"text": "人", "reading": "rén", "meaning": "người"}
+    ],
+    "expected": [0, 1]
+  },
+  {
+    "name": "a reading that was missing is filled in",
+    "saved": [["学", null, "học"]],
+    "rows": [
+      {"text": "学", "reading": "xué", "meaning": "học"}
+    ],
+    "expected": [0]
+  },
+  {
+    "name": "without a reading, a new meaning is a new word",
+    "saved": [["bank", null, "ngân hàng"], ["bat", "", "con dơi"]],
+    "rows": [
+      {"text": "bank", "reading": null, "meaning": "băng ghế"},
+      {"text": "bat", "reading": " \u200b", "meaning": "gậy bóng chày"}
+    ],
+    "expected": [null, null]
+  },
+  {
+    "name": "a new text, or a new reading and meaning together, is a new word",
+    "saved": [["学", "xué", "học"], ["行", "xíng", "đi"]],
+    "rows": [
+      {"text": "学习", "reading": "xué", "meaning": "học"},
+      {"text": "行", "reading": "háng", "meaning": "hàng"}
+    ],
+    "expected": [null, null]
+  },
+  {
+    "name": "same text and reading with two meanings, in another order",
+    "saved": [["行", "xíng", "đi"], ["行", "xíng", "được"]],
+    "rows": [
+      {"text": "行", "reading": "xíng", "meaning": "được"},
+      {"text": "行", "reading": "xíng", "meaning": "đi"}
+    ],
+    "expected": [1, 0]
+  },
+  {
+    "name": "an exact match goes before an earlier row that only shares the reading",
+    "saved": [["行", "xíng", "được"]],
+    "rows": [
+      {"text": "行", "reading": "xíng", "meaning": "đi"},
+      {"text": "行", "reading": "xíng", "meaning": "được"}
+    ],
+    "expected": [null, 0]
+  },
+  {
+    "name": "the reading goes before the meaning",
+    "saved": [["长", "cháng", "dài"], ["长", "zhǎng", "lớn"]],
+    "rows": [
+      {"text": "长", "reading": "zhǎng", "meaning": "dài"}
+    ],
+    "expected": [1]
+  },
+  {
+    "name": "each saved word is used once",
+    "saved": [["行", "xíng", "đi"]],
+    "rows": [
+      {"text": "行", "reading": "xíng", "meaning": "a"},
+      {"text": "行", "reading": "xíng", "meaning": "b"}
+    ],
+    "expected": [0, null]
+  },
+  {
+    "name": "a word taken by an id is not matched again",
+    "saved": [["学", "xué", "học"]],
+    "rows": [
+      {"text": "学", "reading": "xué", "meaning": "học"},
+      {"id": 0, "text": "学", "reading": "xué", "meaning": "học tập"}
+    ],
+    "expected": [null, 0]
+  },
+  {
+    "name": "spaces, invisible characters and decomposed letters do not matter, letter case does",
+    "saved": [["thank you", "xiè xie", "cảm ơn"], ["China", null, "Trung Quốc"], ["good bye", null, "tạm biệt"]],
+    "rows": [
+      {"text": " thank\u200b  you", "reading": "xie\u0300 xie", "meaning": "cảm  ơn "},
+      {"text": "china", "reading": null, "meaning": "Trung Quốc"},
+      {"text": "good\u0085bye", "reading": "\u0085", "meaning": "\u0085tạm biệt"}
+    ],
+    "expected": [0, null, 2]
+  }
+]

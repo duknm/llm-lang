@@ -1,10 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: từ không có phiên âm đổi nghĩa qua CSV thì hỏi trước; id trùng hoặc null
+// 2026-12-24: thêm test giữ id của từ khi lưu, dùng chung bộ ca ghép từ với backend; hỏi trước khi xóa từ có thẻ ôn
 // 2026-12-24: xóa lại quiz đã xóa thì nhận 404 như API thật
 // 2026-12-23: thêm ca timeout khi lưu từ, lưu quiz, xóa quiz
 // 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: thêm ca khóa khi đang lưu, nội dung chưa nhập, chọn cách đọc CSV, file lỗi, số câu tự giảm
 // 2026-12-23: tạo file
 
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -12,8 +15,9 @@ import userEvent from '@testing-library/user-event';
 import App from '@/App';
 import { setStoredToken } from '@/api/client';
 import { LessonWordTable } from '@/components/LessonWordTable';
+import { matchSavedWords } from '@/lib/lessonWords';
 import { fakeApi } from '@/test/fakeApi';
-import type { CourseDetail, LessonWord, ManageLessonWords, UpsertQuizInput } from '@/types/api';
+import type { CourseDetail, LessonWord, ManageLessonWord, ManageLessonWords, UpsertQuizInput } from '@/types/api';
 
 const chinese = { code: 'zh', name: 'Tiếng Trung', nativeName: '中文', direction: 'ltr', fontFamily: 'Noto Sans SC', ttsLocale: 'zh-CN' };
 
@@ -153,6 +157,151 @@ describe('Lesson words editor', () => {
     expect(dialog.getByText(/nhập xong sẽ có 201 từ/)).toBeInTheDocument();
     await actor.click(dialog.getByRole('radio', { name: 'Thay toàn bộ' }));
     expect(dialog.getByRole('button', { name: 'Nhập 200 từ vào bảng' })).toBeEnabled();
+  });
+});
+
+describe('Ids of saved words', () => {
+  type Content = [text: string, reading: string | null, meaning: string];
+  type MatchCase = {
+    name: string;
+    saved: Content[];
+    rows: { id?: number; text: string; reading: string | null; meaning: string }[];
+    expected: (number | null)[];
+  };
+  // Read at run time, not imported: the web build must not need the backend folder.
+  const cases: MatchCase[] = JSON.parse(
+    readFileSync('../backend/tests/Application.Tests/Lessons/word-match-cases.json', 'utf8')
+  );
+
+  it.each(cases)('matches like the backend: $name', ({ saved, rows, expected }) => {
+    const savedWords = saved.map(([text, reading, meaning], i) => ({ ...word(text, reading, meaning), id: `w-${i}` }));
+    const { words, removed } = matchSavedWords(
+      savedWords,
+      rows.map(({ id, text, reading, meaning }) => ({ ...word(text, reading, meaning), id: id === undefined ? undefined : `w-${id}` }))
+    );
+
+    expect(words.map((w) => w.id)).toEqual(expected.map((index) => (index === null ? undefined : `w-${index}`)));
+    expect(removed).toEqual(savedWords.filter((_, i) => !expected.includes(i)));
+  });
+
+  it('gives a saved word to one row only, and treats a null id as none', () => {
+    const stored = [{ id: 'w-1', ...word('学', 'xué', 'học') }];
+    const row = (id: string | null) => ({ ...stored[0], id }) as ManageLessonWord;
+
+    expect(matchSavedWords(stored, [row(null)])).toEqual({ words: stored, removed: [] });
+    expect(matchSavedWords([], [row(null)]).words[0].id).toBeUndefined();
+    // The id alone decides for a row that has one: it does not fall back to the content.
+    const twice = matchSavedWords([...stored, { ...stored[0], id: 'w-2' }], [row('w-1'), row('w-1')]);
+    expect(twice.removed.map((w) => w.id)).toEqual(['w-2']);
+  });
+
+  const saved: ManageLessonWord[] = [
+    { id: 'w-1', ...word('你好', 'nǐ hǎo', 'xin chào') },
+    { id: 'w-2', ...word('谢谢', 'xièxie', 'cảm ơn') },
+    { id: 'w-3', ...word('再见', 'zàijiàn', 'tạm biệt') },
+  ];
+  const open = (words = saved) =>
+    openEditor('Từ vựng của bài Bài 1', 'Từ vựng: Bài 1', {
+      'GET /api/manage/lessons/l-1/words': { version: 4, words },
+      'PUT /api/manage/lessons/l-1/words': { version: 5, words: [] },
+    });
+  const sentIds = (calls: { method: string; body: unknown }[]) =>
+    (putBodies(calls)[0] as ManageLessonWords).words.map((w) => [w.id, w.text]);
+  const retype = async (dialog: Awaited<ReturnType<typeof open>>['dialog'], name: string, value: string) =>
+    fireEvent.change(await dialog.findByRole('textbox', { name }), { target: { value } });
+
+  it('sends the ids back after edits and a new order, without asking', async () => {
+    const { actor, calls, dialog } = await open();
+    const confirm = vi.spyOn(window, 'confirm');
+
+    await retype(dialog, 'Dòng 1: Từ', '您好');
+    await retype(dialog, 'Dòng 2: Nghĩa', 'cám ơn');
+    await actor.click(dialog.getByRole('button', { name: 'Đưa dòng 3 lên' }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+
+    await waitFor(() => expect(sentIds(calls)).toEqual([['w-1', '您好'], ['w-3', '再见'], ['w-2', '谢谢']]));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('finds the ids again when a CSV replaces the whole list', async () => {
+    const { actor, calls, dialog } = await open();
+    const confirm = vi.spyOn(window, 'confirm');
+
+    // Another order, another reading, another meaning and a new word.
+    fireEvent.change(await dialog.findByLabelText(/Hoặc dán từ Excel/), {
+      target: { value: '再见\tzài jiàn\ttạm biệt\n你好\tnǐ hǎo\tchào\n人\trén\tngười\n谢谢\txièxie\tcảm ơn' },
+    });
+    await actor.click(dialog.getByRole('radio', { name: 'Thay toàn bộ' }));
+    await actor.click(dialog.getByRole('button', { name: 'Nhập 4 từ vào bảng' }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+
+    await waitFor(() =>
+      expect(sentIds(calls)).toEqual([['w-3', '再见'], ['w-1', '你好'], [undefined, '人'], ['w-2', '谢谢']])
+    );
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('warns that review cards will be lost, and keeps the draft when the author stops', async () => {
+    const { actor, calls, dialog } = await open();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    await actor.click(await dialog.findByRole('button', { name: 'Xóa dòng 2' }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0][0]).toMatch(/xóa 1 từ khỏi bài: 谢谢\.[\s\S]*Thẻ ôn của người học cho các từ này sẽ mất/);
+    expect(putBodies(calls)).toEqual([]);
+    expect(dialog.getAllByRole('textbox', { name: /: Từ$/ })).toHaveLength(2);
+
+    confirm.mockReturnValue(true);
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    await waitFor(() => expect(sentIds(calls)).toEqual([['w-1', '你好'], ['w-3', '再见']]));
+  });
+
+  it('asks when a CSV gives a word without a reading another meaning, but not for the same edit in the table', async () => {
+    const { actor, calls, dialog } = await open([{ id: 'w-1', ...word('bank', null, 'ngân hàng') }]);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    fireEvent.change(await dialog.findByLabelText(/Hoặc dán từ Excel/), { target: { value: 'bank\t\tbăng ghế' } });
+    await actor.click(dialog.getByRole('radio', { name: 'Thay toàn bộ' }));
+    await actor.click(dialog.getByRole('button', { name: 'Nhập 1 từ vào bảng' }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    expect(confirm.mock.calls[0][0]).toContain('xóa 1 từ khỏi bài: bank.');
+    expect(putBodies(calls)).toEqual([]);
+
+    await actor.click(dialog.getByRole('button', { name: 'Đóng hộp thoại' }));
+    confirm.mockReturnValue(true);
+    await actor.click(dialog.getByRole('button', { name: 'Đóng hộp thoại' }));
+    await actor.click(await screen.findByRole('button', { name: 'Từ vựng của bài Bài 1' }));
+    const again = within(await screen.findByRole('dialog', { name: 'Từ vựng: Bài 1' }));
+    confirm.mockClear();
+    fireEvent.change(await again.findByRole('textbox', { name: 'Dòng 1: Nghĩa' }), { target: { value: 'băng ghế' } });
+    await actor.click(again.getByRole('button', { name: 'Lưu từ vựng' }));
+    await waitFor(() => expect(sentIds(calls)).toEqual([['w-1', 'bank']]));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('names only the first words when many are removed', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ id: `w-${i}`, ...word(`字${i}`, null, `nghĩa ${i}`) }));
+    const { actor, dialog } = await open(many);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    fireEvent.change(await dialog.findByLabelText(/Hoặc dán từ Excel/), { target: { value: '人\trén\tngười' } });
+    await actor.click(dialog.getByRole('radio', { name: 'Thay toàn bộ' }));
+    await actor.click(dialog.getByRole('button', { name: 'Nhập 1 từ vào bảng' }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+
+    expect(confirm.mock.calls[0][0]).toContain('xóa 7 từ khỏi bài: 字0, 字1, 字2, 字3, 字4 và 2 từ khác.');
+  });
+
+  it('works with an older API that sends no ids', async () => {
+    const { actor, calls, dialog } = await open(saved.map(({ id: _id, ...content }) => content));
+    const confirm = vi.spyOn(window, 'confirm');
+
+    await retype(dialog, 'Dòng 1: Nghĩa', 'chào');
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+
+    await waitFor(() => expect(sentIds(calls)).toEqual([[undefined, '你好'], [undefined, '谢谢'], [undefined, '再见']]));
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: câu nhắc thẻ ôn có điều kiện, và chỉ khi có bài học
+// 2026-12-24: test câu hỏi trước khi xóa có nói mất thẻ ôn
 // 2026-12-24: tạo file, tải lại nền bị lỗi, thao tác ghi khi offline hoặc mất phản hồi, khóa cửa sổ ở trang Quản lý
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -315,6 +317,38 @@ describe('A change on the manage page that got no answer', () => {
     routes['GET /api/manage/courses'] = () => [course];
     fireEvent.click(button('Tải lại'));
     await waitFor(() => expect(button('Xuất bản ngay')).toBeEnabled());
+  });
+
+  it.each(['Xóa khóa học Khóa HSK', 'Xóa chương Chương 1', 'Xóa bài học Bài 1'])(
+    '%s: says that review cards may be lost, and does nothing when refused',
+    async (name) => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const { calls } = openApp('/manage');
+      await openCourse();
+      await screen.findByText('Chương 1');
+
+      fireEvent.click(button(name));
+
+      expect(confirm.mock.calls[0][0]).toContain('Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.');
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    }
+  );
+
+  it('deleting: says nothing about review cards when there is no lesson', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const empty = { ...course, lessonCount: 0 };
+    openApp('/manage', {
+      'GET /api/manage/courses': () => [empty],
+      'GET /api/manage/courses/c-1': () => ({ ...detail([]), lessonCount: 0 }),
+    });
+    await openCourse();
+    await screen.findByText('Chưa có bài học nào trong chương này.');
+    await screen.findByText(/ 0 bài /);
+
+    fireEvent.click(button('Xóa khóa học Khóa HSK'));
+    fireEvent.click(button('Xóa chương Chương 1'));
+
+    expect(confirm.mock.calls).toEqual([['Xóa khóa học "Khóa HSK"?'], ['Xóa "Chương 1"?']]);
   });
 
   it('deleting: a course that is gone disappears', async () => {

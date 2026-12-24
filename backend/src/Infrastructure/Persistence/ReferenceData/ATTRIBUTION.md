@@ -10,7 +10,7 @@
 | Giấy phép của nguồn | MIT, toàn văn ở cuối file |
 | Nghĩa tiếng Anh, pinyin, chữ phồn thể, lượng từ | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) do MDBG phát hành, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-Vì chứa nội dung đã chỉnh sửa từ CC-CEDICT và nghĩa tiếng Việt soạn có tham khảo CVDICT, `hsk3-2026-1.json` được phân phối theo **CC BY-SA 4.0**. Trang Ôn tập có dòng ghi công CC-CEDICT và CVDICT; giữ dòng này khi sửa giao diện.
+Vì chứa nội dung đã chỉnh sửa từ CC-CEDICT và nghĩa tiếng Việt soạn có tham khảo CVDICT, `hsk3-2026-1.json` được phân phối theo **CC BY-SA 4.0**. Trang Ôn tập có dòng ghi công CC-CEDICT và CVDICT; giữ dòng này khi sửa giao diện. Dòng này chỉ ẩn khi đang ôn từ của một khóa học, vì các từ đó do Author tự soạn, không lấy từ file này.
 
 Đề cương thường được nhắc tới với 300 từ, còn nguồn có 294 mục chữ khác nhau. File chỉ chứa những gì nguồn có, không tự thêm.
 

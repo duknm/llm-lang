@@ -1,7 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: đổi tên NewCardsRequest; ReviewService nhận LessonService; thêm ca thẻ bị xóa lúc đang chấm
 // 2026-12-23: tạo file
 
 using Llm.Application.Common.Exceptions;
+using Llm.Application.Lessons;
 using Llm.Application.Reviews;
 using Llm.Application.Reviews.Dtos;
 using Llm.Application.Tests.TestSupport;
@@ -41,10 +43,10 @@ public class ReviewServiceTests
         return (db, list.Id);
     }
 
-    private ReviewService Service(AppDbContext db, FakeCurrentUser user) => new(db, user, _clock);
+    private ReviewService Service(AppDbContext db, FakeCurrentUser user) => new(db, user, _clock, new LessonService(db, user));
 
     private Task<StartWordListResponse> StartAsync(AppDbContext db, Guid listId, FakeCurrentUser user, DateTimeOffset? dayStart = null) =>
-        Service(db, user).StartWordListAsync(listId, new StartWordListRequest(dayStart ?? DayStart), CancellationToken.None);
+        Service(db, user).StartWordListAsync(listId, new NewCardsRequest(dayStart ?? DayStart), CancellationToken.None);
 
     private Task<DueCardsResponse> DueAsync(AppDbContext db, FakeCurrentUser user, DateTimeOffset? dueBefore = null) =>
         Service(db, user).GetDueAsync(new DueCardsQuery(dueBefore ?? DayEnd), CancellationToken.None);

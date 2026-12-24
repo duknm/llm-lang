@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: từ không có phiên âm: đổi nghĩa qua CSV là từ mới
+// 2026-12-24: thêm test giữ Id của từ và thẻ ôn khi lưu, ghép từ không có Id
 // 2026-12-23: thêm ca bài học bị xóa trong lúc lưu từ
 // 2026-12-23: tạo file
 
@@ -12,6 +14,7 @@ using Llm.Domain.Enums;
 using Llm.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Text.Json;
 
 namespace Llm.Application.Tests.Lessons;
 
@@ -41,7 +44,9 @@ public class LessonWordManageServiceTests
 
         var saved = await service.GetAsync(SeedIds.CppLesson1, Ct);
         Assert.Equal(1, saved.Version);
-        Assert.Equal([new("学", "學", "xué", "học", "学习"), new("人", null, null, "người", null)], saved.Words);
+        Assert.Equal(
+            [new("学", "學", "xué", "học", "学习"), new("人", null, null, "người", null)],
+            saved.Words.Select(w => new LessonWordResponse(w.Text, w.TextAlt, w.Reading, w.MeaningVi, w.Example)));
         Assert.Empty(await db.Words.ToListAsync());
     }
 
@@ -58,6 +63,79 @@ public class LessonWordManageServiceTests
 
         Assert.Equal(3, (await service.SaveAsync(SeedIds.CppLesson1, Words(second.Version), Ct)).Version);
         Assert.Equal("z", (await db.LessonWords.AsNoTracking().SingleAsync()).Text);
+    }
+
+    public record MatchRow(int? Id, string Text, string? Reading, string Meaning);
+    public record MatchCase(string Name, string?[][] Saved, MatchRow[] Rows, int?[] Expected);
+
+    private static readonly MatchCase[] MatchCases = JsonSerializer.Deserialize<MatchCase[]>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Lessons", "word-match-cases.json")), JsonSerializerOptions.Web)!;
+
+    public static TheoryData<string> MatchCaseNames => new(MatchCases.Select(c => c.Name));
+
+    /// <summary>The editor runs the same cases (words.test.tsx).</summary>
+    [Theory]
+    [MemberData(nameof(MatchCaseNames))]
+    public async Task Save_MatchesRowsWithSavedWords(string name)
+    {
+        var test = MatchCases.Single(c => c.Name == name);
+        await using var db = await TestDb.CreateSeededAsync();
+        var service = new LessonWordManageService(db, FakeCurrentUser.Author);
+        var saved = (await service.SaveAsync(SeedIds.CppLesson1, new(0,
+            test.Saved.Select(w => new UpsertLessonWordRequest(w[0]!, null, w[1], w[2]!, null)).ToList()), Ct)).Words;
+        db.ChangeTracker.Clear();
+
+        var words = (await service.SaveAsync(SeedIds.CppLesson1, new(1,
+            test.Rows.Select(r => new UpsertLessonWordRequest(
+                r.Text, null, r.Reading, r.Meaning, null, r.Id is { } i ? saved[i].Id : null)).ToList()), Ct)).Words;
+
+        var savedIds = saved.Select(w => w.Id).ToList();
+        Assert.Equal(test.Expected, words.Select(w => savedIds.IndexOf(w.Id) is var i and >= 0 ? i : (int?)null));
+        // What is stored is what was answered: updated, added and deleted.
+        Assert.Equal(words, (await service.GetAsync(SeedIds.CppLesson1, Ct)).Words);
+        Assert.Equal(test.Rows.Length, await db.LessonWords.CountAsync());
+    }
+
+    [Fact]
+    public async Task Save_KeepsTheCardsOfWordsThatStay_AndDeletesOnlyThoseOfRemovedWords()
+    {
+        await using var db = await TestDb.CreateSeededAsync();
+        var service = new LessonWordManageService(db, FakeCurrentUser.Author);
+        var saved = (await service.SaveAsync(SeedIds.CppLesson1, Words(0, "a", "b", "c"), Ct)).Words;
+        var cards = saved.Select(w => new ReviewCard { UserId = SeedIds.Learner, LessonWordId = w.Id }).ToList();
+        // They stay tracked: the in-memory database only cascades to rows EF has loaded.
+        db.ReviewCards.AddRange(cards);
+        await db.SaveChangesAsync();
+
+        await service.SaveAsync(SeedIds.CppLesson1, new(1,
+        [
+            new("c, sửa chữ", null, null, "nghĩa c", null, saved[2].Id),
+            new("a", null, "ây", "nghĩa a", null),
+            new("d", null, null, "nghĩa d", null),
+        ]), Ct);
+
+        var left = await db.ReviewCards.AsNoTracking().OrderBy(c => c.LessonWord!.OrderIndex)
+            .Select(c => new { c.Id, c.LessonWord!.Text }).ToListAsync();
+        Assert.Equal([(cards[2].Id, "c, sửa chữ"), (cards[0].Id, "a")], left.Select(c => (c.Id, c.Text)));
+    }
+
+    [Fact]
+    public async Task Save_RejectsTheIdOfAnotherLesson_AndChangesNothing()
+    {
+        await using var db = await TestDb.CreateSeededAsync();
+        var service = new LessonWordManageService(db, FakeCurrentUser.Author);
+        var other = (await service.SaveAsync(SeedIds.CppLesson2, Words(0, "other"), Ct)).Words[0];
+        await service.SaveAsync(SeedIds.CppLesson1, Words(0, "a"), Ct);
+
+        foreach (var id in new[] { other.Id, Guid.NewGuid(), Guid.Empty })
+        {
+            await Assert.ThrowsAsync<BadRequestException>(() => service.SaveAsync(
+                SeedIds.CppLesson1, new(1, [new("stolen", null, null, "x", null, id)]), Ct));
+        }
+
+        await db.SaveChangesAsync();
+        Assert.Equal(["a", "other"], await db.LessonWords.AsNoTracking().OrderBy(w => w.Text).Select(w => w.Text).ToListAsync());
+        Assert.Equal(1, (await service.GetAsync(SeedIds.CppLesson1, Ct)).Version);
     }
 
     [Fact]

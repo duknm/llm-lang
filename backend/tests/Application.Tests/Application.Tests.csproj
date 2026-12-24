@@ -10,6 +10,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Also read by frontend/src/test/words.test.tsx: both sides must match words in the same way. -->
+  <ItemGroup>
+    <None Update="Lessons/word-match-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Api.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\Infrastructure.csproj" />

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: đổi tên StartWordListRequest thành NewCardsRequest
 // 2026-12-23: tạo file
 
 using Llm.Application.Reviews;
@@ -20,6 +21,6 @@ public class WordListsController(VocabularyService vocabulary, ReviewService rev
         vocabulary.GetWordListsAsync(query, ct);
 
     [HttpPost("{id:guid}/start")]
-    public Task<StartWordListResponse> Start(Guid id, StartWordListRequest request, CancellationToken ct) =>
+    public Task<StartWordListResponse> Start(Guid id, NewCardsRequest request, CancellationToken ct) =>
         reviews.StartWordListAsync(id, request, ct);
 }
