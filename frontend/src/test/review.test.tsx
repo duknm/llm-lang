@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm test vào lại phiên ôn khi API chậm, tải tiếp khi còn thẻ, mất mạng; câu 404 của thẻ HSK
+// 2026-12-24: thêm test nút nghe, ví dụ ở mặt sau thẻ, và thẻ không còn khi chấm
 // 2026-12-24: test dòng ghi công nói rõ dữ liệu đã chỉnh sửa và có link chi tiết nguồn
 // 2026-12-24: thêm test thiếu nghĩa tiếng Việt và dòng ghi công
 // 2026-12-24: ca lỗi tải bộ từ dùng 429 (404 thì không có nút Tải lại)
@@ -6,7 +8,8 @@
 // 2026-12-23: tạo file, luồng ôn tập với fetch giả và ts-fsrs thật
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '@/App';
 import { setStoredToken } from '@/api/client';
@@ -307,6 +310,231 @@ describe('review page', () => {
     render(<App />);
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument());
+  });
+});
+
+describe('entering a session', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.restoreAllMocks();
+  });
+  const DONE = 'Bạn đã ôn hết thẻ hôm nay.';
+  const LOADING = 'Đang tải thẻ ôn tập...';
+  const button = (name: string | RegExp) => screen.findByRole('button', { name });
+  type Due = { total: number; cards: ReviewCard[] };
+
+  /** The first visit gets `first`; every later answer waits until the test gives it. */
+  function slowAfter(first: Due) {
+    const waiting: ((due: Due) => void)[] = [];
+    let loads = 0;
+    const route = () => (++loads === 1 ? first : new Promise<Due>((resolve) => waiting.push(resolve)));
+    const answer = async (index: number, due: Due) => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(index));
+      await act(async () => waiting[index](due));
+    };
+    return { route, answer };
+  }
+
+  it('waits for the new cards after all were done and words were added, instead of saying that all are done', async () => {
+    const first = newCard('c1');
+    const { route, answer } = slowAfter({ total: 1, cards: [first] });
+    const { user } = await openSession([], {
+      'GET /api/review-cards/due': route,
+      'POST /api/review-cards/c1/reviews': saveReview(first),
+      'POST /api/word-lists/list-1/start': { addedCount: 1, newCardsToday: 2, dailyLimit: 10, remainingWords: 292 },
+    });
+    await user.click(await button('Lật thẻ'));
+    await user.click(await button(/Dễ/));
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+
+    await user.click(await button('Chọn bộ khác'));
+    await user.click(await button('Thêm từ mới'));
+
+    expect(await screen.findByText(LOADING)).toBeInTheDocument();
+    expect(screen.getByText('Đã thêm 1 từ mới.')).toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
+    await answer(0, { total: 1, cards: [newCard('c2', { text: '八', textAlt: null })] });
+    expect(await screen.findByText('八')).toBeInTheDocument();
+  });
+
+  it('never shows the cards of the last visit, nor an answer that was still on its way to it', async () => {
+    const eight = { total: 1, cards: [newCard('c2', { text: '八', textAlt: null })] };
+    const { route, answer } = slowAfter({ total: 1, cards: [newCard('c1')] });
+    const { user } = await openSession([], { 'GET /api/review-cards/due': route });
+    expect(await screen.findByText('爱')).toBeInTheDocument();
+
+    // The second visit is left before its answer comes.
+    for (let visit = 2; visit <= 3; visit++) {
+      await user.click(await button('Chọn bộ khác'));
+      await user.click(await button('Ôn ngay'));
+      expect(await screen.findByText(LOADING)).toBeInTheDocument();
+      expect(screen.queryByText('爱')).not.toBeInTheDocument();
+    }
+    await answer(0, { total: 1, cards: [newCard('c1')] });
+    expect(screen.getByText(LOADING)).toBeInTheDocument();
+    expect(screen.queryByText('爱')).not.toBeInTheDocument();
+
+    await answer(1, eight);
+    expect(await screen.findByText('八')).toBeInTheDocument();
+  });
+
+  it('does not say that all are done while the next cards of a long list are loading', async () => {
+    const first = newCard('c1');
+    const { route, answer } = slowAfter({ total: 2, cards: [first] });
+    const { user } = await openSession([], {
+      'GET /api/review-cards/due': route,
+      'POST /api/review-cards/c1/reviews': saveReview(first),
+    });
+    await user.click(await button('Lật thẻ'));
+    await user.click(await button(/Dễ/));
+
+    expect(await screen.findByText(LOADING)).toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
+    await answer(0, { total: 1, cards: [newCard('c2', { text: '八', textAlt: null })] });
+    expect(await screen.findByText('八')).toBeInTheDocument();
+  });
+
+  it.each(['offline', 'no answer'])('shows an error with a retry button when the network is gone (%s)', async (kind) => {
+    let broken = false;
+    const { user } = await openSession([], {
+      'GET /api/review-cards/due': () =>
+        broken ? Promise.reject(new TypeError('Failed to fetch')) : { total: 1, cards: [newCard('c1')] },
+    });
+    await user.click(await button('Chọn bộ khác'));
+    broken = true;
+    if (kind === 'offline') act(() => onlineManager.setOnline(false));
+
+    await user.click(await button('Ôn ngay'));
+    // A read is tried once more after a second.
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('Không kết nối được máy chủ. Vui lòng thử lại.');
+    expect(screen.queryByText(LOADING)).not.toBeInTheDocument();
+    expect(screen.queryByText(DONE)).not.toBeInTheDocument();
+
+    broken = false;
+    act(() => onlineManager.setOnline(true));
+    await user.click(await button('Tải lại'));
+    expect(await screen.findByText('爱')).toBeInTheDocument();
+  });
+});
+
+describe('back of a card', () => {
+  const speech = { getVoices: vi.fn(), speak: vi.fn(), cancel: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  const spoken = () => speech.speak.mock.calls.map(([utterance]) => (utterance as SpeechSynthesisUtterance).text);
+  const listen = () => screen.queryByRole('button', { name: /^Nghe/ });
+  const flip = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('button', { name: 'Lật thẻ' }));
+  const chinese = { ttsLocale: 'zh-CN' };
+
+  beforeEach(() => {
+    Object.values(speech).forEach((fn) => fn.mockReset());
+    speech.getVoices.mockReturnValue([{ lang: 'zh-CN', name: 'test' }]);
+    vi.stubGlobal('speechSynthesis', speech);
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the word aloud only after flipping and only when asked, also with the keyboard', async () => {
+    const { user } = await openSession([newCard('c1', chinese)]);
+    await screen.findByRole('button', { name: 'Lật thẻ' });
+    expect(listen()).not.toBeInTheDocument();
+
+    await flip(user);
+    expect(speech.speak).not.toHaveBeenCalled();
+    expect(listen()).toHaveAccessibleName('Nghe 爱');
+    await user.click(listen()!);
+    expect(spoken()).toEqual(['爱']);
+
+    listen()!.focus();
+    await user.keyboard('{Enter}');
+    expect(spoken()).toEqual(['爱', '爱']);
+  });
+
+  it('says so after flipping when the device has no voice for the language', async () => {
+    speech.getVoices.mockReturnValue([{ lang: 'zh-HK', name: 'test' }]);
+    const { user } = await openSession([newCard('c1', chinese)]);
+    await screen.findByRole('button', { name: 'Lật thẻ' });
+    expect(screen.queryByText(/không có giọng đọc/)).not.toBeInTheDocument();
+
+    await flip(user);
+    expect(screen.getByText('Thiết bị này không có giọng đọc phù hợp (zh-CN).')).toBeInTheDocument();
+    expect(listen()).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dễ/ })).toBeEnabled();
+  });
+
+  it.each([undefined, null])('shows neither the button nor a message when ttsLocale is %s', async (ttsLocale) => {
+    const { user } = await openSession([newCard('c1', { ttsLocale } as Partial<ReviewWord>)]);
+    await flip(user);
+
+    expect(screen.getByText('ài')).toBeInTheDocument();
+    expect(listen()).not.toBeInTheDocument();
+    expect(screen.queryByText(/giọng đọc|âm thanh/)).not.toBeInTheDocument();
+  });
+
+  it('stops reading when the card changes, and a late error of the old card does not reach the next one', async () => {
+    const first = newCard('c1', chinese);
+    const { user } = await openSession([first, newCard('c2', { ...chinese, text: '八', textAlt: null })], {
+      'POST /api/review-cards/c1/reviews': saveReview(first),
+    });
+    await flip(user);
+    await user.click(listen()!);
+    const utterance = speech.speak.mock.calls[0][0] as SpeechSynthesisUtterance;
+    speech.cancel.mockClear();
+
+    await user.click(screen.getByRole('button', { name: /Dễ/ }));
+    expect(await screen.findByText('八')).toBeInTheDocument();
+    expect(speech.cancel).toHaveBeenCalled();
+    act(() => utterance.onerror!({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent));
+
+    await flip(user);
+    expect(screen.queryByText(/Không phát được âm thanh/)).not.toBeInTheDocument();
+    expect(listen()).toHaveAccessibleName('Nghe 八');
+    expect(spoken()).toEqual(['爱']);
+  });
+
+  it('shows a playback error on its own card only, and stops when the page is left', async () => {
+    const first = newCard('c1', chinese);
+    const { user } = await openSession([first, newCard('c2', { ...chinese, text: '八', textAlt: null })], {
+      'POST /api/review-cards/c1/reviews': saveReview(first),
+    });
+    await flip(user);
+    await user.click(listen()!);
+    act(() => (speech.speak.mock.calls[0][0] as SpeechSynthesisUtterance).onerror!({ error: 'synthesis-failed' } as SpeechSynthesisErrorEvent));
+    expect(screen.getByText('Không phát được âm thanh trên thiết bị này.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Dễ/ }));
+    await screen.findByText('八');
+    await flip(user);
+    expect(screen.queryByText(/Không phát được âm thanh/)).not.toBeInTheDocument();
+    expect(listen()).toBeEnabled();
+
+    speech.cancel.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Chọn bộ khác' }));
+    expect(speech.cancel).toHaveBeenCalled();
+  });
+
+  it('shows the example only after flipping, in the language of the word', async () => {
+    const { user } = await openSession([newCard('c1', { ...chinese, example: '我爱你。' })]);
+    await screen.findByRole('button', { name: 'Lật thẻ' });
+    expect(screen.queryByText('我爱你。')).not.toBeInTheDocument();
+
+    await flip(user);
+    expect(screen.getByText('我爱你。')).toHaveAttribute('lang', 'zh');
+  });
+
+  it('loads the cards again when the word was deleted meanwhile (404)', async () => {
+    const due = [{ total: 2, cards: [newCard('c1'), newCard('c2')] }, { total: 1, cards: [newCard('c2', { text: '八', textAlt: null })] }];
+    const { user } = await openSession([], {
+      'GET /api/review-cards/due': () => (due.length > 1 ? due.shift() : due[0]),
+      'POST /api/review-cards/c1/reviews': () => new Response(JSON.stringify({ detail: 'Không tìm thấy thẻ.' }), { status: 404 }),
+    });
+    await flip(user);
+    await user.click(screen.getByRole('button', { name: /Dễ/ }));
+
+    expect(await screen.findByText('八')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Thẻ này không còn nữa\.$/);
+    expect(screen.getByText('Còn 1 thẻ hôm nay')).toBeInTheDocument();
   });
 });
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm khung đưa từ của bài vào Ôn tập
 // 2026-12-24: khung mục lục chừa chỗ cho viền focus
 // 2026-12-24: màu theo vai trò, thông báo có icon
 // 2026-12-24: thêm nút Tải lại khi lần tải đầu bị lỗi
@@ -30,6 +31,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ApiError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
+import { LessonReviewPanel } from '@/components/LessonReviewPanel';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizSection } from '@/components/QuizSection';
@@ -350,7 +352,12 @@ export function LessonPage() {
 
             <MarkdownRenderer content={lesson.contentMarkdown} />
 
-            {lesson.words.length > 0 && <LessonWordTable key={`words-${lesson.id}`} words={lesson.words} language={lesson.language} />}
+            {lesson.words.length > 0 && (
+              <>
+                <LessonWordTable key={`words-${lesson.id}`} words={lesson.words} language={lesson.language} />
+                <LessonReviewPanel key={`reviews-${lesson.id}`} lessonId={lesson.id} hasLanguage={lesson.language !== null} />
+              </>
+            )}
 
             {lesson.quiz && (
               <QuizSection

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: đổi tên NewCardsRequest; DueCardsQuery lọc theo khóa
 // 2026-12-23: tạo file
 
 using Llm.Application.Reviews.Dtos;
@@ -47,10 +48,10 @@ public class ReviewValidatorTests
     [Fact]
     public void DayBoundaries_AreRequired()
     {
-        Assert.False(new StartWordListRequestValidator().Validate(new StartWordListRequest(null)).IsValid);
+        Assert.False(new NewCardsRequestValidator().Validate(new NewCardsRequest(null)).IsValid);
         Assert.False(new WordListQueryValidator().Validate(new WordListQuery(null)).IsValid);
         Assert.False(new DueCardsQueryValidator().Validate(new DueCardsQuery(null)).IsValid);
-        Assert.False(new DueCardsQueryValidator().Validate(new DueCardsQuery(ReviewedAt, null, 101)).IsValid);
+        Assert.False(new DueCardsQueryValidator().Validate(new DueCardsQuery(ReviewedAt, Limit: 101)).IsValid);
         Assert.True(new DueCardsQueryValidator().Validate(new DueCardsQuery(ReviewedAt)).IsValid);
     }
 }

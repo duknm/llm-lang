@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: chỉ nhắc mất thẻ ôn khi có bài học, và nói có điều kiện
+// 2026-12-24: câu hỏi trước khi xóa khóa, chương, bài nói rõ thẻ ôn của người học cũng mất; làm mới số liệu Ôn tập
 // 2026-12-24: hàng nút của hộp thoại khóa học tự xuống dòng
 // 2026-12-24: màu theo vai trò, câu báo có icon, mèo khi chưa có khóa; placeholder và bài mẫu về ngoại ngữ
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; thêm nút Tải lại cho danh sách khóa và ngôn ngữ
@@ -59,6 +61,8 @@ import type {
 
 /** Suggestions only: any text is allowed. */
 const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS'];
+
+const CARDS_LOST = ' Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.';
 
 export function ManagePage() {
   const { user } = useAuth();
@@ -125,6 +129,7 @@ export function ManagePage() {
       [
         'manage-courses', 'manage-course-detail', 'manage-stats', 'courses', 'course', 'lesson',
         'manage-course-learners', 'manage-course-weak-words', 'manage-learner-progress', 'manage-learner-attempt',
+        'lesson-reviews', 'review-courses',
       ].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
     );
 
@@ -420,7 +425,7 @@ export function ManagePage() {
                         disabled={deleteCourseMut.isPending || publishCourseMut.isPending || isListUnconfirmed}
                         className="text-danger hover:text-danger"
                         onClick={() => {
-                          if (window.confirm(`Xóa khóa học "${c.title}"?`)) {
+                          if (window.confirm(`Xóa khóa học "${c.title}"?${c.lessonCount > 0 ? CARDS_LOST : ''}`)) {
                             deleteCourseMut.mutate(c.id);
                           }
                         }}
@@ -539,7 +544,10 @@ export function ManagePage() {
                             disabled={deleteChapterMut.isPending || isContentUnconfirmed}
                             className="text-danger hover:text-danger"
                             onClick={() => {
-                              if (window.confirm(`Xóa "${ch.title}" và các bài học bên trong?`)) {
+                              const question = ch.lessons.length > 0
+                                ? `Xóa "${ch.title}" và các bài học bên trong?${CARDS_LOST}`
+                                : `Xóa "${ch.title}"?`;
+                              if (window.confirm(question)) {
                                 deleteChapterMut.mutate(ch.id);
                               }
                             }}
@@ -596,7 +604,7 @@ export function ManagePage() {
                                   disabled={deleteLessonMut.isPending || isContentUnconfirmed}
                                   className="text-danger hover:text-danger"
                                   onClick={() => {
-                                    if (window.confirm(`Xóa bài học "${l.title}"?`)) {
+                                    if (window.confirm(`Xóa bài học "${l.title}"?${CARDS_LOST}`)) {
                                       deleteLessonMut.mutate(l.id);
                                     }
                                   }}

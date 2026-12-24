@@ -1,9 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: ghi chú thẻ ôn trỏ tới Id
 // 2026-12-23: tạo file
 
 namespace Llm.Domain.Entities;
 
-/// <summary>A word its author listed for one lesson. Not linked to <see cref="Word"/>, the shared vocabulary.</summary>
+/// <summary>
+/// A word its author listed for one lesson. Not linked to <see cref="Word"/>, the shared vocabulary.
+/// Learners' review cards refer to its Id, and are deleted with it.
+/// </summary>
 public class LessonWord : Entity
 {
     public Guid LessonId { get; set; }

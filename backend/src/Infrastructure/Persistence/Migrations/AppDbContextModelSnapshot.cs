@@ -667,6 +667,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("learning_step");
 
+                    b.Property<Guid?>("LessonWordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lesson_word_id");
+
                     b.Property<int>("Reps")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -694,12 +698,15 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<Guid>("WordId")
+                    b.Property<Guid?>("WordId")
                         .HasColumnType("uuid")
                         .HasColumnName("word_id");
 
                     b.HasKey("Id")
                         .HasName("pk_review_cards");
+
+                    b.HasIndex("LessonWordId")
+                        .HasDatabaseName("ix_review_cards_lesson_word_id");
 
                     b.HasIndex("WordId")
                         .HasDatabaseName("ix_review_cards_word_id");
@@ -707,11 +714,18 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "DueAt")
                         .HasDatabaseName("ix_review_cards_user_id_due_at");
 
+                    b.HasIndex("UserId", "LessonWordId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_review_cards_user_id_lesson_word_id");
+
                     b.HasIndex("UserId", "WordId")
                         .IsUnique()
                         .HasDatabaseName("ix_review_cards_user_id_word_id");
 
-                    b.ToTable("review_cards", (string)null);
+                    b.ToTable("review_cards", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_review_cards_one_word", "num_nonnulls(word_id, lesson_word_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.ReviewLog", b =>
@@ -1184,6 +1198,12 @@ namespace Llm.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Llm.Domain.Entities.ReviewCard", b =>
                 {
+                    b.HasOne("Llm.Domain.Entities.LessonWord", "LessonWord")
+                        .WithMany()
+                        .HasForeignKey("LessonWordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_review_cards_lesson_words_lesson_word_id");
+
                     b.HasOne("Llm.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1195,8 +1215,9 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("WordId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_review_cards_words_word_id");
+
+                    b.Navigation("LessonWord");
 
                     b.Navigation("User");
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: tách CleanLine để ghép từ của bài dùng chung
 // 2026-12-23: câu gõ bỏ qua ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF)
 // 2026-12-23: thêm CleanOptional (chuyển từ QuizManageService)
 // 2026-12-23: coi ‘ và ＇ cũng là dấu '
@@ -19,6 +20,14 @@ public static class QuizGrading
     /// <summary>Like Clean; a blank text becomes null.</summary>
     public static string? CleanOptional(string? text) => string.IsNullOrWhiteSpace(text) ? null : Clean(text);
 
+    /// <summary>
+    /// One line without invisible characters copied from web pages, like cleanText in the frontend.
+    /// U+200C and U+200D are kept: some languages spell words with them.
+    /// </summary>
+    public static string CleanLine(string text) =>
+        string.Join(' ', text.Replace("\u200B", "").Replace("\u2060", "").Replace("\uFEFF", "")
+            .Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     public static bool IsCorrect(QuizQuestion question, string given)
     {
         if (string.IsNullOrWhiteSpace(given))
@@ -38,13 +47,9 @@ public static class QuizGrading
     /// <summary>For display, rounded down.</summary>
     public static int ScorePercent(int correct, int total) => correct * 100 / total;
 
-    /// <summary>
-    /// Ignores case, extra spaces, the apostrophe style and invisible characters copied from web pages. Tone marks count:
-    /// "ni" is not "nǐ". U+200C and U+200D are kept: some languages spell words with them.
-    /// </summary>
+    /// <summary>Ignores case, the apostrophe style and what CleanLine removes. Tone marks count: "ni" is not "nǐ".</summary>
     private static string NormalizeTyped(string text) =>
-        string.Join(' ', text.Replace("\u200B", "").Replace("\u2060", "").Replace("\uFEFF", "")
-                .Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        CleanLine(text)
             .Replace('‘', '\'').Replace('’', '\'').Replace('＇', '\'')
             .ToLowerInvariant();
 }

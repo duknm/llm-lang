@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: gửi lại id của từ; hỏi trước khi lưu nếu có từ bị xóa, vì thẻ ôn của người học sẽ mất
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
 // 2026-12-24: màu theo vai trò, câu báo lỗi có icon
 // 2026-12-24: networkMode đặt chung trong App
@@ -12,14 +13,16 @@ import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client'
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal } from '@/components/ui/primitives';
 import { WordImportPanel } from '@/components/WordImportPanel';
-import { cleanText, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
+import { cleanText, matchSavedWords, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
-import type { Language, LessonWord, ManageLessonWords } from '@/types/api';
+import type { Language, LessonWord, ManageLessonWord, ManageLessonWords } from '@/types/api';
 
 const saveKey = (lessonId: string) => ['save-lesson-words', lessonId];
 
 type Column = keyof LessonWord;
-type WordRow = Record<Column, string> & { key: number };
+type WordRow = Record<Column, string> & { key: number; id?: string };
+
+const MAX_LISTED_WORDS = 5;
 
 const COLUMNS: { column: Column; label: string; isRequired?: boolean; isForeign?: boolean }[] = [
   { column: 'text', label: 'Từ', isRequired: true, isForeign: true },
@@ -29,8 +32,9 @@ const COLUMNS: { column: Column; label: string; isRequired?: boolean; isForeign?
   { column: 'textAlt', label: 'Dạng chữ thứ hai', isForeign: true },
 ];
 
-const toRow = (word: LessonWord, key: number): WordRow => ({
+const toRow = (word: ManageLessonWord, key: number): WordRow => ({
   key,
+  id: word.id,
   text: word.text,
   textAlt: word.textAlt ?? '',
   reading: word.reading ?? '',
@@ -38,13 +42,23 @@ const toRow = (word: LessonWord, key: number): WordRow => ({
   example: word.example ?? '',
 });
 
-const toWord = (row: WordRow): LessonWord => ({
+const toWord = (row: WordRow): ManageLessonWord => ({
+  id: row.id,
   text: cleanText(row.text),
   textAlt: cleanText(row.textAlt) || null,
   reading: cleanText(row.reading) || null,
   meaningVi: cleanText(row.meaningVi),
   example: cleanText(row.example) || null,
 });
+
+function confirmRemoval(removed: LessonWord[]): boolean {
+  const names = removed.slice(0, MAX_LISTED_WORDS).map((word) => word.text).join(', ');
+  const others = removed.length > MAX_LISTED_WORDS ? ` và ${removed.length - MAX_LISTED_WORDS} từ khác` : '';
+  return window.confirm(
+    `Lưu sẽ xóa ${removed.length} từ khỏi bài: ${names}${others}.\n\n` +
+      'Thẻ ôn của người học cho các từ này sẽ mất, không lấy lại được. Vẫn lưu?'
+  );
+}
 
 /** Memoized: a full list has 1000 inputs, and typing changes one row. */
 const WordRowEditor = memo(function WordRowEditor({
@@ -140,7 +154,7 @@ function WordsForm({
 
   const save = useMutation({
     mutationKey: saveKey(lessonId),
-    mutationFn: () => apiClient.saveLessonWords(lessonId, { version: saved.version, words: rows.map(toWord) }),
+    mutationFn: (words: ManageLessonWord[]) => apiClient.saveLessonWords(lessonId, { version: saved.version, words }),
     onSuccess: () => onDone('Đã lưu từ vựng.'),
   });
 
@@ -187,7 +201,9 @@ function WordsForm({
         onSubmit={(e) => {
           e.preventDefault();
           setIsImportForgotten(hasPendingImport);
-          if (!hasPendingImport && !save.isPending) save.mutate();
+          if (hasPendingImport || save.isPending) return;
+          const { words, removed } = matchSavedWords(saved.words, rows.map(toWord));
+          if (removed.length === 0 || confirmRemoval(removed)) save.mutate(words);
         }}
       >
         {rows.length === 0 ? (

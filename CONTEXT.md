@@ -17,11 +17,11 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
 | Bài kiểm tra | `Quiz`, `QuizQuestion` | có | Bộ câu hỏi cuối một bài học, có ngưỡng đạt (`PassPercent`). Câu có hai loại: `SingleChoice` và `TypedAnswer`; câu có `AudioText` thì có nút nghe. Đạt quiz thì bài học tính là xong. |
 | Lần làm quiz | `QuizAttempt`, `QuizAttemptAnswer` | có | Mỗi lần nộp một dòng, kèm từng câu trả lời và **bản chụp** đề bài lúc nộp. Xóa câu hỏi thì `QuestionId` thành `null`, lịch sử còn; xóa cả quiz thì mất hết lần làm. |
-| Từ của bài | `LessonWord` | có | Từ Author soạn riêng cho một `Lesson`: `Text`, `TextAlt`, `Reading`, `MeaningVi`, `Example`, có thứ tự. **Khác `Word`**: thuộc một bài, Author sửa được, không có thẻ ôn, không liên kết với `Word` dù trùng chữ. |
+| Từ của bài | `LessonWord` | có | Từ Author soạn riêng cho một `Lesson`: `Text`, `TextAlt`, `Reading`, `MeaningVi`, `Example`, có thứ tự. **Khác `Word`**: thuộc một bài, Author sửa được, không liên kết với `Word` dù trùng chữ. Người học tự thêm vào Ôn tập theo từng bài. `Id` **ổn định** qua các lần lưu, vì thẻ ôn trỏ vào nó. |
 | Phiên bản danh sách từ | `LessonWordSet` | có | Một dòng cho mỗi bài đã từng lưu danh sách từ, chỉ giữ `Version`. |
 | Từ vựng | `Word` | có | Kho dùng chung, Author không sửa. Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, `null` khi giống `Text`), `Reading` (phiên âm), `MeaningVi`, `Extra` (jsonb: nghĩa tiếng Anh, từ loại, lượng từ, cấp, tần suất). Từ đồng tự khác âm là các `Word` khác nhau. |
 | Bộ từ | `WordList`, `WordListEntry` | có | Danh sách từ có thứ tự để học, vd HSK 3.0 cấp 1. Một `Word` nằm được trong nhiều bộ và vẫn chỉ có một thẻ cho mỗi người. |
-| Thẻ ôn tập | `ReviewCard` | có | Thẻ ôn của **một người học** với **một `Word`**, lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
+| Thẻ ôn tập | `ReviewCard` | có | Thẻ ôn của **một người học** với **đúng một** từ: `Word` (từ chung) hoặc `LessonWord` (từ của bài), DB chặn bằng CHECK. Lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
 | Nhật ký ôn | `ReviewLog` | có | Mỗi lần ôn một dòng: mức đánh giá, thời điểm, trạng thái thẻ trước và sau. Chỉ thêm, không sửa: cần đủ lịch sử để tính lại lịch ôn khi đổi mô hình FSRS. |
 | Đăng ký khóa | `Enrollment` | có | Người học tham gia một khóa. |
 | Tiến độ | `LessonProgress` | có | Bài học đã hoàn thành. **Bài có quiz**: ghi khi đạt quiz. **Bài không có quiz**: người học tự đánh dấu (`POST /api/lessons/{id}/complete`). Đã xong thì không bị gỡ khi làm lại quiz bị trượt, hay khi quiz được sửa hoặc xóa. |
@@ -43,6 +43,9 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Không viết cứng ngôn ngữ.** Không `enum`, `switch` hay `if` theo mã ngôn ngữ. Thêm ngôn ngữ thứ 3 đến thứ 20 chỉ là thêm dữ liệu.
 - **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`.
 - **`ReviewCard` là dữ liệu của từng người.** Không bao giờ trả thẻ ôn của người này cho người khác, kể cả Author của khóa học.
+- **Mọi truy vấn thẻ để hiện hay chấm phải bắt đầu từ `ReviewService.VisibleCards`.** Mất quyền xem khóa (hủy ghi danh, khóa về Nháp) thì thẻ **ẩn, không xóa**; có quyền lại thì hiện lại. Bài bị khóa tuần tự lại thì thẻ đã có vẫn ôn được.
+- **Không xóa rồi chèn lại `LessonWord`.** Xóa một dòng là xóa luôn thẻ và nhật ký ôn của mọi người học với từ đó (cascade). Khi lưu, dòng không có id được ghép với từ cũ (`LessonWordManageService.MatchStored`): chữ + phiên âm + nghĩa, rồi chữ + phiên âm (**chỉ khi có phiên âm**), rồi chữ + nghĩa; frontend có bản y hệt (`matchSavedWords`) để cảnh báo trước. Đổi một bên thì đổi cả hai và thêm ca vào `word-match-cases.json`, bộ ca chung của hai bên.
+- **Bài học không chuyển được sang khóa khác** (400), chỉ chuyển giữa các chương trong cùng khóa: thẻ ôn lấy ngôn ngữ và giọng đọc từ khóa của bài.
 - **Giờ trong DB luôn là UTC**, kể cả hạn ôn của FSRS. Frontend đổi sang giờ địa phương khi hiển thị.
 - **"Hôm nay" là ngày địa phương của người học.** Frontend gửi mốc đầu ngày / cuối ngày dạng UTC (`localDay`), backend kiểm tra mốc trong khoảng 25 giờ (cộng 1 phút lệch đồng hồ). Không dùng nửa đêm UTC, không lưu múi giờ.
 - **Lịch ôn đang dùng mô hình FSRS-6.** Đổi sang FSRS-7 phải chạy lại toàn bộ `ReviewLog`, không chỉ đổi `version` trong `frontend/src/lib/fsrs.ts`.

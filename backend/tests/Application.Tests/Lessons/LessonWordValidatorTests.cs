@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm ca hai dòng cùng Id
 // 2026-12-23: tạo file
 
 using Llm.Application.Lessons.Dtos;
@@ -53,6 +54,16 @@ public class LessonWordValidatorTests
         Assert.Single(Errors(Word with { Example = "a\0" }));
         Assert.Single(Errors((UpsertLessonWordRequest)null!));
         Assert.False(new UpsertLessonWordsRequestValidator().Validate(new UpsertLessonWordsRequest(0, null!)).IsValid);
+    }
+
+    [Fact]
+    public void RejectsTheSameIdTwice()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.Empty(Errors(Word with { Id = id }, Word with { Text = "人" }, Word with { Text = "好" }));
+        Assert.StartsWith("Dòng 3 và dòng 1 ", Assert.Single(
+            Errors(Word with { Id = id }, Word with { Text = "人", Id = Guid.NewGuid() }, Word with { Text = "好", Id = id })));
     }
 
     [Fact]

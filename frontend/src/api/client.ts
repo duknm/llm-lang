@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: thêm API từ của bài trong Ôn tập; getDueCards lọc theo bộ từ hoặc khóa
 // 2026-12-24: localStorage đầy thì cũng giữ token trong tab; đăng xuất không bao giờ ném lỗi
 // 2026-12-24: trình duyệt chặn localStorage thì giữ token trong bộ nhớ của tab
 // 2026-12-24: export TOKEN_STORAGE_KEY; thêm isAccessLost
@@ -27,12 +28,14 @@ import type {
   LearnerAttemptDetail,
   LearnerProgress,
   LessonDetail,
+  LessonReviewStatus,
   ManageDashboardStats,
   ManageLessonWords,
   ManageQuiz,
   Quiz,
   QuizAttemptResult,
   ReviewCard,
+  ReviewCourse,
   StartWordListResult,
   SubmitQuizAnswer,
   SubmitReviewInput,
@@ -364,8 +367,28 @@ export const apiClient = {
     });
   },
 
-  getDueCards(wordListId: string, dayEnd: Date): Promise<DueCards> {
-    const query = new URLSearchParams({ dueBefore: dayEnd.toISOString(), wordListId });
+  /** 404 from an API older than this route. */
+  getLessonReviews(lessonId: string, dayStart: Date): Promise<LessonReviewStatus> {
+    const query = new URLSearchParams({ dayStart: dayStart.toISOString() });
+    return requestJson<LessonReviewStatus>(`/api/lessons/${encodeURIComponent(lessonId)}/review-cards?${query}`);
+  },
+
+  /** Like `startWordList`, for the words of a lesson. 409 while the course has no language. */
+  addLessonReviews(lessonId: string, dayStart: Date): Promise<LessonReviewStatus> {
+    return requestJson<LessonReviewStatus>(`/api/lessons/${encodeURIComponent(lessonId)}/review-cards`, {
+      method: 'POST',
+      body: JSON.stringify({ dayStart: dayStart.toISOString() }),
+    });
+  },
+
+  /** 404 from an API older than this route. */
+  getReviewCourses(dayEnd: Date): Promise<ReviewCourse[]> {
+    const query = new URLSearchParams({ dueBefore: dayEnd.toISOString() });
+    return requestJson<ReviewCourse[]>(`/api/review-cards/courses?${query}`);
+  },
+
+  getDueCards(source: { wordListId: string } | { courseId: string }, dayEnd: Date): Promise<DueCards> {
+    const query = new URLSearchParams({ dueBefore: dayEnd.toISOString(), ...source });
     return requestJson<DueCards>(`/api/review-cards/due?${query}`);
   },
 
@@ -449,7 +472,7 @@ export const apiClient = {
     return requestJson<ManageLessonWords>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/words`);
   },
 
-  /** Replaces the whole list. 409 when someone else saved it after it was loaded. */
+  /** Replaces the whole list; words that are left out lose the learners' review cards. 409 when someone else saved it after it was loaded. */
   saveLessonWords(lessonId: string, input: ManageLessonWords): Promise<ManageLessonWords> {
     return requestJson<ManageLessonWords>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/words`, {
       method: 'PUT',

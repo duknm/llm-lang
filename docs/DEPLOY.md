@@ -176,6 +176,8 @@ Neon free ngủ sau 5 phút không có truy vấn và cắt mọi kết nối đ
 
 ## 8. Cập nhật bản mới
 
+**PR có migration thì sao lưu Neon trước khi merge**, vì merge xong là API tự áp migration. Cách làm: phần "Tự sao lưu" ở [mục 10](#10-sao-lưu-và-lấy-lại-dữ-liệu). PR có file mới trong `backend/src/Infrastructure/Persistence/Migrations/` là có migration.
+
 Merge vào `main` là hai bên tự deploy, **riêng rẽ và không cùng lúc**: Pages build ngay, còn Render đợi CI rồi mới build image. PR không đổi gì trong `backend/` thì chỉ có Pages deploy.
 
 PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau (frontend mới gọi API cũ hoặc ngược lại). Đợi cả hai xong rồi F5 lại. Tab đang mở từ trước vẫn chạy bản cũ cho tới khi F5.
@@ -188,6 +190,30 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 8B2 (thẻ ôn từ bài học)
+
+**Lùi cả frontend lẫn API**, rồi F5 các tab đang mở. Chỉ lùi API mà giữ giao diện mới thì:
+- Author lưu từ là mất thẻ của cả bài mà **không được hỏi trước**: giao diện mới tin rằng id được giữ, còn API cũ bỏ qua id.
+- Người đang ôn từ của khóa bấm chấm thì gặp lỗi 500.
+- Khung thêm từ, mục "Từ trong khóa học" và nút nghe biến mất, người học không biết vì sao.
+
+Chỉ rollback code. **Không chạy Down** của migration `AddLessonWordReviewCards`: Down xóa mọi thẻ từ bài học cùng nhật ký ôn. Bản cũ chạy được trên schema mới.
+
+**Trong lúc chạy bản cũ, Author không được lưu danh sách từ**, kể cả khi đã lùi cả hai bên: API cũ xóa hết từ rồi chèn lại, nên thẻ ôn của cả bài đó mất, kể cả khi không sửa gì. Vì vậy nên sửa tiếp bằng bản mới nếu được.
+
+Đo ngày 24/12/2026: API của `main` trước 8B2, bản sao của database dev với schema mới, một người học có 6 thẻ từ bài học và 4 thẻ HSK:
+
+| Việc trên bản cũ | Kết quả |
+| --- | --- |
+| Khởi động, `Database__AutoMigrate` tắt và bật | Chạy bình thường, không đụng tới migration mới |
+| Danh sách bộ từ, lấy thẻ theo bộ từ, chấm thẻ HSK, thêm từ mới | Đúng. Thẻ từ bài học vẫn tính vào hạn mức 10 thẻ mới/ngày |
+| Lấy thẻ đến hạn **không** lọc bộ từ | `total` là 10 nhưng chỉ trả 4 thẻ. Giao diện luôn lọc theo bộ từ nên không gặp |
+| Chấm một thẻ từ bài học | Lỗi 500, không lưu gì. Chỉ gặp ở tab còn mở phiên ôn từ trước khi quay lại |
+| Mở bài học, trang Ôn tập bằng giao diện mới | Khung thêm từ, mục "Từ trong khóa học" và nút nghe tự ẩn, không báo lỗi |
+| Author lưu lại danh sách từ của một bài, không sửa gì | Thẻ của bài đó mất hết; thẻ HSK và thẻ của bài khác còn nguyên |
+
+Lên lại bản mới thì các thẻ còn lại hiện ra như cũ.
+
 ## 10. Sao lưu và lấy lại dữ liệu
 
 **Neon tự giữ:** gói free chỉ giữ lịch sử **6 giờ** (tối đa 1 GB thay đổi, kiểm tra lại). Lỡ xóa hay sửa nhầm thì làm ngay:
@@ -196,10 +222,10 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 3. Đúng rồi mới khôi phục nhánh chính về thời điểm đó. Mọi thay đổi sau thời điểm này sẽ mất.
 4. Bật lại API, kiểm tra `/health` và đăng nhập.
 
-**Tự sao lưu:** 6 giờ là quá ngắn, nên sao lưu mỗi tuần và trước mỗi PR có migration. Cần `pg_dump` cùng phiên bản lớn với Neon hoặc mới hơn. Nhập chuỗi kết nối khi được hỏi, không gõ thẳng vào lệnh, để nó không nằm trong lịch sử PowerShell:
+**Tự sao lưu:** 6 giờ là quá ngắn, nên sao lưu mỗi tuần và trước mỗi PR có migration. Cần `pg_dump` cùng phiên bản lớn với Neon hoặc mới hơn. Dùng chuỗi **kết nối thẳng**, host **không** có `-pooler` (cách lấy ở [mục 1](#1-neon-db)); `pg_restore` ở dưới cũng vậy. Nhập chuỗi khi được hỏi, không gõ thẳng vào lệnh, để nó không nằm trong lịch sử PowerShell. Lệnh dưới đây che chữ khi nhập, vì chuỗi có mật khẩu:
 
 ```powershell
-$env:NEON_URL = Read-Host "Chuoi ket noi Neon"
+$env:NEON_URL = [Net.NetworkCredential]::new('', (Read-Host "Chuoi ket noi Neon" -AsSecureString)).Password
 ```
 
 ```powershell
@@ -208,23 +234,41 @@ pg_dump $env:NEON_URL --format=custom --no-owner --file "llm-backup.dump"
 
 File này chứa email và mật khẩu đã hash của mọi người: cất ngoài repo, không gửi cho ai.
 
-Thử khôi phục vào một database **trống và mới**, không phải bản đang chạy (nhập chuỗi của database trống đó):
+Sao lưu xong thì xóa biến:
 
 ```powershell
-$env:RESTORE_URL = Read-Host "Chuoi ket noi cua database trong"
+Remove-Item Env:NEON_URL -ErrorAction SilentlyContinue
 ```
 
-```powershell
-pg_restore --no-owner --no-privileges --dbname $env:RESTORE_URL "llm-backup.dump"
-```
+**Khôi phục từ file**, đúng thứ tự này. Mọi thay đổi sau lúc sao lưu sẽ mất. Chỉ muốn thử file sao lưu thì làm bước 2 và 3.
 
-Xong thì xóa cả hai biến:
+1. Dừng ghi thêm: Render → Suspend service.
+2. Khôi phục vào một database **trống và mới**, không phải bản đang chạy (nhập chuỗi kết nối thẳng của database trống đó):
 
-```powershell
-Remove-Item Env:NEON_URL, Env:RESTORE_URL -ErrorAction SilentlyContinue
-```
+   ```powershell
+   $env:RESTORE_URL = [Net.NetworkCredential]::new('', (Read-Host "Chuoi ket noi cua database trong" -AsSecureString)).Password
+   ```
 
-Dữ liệu đúng thì đổi `ConnectionStrings__Default` trên Render sang database mới.
+   ```powershell
+   pg_restore --no-owner --no-privileges --dbname $env:RESTORE_URL "llm-backup.dump"
+   ```
+
+3. Kiểm tra không có lỗi: không có dòng `pg_restore: error` hay `errors ignored on restore`, và lệnh dưới đây in ra `0`. Có lỗi thì dừng ở đây, tạo database trống khác rồi làm lại bước 2.
+
+   ```powershell
+   $LASTEXITCODE
+   ```
+
+   Rồi xóa biến:
+
+   ```powershell
+   Remove-Item Env:RESTORE_URL -ErrorAction SilentlyContinue
+   ```
+
+4. Đổi `ConnectionStrings__Default` trên Render sang chuỗi kết nối thẳng của database mới.
+5. Bật lại API (Resume service). Render có cho đổi biến khi đang Suspend không thì **kiểm tra lại**; không được thì bật lại rồi đổi ngay, và đợi deploy xong.
+6. Kiểm tra `/health` rồi **đăng nhập**. `/health` không đụng DB, nên chỉ đăng nhập được mới biết database mới dùng được.
+7. Không cất file dump ở nơi an toàn thì xóa đi.
 
 ## 11. Sự cố thường gặp
 

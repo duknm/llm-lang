@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: báo lỗi khi hai dòng gửi cùng một Id
 // 2026-12-23: tạo file
 
 using FluentValidation;
@@ -17,8 +18,20 @@ public class UpsertLessonWordsRequestValidator : AbstractValidator<UpsertLessonW
             .NotNull().WithMessage("Thiếu danh sách từ.")
             .Must(words => words.Count <= MaxWords).WithMessage($"Mỗi bài tối đa {MaxWords} từ.")
             .Must(words => words.All(w => w is not null)).WithMessage("Danh sách từ không hợp lệ.")
-            .Custom(ReportDuplicates);
+            .Custom(ReportDuplicates)
+            .Custom(ReportRepeatedIds);
         RuleForEach(x => x.Words).SetValidator(new UpsertLessonWordRequestValidator());
+    }
+
+    private static void ReportRepeatedIds(
+        IReadOnlyList<UpsertLessonWordRequest> words, ValidationContext<UpsertLessonWordsRequest> context)
+    {
+        var firstRows = new Dictionary<Guid, int>();
+        for (var i = 0; i < words.Count; i++)
+        {
+            if (words[i].Id is { } id && !firstRows.TryAdd(id, i + 1))
+                context.AddFailure($"Dòng {i + 1} và dòng {firstRows[id]} cùng trỏ tới một từ đã lưu. Vui lòng mở lại danh sách từ.");
+        }
     }
 
     private static void ReportDuplicates(

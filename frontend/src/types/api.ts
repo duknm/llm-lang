@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-24: từ của bài có id ở API quản lý; thẻ ôn có courseId, courseTitle, example, ttsLocale; thêm LessonReviewStatus, ReviewCourse
 // 2026-12-23: thêm type tiến độ lớp; danh sách người học trả { total, learners } và có hoạt động gần nhất, số mục còn yếu
 // 2026-12-23: LessonDetail có language và words; thêm type từ của bài; câu quiz quản lý có wordText
 // 2026-12-23: quiz quản lý có version; kết quả làm quiz có passPercent
@@ -115,7 +116,15 @@ export interface LessonWord {
 /** Read and saved as a whole. Send back the `version` that was loaded; it is 0 before the first save. */
 export interface ManageLessonWords {
   version: number;
-  words: LessonWord[];
+  words: ManageLessonWord[];
+}
+
+/**
+ * With `id` the word is updated in place and learners keep their cards for it. Without it, the API looks for a saved
+ * word with the same content. Always set in answers, except from an API older than this field.
+ */
+export interface ManageLessonWord extends LessonWord {
+  id?: string;
 }
 
 export interface UpsertCourseInput {
@@ -382,20 +391,46 @@ export interface StartWordListResult {
   remainingWords: number;
 }
 
+/** Words of one lesson among the caller's review cards. */
+export interface LessonReviewStatus {
+  /** What this request added; 0 when only reading. */
+  addedCount: number;
+  startedCount: number;
+  wordCount: number;
+  /** Counts every source: the daily limit is per learner. */
+  newCardsToday: number;
+  dailyLimit: number;
+}
+
+/** A course whose lesson words the caller reviews. */
+export interface ReviewCourse {
+  courseId: string;
+  title: string;
+  languageName: string;
+  startedCount: number;
+  dueCount: number;
+}
+
 export type ReviewState = 'New' | 'Learning' | 'Review' | 'Relearning';
 export type ReviewRating = 'Again' | 'Hard' | 'Good' | 'Easy';
 
+/** A word of the shared vocabulary or of a lesson. */
 export interface ReviewWord {
   id: string;
   languageCode: string;
   direction: string;
   fontFamily: string;
+  /** Missing from an API older than this field, like `example`. */
+  ttsLocale?: string;
   text: string;
   /** Second written form (e.g. traditional Chinese); null when it is the same as `text`. */
   textAlt: string | null;
   reading: string | null;
   meaningVi: string | null;
+  /** Empty for a word of a lesson. */
   meaningsEn: string[];
+  /** Only words of a lesson have one. */
+  example?: string | null;
 }
 
 /** FSRS-6 card state, computed by ts-fsrs in `lib/fsrs.ts` and stored by the API. */
@@ -413,6 +448,9 @@ export interface ReviewCardState {
 export interface ReviewCard extends ReviewCardState {
   id: string;
   lastReviewAt: string | null;
+  /** The course of a lesson word; null for the shared vocabulary. */
+  courseId?: string | null;
+  courseTitle?: string | null;
   word: ReviewWord;
 }
 
@@ -422,7 +460,10 @@ export interface DueCards {
   cards: ReviewCard[];
 }
 
-/** 409 when the card was already reviewed elsewhere (`reps` must be the stored value + 1). */
+/**
+ * 409 when the card was already reviewed elsewhere (`reps` must be the stored value + 1).
+ * 404 when it is gone or hidden: the author deleted the word, or the learner can no longer open the course.
+ */
 export interface SubmitReviewInput extends ReviewCardState {
   rating: ReviewRating;
   reviewedAt: string;
