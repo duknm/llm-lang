@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
 // 2026-12-24: ô tìm kiếm vừa màn hình hẹp
 // 2026-12-24: màu theo vai trò, đầu thẻ một màu, mèo khi không có kết quả; viết lại mô tả trang
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
@@ -8,11 +9,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Layers, Search, User as UserIcon } from 'lucide-react';
+import { BookOpen, KeyRound, Layers, Search, User as UserIcon } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
+import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { Button, Card, Input, ProgressBar, Select } from '@/components/ui/primitives';
+import { Button, Card, Input, ProgressBar, Select, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import type { CourseLevel } from '@/types/api';
 
@@ -65,6 +67,10 @@ export function CoursesPage() {
             <option value="Intermediate">Trung cấp</option>
             <option value="Advanced">Nâng cao</option>
           </Select>
+          <Link to="/join" className={buttonClass('outline')}>
+            <KeyRound className="w-4 h-4" aria-hidden="true" />
+            Nhập mã mời
+          </Link>
         </div>
       </div>
 
@@ -90,6 +96,7 @@ export function CoursesPage() {
                           {label}
                         </span>
                       ))}
+                      <PrivateBadge course={course} />
                     </div>
                     <span className="shrink-0 text-xs font-medium">
                       {course.lessonCount} bài học

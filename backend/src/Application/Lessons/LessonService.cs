@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: bài của khóa Private trả 404 cho người chưa ghi danh
 // 2026-12-23: GetAsync trả thêm ngôn ngữ và từ của bài
 // 2026-12-23: gom kiểm tra quyền vào RequireAccessAsync; bài có quiz không tự đánh dấu xong; trả tóm tắt quiz
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -90,7 +91,8 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     /// <summary>
-    /// The only access check for a lesson and its quiz: 404 for a draft course, 403 when not enrolled or still locked.
+    /// The only access check for a lesson and its quiz: 404 for a draft course, or a private one without enrollment;
+    /// 403 when not enrolled in a public course, or still locked.
     /// The course owner and Admin skip enrollment and locking.
     /// </summary>
     internal async Task<LessonAccess> RequireAccessAsync(Guid id, CancellationToken ct)
@@ -100,7 +102,8 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
             .Where(l => l.Id == id)
             .Select(l => new
             {
-                l.Chapter.CourseId, l.Chapter.Course.Status, l.Chapter.Course.OwnerId, l.Chapter.Course.SequentialLock,
+                l.Chapter.CourseId, l.Chapter.Course.Status, l.Chapter.Course.Visibility, l.Chapter.Course.OwnerId,
+                l.Chapter.Course.SequentialLock,
             })
             .FirstOrDefaultAsync(ct);
 
@@ -108,7 +111,11 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
         if (lesson is null || (lesson.Status != CourseStatus.Published && !canEdit))
             throw new NotFoundException(ErrorMessages.LessonNotFound);
         if (!canEdit && !await db.Enrollments.AnyAsync(e => e.UserId == userId && e.CourseId == lesson.CourseId, ct))
-            throw new ForbiddenException(ErrorMessages.CourseNotEnrolled);
+        {
+            throw lesson.Visibility == CourseVisibility.Private
+                ? new NotFoundException(ErrorMessages.LessonNotFound)
+                : new ForbiddenException(ErrorMessages.CourseNotEnrolled);
+        }
 
         var outline = await CourseOutline.GetLessonsAsync(db, lesson.CourseId, ct);
         var completed = await CourseOutline.GetCompletedLessonIdsAsync(db, userId, outline, ct);

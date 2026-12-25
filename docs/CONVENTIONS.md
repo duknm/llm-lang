@@ -122,7 +122,7 @@ public abstract class Entity
 - `AppDbContext.SaveChangesAsync` tự điền `CreatedAt` / `UpdatedAt` theo UTC. Không gán tay trong service.
 - Không xóa mềm (soft delete) trong MVP. Dự án cũ có `deleted`, `deleted_by`; ở đây chưa cần.
 - Cấu hình EF mỗi entity một file `IEntityTypeConfiguration<T>` trong `Infrastructure/Persistence/Configurations/`, giống `*_configuration.cs` của dự án cũ.
-- Index bắt buộc: unique `Users.Email`, `Courses.Slug`; unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`, `ReviewCards(UserId, LessonWordId)` (kèm CHECK `ck_review_cards_one_word`: đúng một trong hai cột có giá trị); unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`, `LessonWordSets.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
+- Index bắt buộc: unique `Users.Email`, `Courses.Slug`, `Courses.InviteCode` (kèm CHECK `ck_courses_private_has_code`: khóa Riêng tư phải có mã); unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`, `ReviewCards(UserId, LessonWordId)` (kèm CHECK `ck_review_cards_one_word`: đúng một trong hai cột có giá trị); unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`, `LessonWordSets.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
 
 ### 3.5 API
 
@@ -149,7 +149,7 @@ public abstract class Entity
 | 403 | Đã đăng nhập nhưng không có quyền |
 | 404 | Không tìm thấy, **hoặc** có tồn tại nhưng người xem không được thấy (vd khóa Draft) |
 | 409 | Xung đột (email đã dùng, slug trùng) |
-| 429 | Vượt giới hạn theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ (`Api/RateLimiting/AuthRateLimiting.cs`) |
+| 429 | Vượt giới hạn theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ. Theo tài khoản: nhập mã mời 10 lần/10 phút (`Api/RateLimiting/AuthRateLimiting.cs`) |
 
 ### 3.6 Xử lý lỗi
 
@@ -206,6 +206,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 - Tránh N+1: dùng `Select` lồng hoặc `Include`, không gọi DB trong vòng lặp.
 - Chèn nhiều dòng có index unique mà request có thể chạy đồng thời: cấp `Id` tăng dần theo một thứ tự cố định (`Guid.CreateVersion7`), vì EF chèn theo thứ tự `Id` và `Id` ngẫu nhiên gây deadlock.
 - Migration đặt tên PascalCase dạng động từ: `AddEnrollments`, `RemoveJudging`.
+- Cột mới `NOT NULL` trên bảng đã có phải có `DEFAULT` trong DB (`HasDefaultValue`), để API bản trước vẫn thêm được dòng khi hai bản chạy lệch nhau. Vd `courses.visibility`.
 
 ### 3.9.1 Dữ liệu tham chiếu và dữ liệu mẫu
 

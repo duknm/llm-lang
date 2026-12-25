@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm thông báo mã mời
 // 2026-12-24: thêm thông báo không tìm thấy chương, chuyển bài sang khóa khác
 // 2026-12-24: thêm thông báo từ lạ khi lưu từ của bài, khóa chưa có ngôn ngữ khi thêm vào Ôn tập
 // 2026-12-23: thêm thông báo không tìm thấy người học của khóa, lần làm quiz
@@ -24,6 +25,8 @@ public static class ErrorMessages
 
     public const string CourseNotFound = "Không tìm thấy khóa học.";
     public const string CourseNotEnrolled = "Bạn cần đăng ký khóa học trước khi học bài này.";
+    public const string InviteCodeInvalid = "Mã mời không đúng hoặc không còn dùng được.";
+    public const string InviteCodeNeedsPrivate = "Khóa học đang ở chế độ Công khai nên không dùng mã mời.";
     public const string ChapterNotFound = "Không tìm thấy chương.";
     public const string LessonNotFound = "Không tìm thấy bài học.";
     public const string LessonCourseFixed = "Không chuyển được bài học sang khóa học khác. Hãy chọn chương trong cùng khóa học.";

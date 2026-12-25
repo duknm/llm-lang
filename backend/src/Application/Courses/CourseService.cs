@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: khóa Private chỉ hiện với người đã ghi danh, chủ khóa và Admin; vào khóa bằng mã mời
 // 2026-12-23: trả ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ thông tin bài tập trong danh sách bài học; tiến độ chỉ từ LessonProgress
@@ -32,16 +33,25 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
         LanguageName = c.Language == null ? null : c.Language.Name,
         Track = c.Track,
         Status = c.Status,
+        Visibility = c.Visibility,
         OrderIndex = c.OrderIndex,
         ChapterCount = c.Chapters.Count,
         LessonCount = c.Chapters.SelectMany(ch => ch.Lessons).Count(),
         SequentialLock = c.SequentialLock,
     };
 
+    /// <summary>Published courses. Private ones only for who is enrolled, the owner and Admin.</summary>
     public async Task<IReadOnlyList<CourseListItem>> GetPublishedAsync(CancellationToken ct)
     {
+        var viewerId = currentUser.Id;
+        var isAdmin = currentUser.IsAdmin;
+        var isAuthor = currentUser.Role == UserRole.Author;
         var courses = await db.Courses.AsNoTracking()
-            .Where(c => c.Status == CourseStatus.Published)
+            .Where(c => c.Status == CourseStatus.Published
+                && (c.Visibility == CourseVisibility.Public
+                    || isAdmin
+                    || (isAuthor && c.OwnerId == viewerId)
+                    || db.Enrollments.Any(e => e.UserId == viewerId && e.CourseId == c.Id)))
             .OrderBy(c => c.OrderIndex)
             .Select(ToListItem)
             .ToListAsync(ct);
@@ -75,29 +85,63 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
     public async Task<CourseDetailResponse> GetBySlugAsync(string slug, CancellationToken ct) =>
         await GetDetailAsync(await GetVisibleSummaryAsync(slug, ct), ct);
 
-    /// <summary>Idempotent: enrolling again keeps the single existing row.</summary>
+    /// <summary>
+    /// Idempotent: enrolling again keeps the single existing row. A private course needs its code (JoinAsync), so here it
+    /// is as unknown as a missing one.
+    /// </summary>
     public async Task<EnrollmentResponse> EnrollAsync(string slug, CancellationToken ct)
     {
         var userId = currentUser.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);
         var course = await GetVisibleSummaryAsync(slug, ct);
-
-        if (!await db.Enrollments.AnyAsync(e => e.UserId == userId && e.CourseId == course.Id, ct))
-        {
-            db.Enrollments.Add(new Enrollment { UserId = userId, CourseId = course.Id });
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                // A concurrent request inserted the same row first: unique (user_id, course_id).
-            }
-        }
-
+        await EnsureEnrolledAsync(userId, course.Id, ErrorMessages.CourseNotFound, ct);
         return new EnrollmentResponse(true);
     }
 
-    /// <summary>Draft courses are visible only to their owner and Admin; everyone else gets 404.</summary>
+    /// <summary>
+    /// Enrolls with the invite code of a private course; joining again changes nothing. A wrong or replaced code, a draft
+    /// and a course that is public by now all give the same error, so that nobody learns which codes exist.
+    /// </summary>
+    public async Task<JoinCourseResponse> JoinAsync(JoinCourseRequest request, CancellationToken ct)
+    {
+        var userId = currentUser.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);
+        var code = InviteCode.Normalize(request.Code) ?? throw new NotFoundException(ErrorMessages.InviteCodeInvalid);
+        var course = await db.Courses.AsNoTracking()
+            .Where(c => c.InviteCode == code && c.Visibility == CourseVisibility.Private && c.Status == CourseStatus.Published)
+            .Select(c => new { c.Id, c.Slug })
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.InviteCodeInvalid);
+
+        await EnsureEnrolledAsync(userId, course.Id, ErrorMessages.InviteCodeInvalid, ct);
+        return new JoinCourseResponse(course.Slug);
+    }
+
+    private async Task EnsureEnrolledAsync(Guid userId, Guid courseId, string notFoundMessage, CancellationToken ct)
+    {
+        if (await IsEnrolledAsync(userId, courseId, ct))
+            return;
+
+        db.Enrollments.Add(new Enrollment { UserId = userId, CourseId = courseId });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent request inserted the same row first: unique (user_id, course_id).
+            if (await IsEnrolledAsync(userId, courseId, ct))
+                return;
+            if (!await db.Courses.AnyAsync(c => c.Id == courseId, ct))
+                throw new NotFoundException(notFoundMessage);
+            throw;
+        }
+    }
+
+    private Task<bool> IsEnrolledAsync(Guid userId, Guid courseId, CancellationToken ct) =>
+        db.Enrollments.AnyAsync(e => e.UserId == userId && e.CourseId == courseId, ct);
+
+    /// <summary>
+    /// Everyone sees a published public course. A draft is only for its owner and Admin, a private course also for who is
+    /// enrolled. Anyone else gets the same 404 as for a course that does not exist.
+    /// </summary>
     private async Task<CourseListItem> GetVisibleSummaryAsync(string slug, CancellationToken ct)
     {
         var summary = await db.Courses.AsNoTracking()
@@ -105,10 +149,16 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
             .Select(ToListItem)
             .FirstOrDefaultAsync(ct);
 
-        if (summary is null || (summary.Status != CourseStatus.Published && !currentUser.CanEdit(summary.OwnerId)))
-            throw new NotFoundException(ErrorMessages.CourseNotFound);
+        if (summary is not null
+            && (currentUser.CanEdit(summary.OwnerId)
+                || (summary.Status == CourseStatus.Published
+                    && (summary.Visibility == CourseVisibility.Public
+                        || (currentUser.Id is { } userId && await IsEnrolledAsync(userId, summary.Id, ct))))))
+        {
+            return summary;
+        }
 
-        return summary;
+        throw new NotFoundException(ErrorMessages.CourseNotFound);
     }
 
     internal async Task<CourseDetailResponse> GetDetailAsync(CourseListItem summary, CancellationToken ct)
@@ -125,8 +175,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
             ? CourseOutline.GetLockedLessonIds(lessons, completed)
             : [];
 
-        var isEnrolled = currentUser.Id is { } userId
-            && await db.Enrollments.AnyAsync(e => e.UserId == userId && e.CourseId == summary.Id, ct);
+        var isEnrolled = currentUser.Id is { } userId && await IsEnrolledAsync(userId, summary.Id, ct);
 
         var lessonsByChapter = lessons.ToLookup(l => l.ChapterId);
         var chapterResponses = chapters

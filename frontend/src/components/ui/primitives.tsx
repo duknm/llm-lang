@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: tách buttonClass để link trông như nút; ClipboardButton đổi được chữ
 // 2026-12-24: màu theo vai trò; viền focus dùng quy tắc chung trong index.css; thanh tiến độ một màu
 // 2026-12-24: Modal không cao hơn phần còn lại của màn hình thấp
 // 2026-12-23: Modal nằm dưới dòng báo chờ (--notice-height)
@@ -18,46 +19,50 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: ButtonSize;
 }
 
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover shadow-sm',
+  secondary: 'bg-raised text-ink hover:bg-line',
+  outline: 'border border-line-strong bg-surface text-ink-soft hover:bg-line/60',
+  ghost: 'text-ink-soft hover:bg-line/60 hover:text-ink',
+  danger: 'bg-danger-fill text-white hover:brightness-90 shadow-sm',
+  success: 'bg-success-fill text-white hover:brightness-90 shadow-sm',
+};
+
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
+  md: 'h-9 px-4 text-sm rounded-lg gap-2',
+  lg: 'h-11 px-5 text-sm rounded-xl gap-2',
+};
+
+/** Also for a link that looks like a button: a button inside a link would be two stops for the Tab key. */
+export const buttonClass = (variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className?: string) =>
+  cn(
+    'inline-flex items-center justify-center font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none',
+    BUTTON_VARIANTS[variant],
+    BUTTON_SIZES[size],
+    className
+  );
+
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', ...props }, ref) => {
-    const variants: Record<ButtonVariant, string> = {
-      primary:
-        'bg-accent text-on-accent hover:bg-accent-hover shadow-sm',
-      secondary:
-        'bg-raised text-ink hover:bg-line',
-      outline:
-        'border border-line-strong bg-surface text-ink-soft hover:bg-line/60',
-      ghost:
-        'text-ink-soft hover:bg-line/60 hover:text-ink',
-      danger:
-        'bg-danger-fill text-white hover:brightness-90 shadow-sm',
-      success:
-        'bg-success-fill text-white hover:brightness-90 shadow-sm',
-    };
-
-    const sizes: Record<ButtonSize, string> = {
-      sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-      md: 'h-9 px-4 text-sm rounded-lg gap-2',
-      lg: 'h-11 px-5 text-sm rounded-xl gap-2',
-    };
-
-    return (
-      <button
-        ref={ref}
-        className={cn(
-          'inline-flex items-center justify-center font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none',
-          variants[variant],
-          sizes[size],
-          className
-        )}
-        {...props}
-      />
-    );
-  }
+  ({ className, variant, size, ...props }, ref) => (
+    <button ref={ref} className={buttonClass(variant, size, className)} {...props} />
+  )
 );
 Button.displayName = 'Button';
 
-export function ClipboardButton({ text, title, className }: { text: string; title: string; className?: string }) {
+export function ClipboardButton({
+  text,
+  title,
+  className,
+  label = 'Sao chép',
+  failedLabel = 'Không thể sao chép',
+}: {
+  text: string;
+  title: string;
+  className?: string;
+  label?: string;
+  failedLabel?: string;
+}) {
   const [status, setStatus] = React.useState<'idle' | 'copied' | 'failed'>('idle');
 
   React.useEffect(() => {
@@ -86,7 +91,7 @@ export function ClipboardButton({ text, title, className }: { text: string; titl
         ? <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
         : <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />}
       <span role="status">
-        {status === 'copied' ? 'Đã sao chép' : status === 'failed' ? 'Không thể sao chép' : 'Sao chép'}
+        {status === 'copied' ? 'Đã sao chép' : status === 'failed' ? failedLabel : label}
       </span>
     </button>
   );

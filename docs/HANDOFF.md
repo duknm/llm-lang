@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 24/12/2026, sau giai đoạn 8B2 (từ của bài học vào trang Ôn tập, nút nghe trên thẻ). Giai đoạn 8B1 đã lên web thật.
+Cập nhật: 25/12/2026, sau giai đoạn 8C (khóa học Công khai / Riêng tư, mã mời). Giai đoạn 8B2 đã lên web thật.
 
 Web: https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com
 
@@ -44,12 +44,13 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 | D21 | **Giao diện mèo mun với trăng khuyết**, màu nhấn hổ phách, **nền tối mặc định**. Chỉ lưu lựa chọn nền khi người dùng bấm nút. Màu khai báo theo vai trò ở một nơi (`docs/CONVENTIONS.md` mục 4.2) |
 | D22 | **Nghĩa tiếng Việt của kho `Word` soạn trong repo**, ở `scripts/hsk3-2026-1.vi.tsv`, là nguồn duy nhất: không có trang sửa, không gọi API dịch. Script gộp vào JSON, API ghi đè `MeaningVi` trong DB mỗi lần khởi động (nguồn trống thì giữ). Nghĩa tự viết với AI hỗ trợ, tham khảo CVDICT (CC BY-SA 4.0) |
 | D23 | **Một thẻ ôn trỏ tới đúng một từ: `Word` hoặc `LessonWord`.** Từ của bài vào Ôn tập khi người học tự thêm, theo từng bài, chung hạn mức 10 thẻ mới/ngày. Mất quyền xem khóa thì thẻ ẩn, không xóa. Author xóa từ, bài, chương hay khóa thì thẻ mất theo, và giao diện hỏi trước |
+| D24 | **Khóa Riêng tư chỉ vào được bằng mã mời**, không thu phí, không hết hạn, không giới hạn số người, không duyệt từng người. `Status` và `Visibility` độc lập. Người ngoài nhận 404 như khóa không tồn tại. Mỗi khóa một mã, chỉ chủ khóa và Admin xem được; muốn chặn ai thì xóa khỏi lớp **và** đổi mã. Xóa khỏi lớp chỉ xóa `Enrollment`, giữ tiến độ và thẻ ôn |
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C), PR #10 (giai đoạn 7D), PR #11 (giai đoạn 8A) và PR #12 (giai đoạn 8B1) đã merge vào `main`; ngày 24/12/2026 đã thấy nghĩa tiếng Việt trên web thật. Nhánh đang làm: `feat/lesson-word-reviews` (giai đoạn 8B2), **có migration: sao lưu Neon trước khi merge** (`docs/DEPLOY.md` mục 8).
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C), PR #10 (giai đoạn 7D), PR #11 (giai đoạn 8A), PR #12 (giai đoạn 8B1) và PR #13 (giai đoạn 8B2) đã merge vào `main` và đã lên web thật. Nhánh đang làm: `feat/private-courses` (giai đoạn 8C), **có migration: sao lưu Neon trước khi merge** (`docs/DEPLOY.md` mục 8).
 
-**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), `AddLessonWordReviewCards` (`review_cards.lesson_word_id`, `word_id` cho phép null, CHECK đúng một trong hai), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python).
+**Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), `AddLessonWordReviewCards` (`review_cards.lesson_word_id`, `word_id` cho phép null, CHECK đúng một trong hai), `AddCourseVisibility` (`courses.visibility`, `courses.invite_code`, CHECK khóa Riêng tư phải có mã), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python).
 
 **Quiz và tiến độ (giai đoạn 7A):**
 - Mỗi bài tối đa một quiz. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở trang Quản lý, nút "Quiz" của từng bài.
@@ -110,6 +111,13 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Mặt sau thẻ có ví dụ và nút nghe (giọng của trình duyệt), cho cả từ HSK. Không tự phát; đổi thẻ hoặc rời trang thì dừng.
 - Giao diện mới gặp API cũ thì các phần trên tự ẩn. Giao diện cũ gặp API mới vẫn lưu từ được, id được ghép lại.
 
+**Khóa Công khai / Riêng tư (giai đoạn 8C):**
+- Form khóa học chọn Công khai hoặc Riêng tư. Khóa Riêng tư có khung mã mời ở trang Quản lý (chép mã, chép link, đổi mã) và nút "Xóa khỏi lớp" ở trang Tiến độ lớp. Người học vào bằng `/join`; link mời để mã sau dấu `#` nên mã không tới server và không vào log.
+- API: `POST /api/courses/join`; `GET / POST /api/manage/courses/{id}/invite-code` (xem / đổi, khóa Công khai trả 409); `DELETE /api/manage/courses/{id}/learners/{userId}`. `visibility` có trong mọi API trả khóa học, mã thì **không**.
+- Mã sai, mã cũ, khóa Nháp, khóa đã về Công khai: cùng một câu 404. Giới hạn 10 lần / 10 phút theo tài khoản, đếm cả lần đúng.
+- `PUT` khóa học không có `visibility` thì giữ nguyên. Khi sửa, giao diện chỉ gửi trường này nếu người dùng đổi nó hoặc lần lưu trước mất phản hồi, và luôn hỏi trước khi gửi Công khai. Khi tạo thì luôn gửi. Lưu xong giao diện so lại với phản hồi.
+- Giao diện mới gặp API cũ thì ẩn lựa chọn, nhãn và khung mã; `/join` báo máy chủ đang cập nhật. **Ngoại lệ:** chưa có khóa nào (hoặc danh sách chưa tải xong) thì chưa biết API cũ hay mới, nên form tạo khóa vẫn hiện lựa chọn; chọn Riêng tư mà API cũ bỏ qua thì lưu xong báo lỗi đỏ, khóa vẫn ở Nháp. Giao diện cũ gặp API mới vẫn chạy, sửa khóa Riêng tư vẫn là Riêng tư.
+
 **Bảo mật (giai đoạn 5):**
 - `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
 - Email bootstrap đã thuộc tài khoản thường thì bỏ qua và log cảnh báo, không nâng quyền: đăng ký đang mở nên tài khoản đó có thể của người khác.
@@ -141,20 +149,22 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Chạy thử thật giai đoạn 8B2 (24/12/2026, Postgres dev và một bản sao tạm của nó):** Up, Down khi đã có thẻ từ bài học, rồi Up lại: 70 thẻ và 7 log cũ giống hệt (so checksum). Tranh chấp qua API, mỗi loại 120 lượt: hai người cùng lưu từ (luôn một bên 200, một bên 409), lưu từ cùng lúc chấm thẻ hoặc thêm thẻ, bấm thêm nhiều lần, xóa bài cùng lúc thêm hoặc chấm thẻ: không có 500, số thẻ luôn khớp số từ còn lại. Xóa bài, chương, khóa chỉ mất thẻ của phần đó. Một người có 5.000 thẻ, bảng 100.000 thẻ: truy vấn đến hạn khoảng 5 ms, không cần thêm index. API trước 8B2 trên schema mới: `docs/DEPLOY.md` mục 9. Trên trình duyệt: hai nền, 375px và 1280px, từ dài không tràn, lật thẻ và bấm nghe bằng bàn phím; giao diện mới với API cũ và ngược lại đều dùng được. Máy dev chỉ có giọng `en-US`: với tiếng Anh, trình duyệt báo đã đọc xong; **chưa ai nghe thử giọng tiếng Trung**.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 8B2.
+**Chạy thử thật giai đoạn 8C (25/12/2026, Postgres dev và một bản sao tạm của nó):** Up, Down, Up lại trên bản sao: mọi bảng giống hệt, trừ hai cột mới (so checksum); trên `llm` chỉ chạy Up. Tranh chấp qua API: 10 lần đổi mã cùng lúc × 15 lượt, 20 lần ghi danh cùng lúc × 15 lượt (DB báo trùng 1.416 lần), vào khóa cùng lúc với đổi mã và xóa người học, ghi danh và lưu cùng lúc với xóa khóa: không có 500, không trùng ghi danh, mã cuối cùng dùng được. Tìm các mã đã sinh trong log API: không có. Trên trình duyệt: hai nền, 375px và 1280px, chọn chế độ và lưu bằng bàn phím; khách mở link mời, đăng ký rồi quay lại đúng mã; trình duyệt chặn chép vẫn đọc và bôi chọn được; đăng xuất rồi không còn thấy khóa Riêng tư; giao diện mới với API cũ và ngược lại đều dùng được. API trước 8C trên schema mới: `docs/DEPLOY.md` mục 9.
 
-**Build/test (23–24/12/2026, Windows):**
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 8C.
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning | 0 lỗi, 0 warning (`-warnaserror`) |
-| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed | 333 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
-| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed | 30 passed, 0 failed |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
-| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+**Build/test (23–25/12/2026, Windows):**
+
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 | Sau giai đoạn 8C |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) |
+| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed | 333 passed, 0 failed | 400 passed, 0 failed |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed | 14 file, 370 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
 ### Deploy
 
@@ -175,8 +185,8 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 | 7D (xong, đã deploy 24/12/2026) | CORS, chịu được API và DB ngủ, Docker, `docs/DEPLOY.md`. Còn một điều chưa biết, xem mục 5 |
 | 8A (xong, đã lên web 24/12/2026) | Giao diện mèo mun, nền tối mặc định, tên LLMoon, ghi kết quả deploy |
 | 8B1 (xong, đã lên web 24/12/2026) | Nghĩa tiếng Việt cho 294 từ HSK 1 |
-| 8B2 (code xong) | Từ của bài học trong trang Ôn tập, `LessonWord.Id` ổn định, nút nghe và ví dụ trên thẻ |
-| 8C | Công khai / Riêng tư cho khóa học |
+| 8B2 (xong, đã lên web) | Từ của bài học trong trang Ôn tập, `LessonWord.Id` ổn định, nút nghe và ví dụ trên thẻ |
+| 8C (code xong) | Khóa học Công khai / Riêng tư, mã mời, xóa người học khỏi lớp |
 | 8D | Chọn giản thể / phồn thể trong hồ sơ |
 | 9 | Đủ 6 khóa (Trung: mới bắt đầu, HSK, TOCFL; Anh: mới bắt đầu, TOEIC, IELTS) + khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
 | 10 | Mở rộng ngôn ngữ |
@@ -193,10 +203,14 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 - **API ngủ:** đã dùng được trên web thật, chưa đo tab Network nên chưa biết Render giữ request hay trả 502/503.
 - **Chưa xem màu thanh trình duyệt (`theme-color`) trên điện thoại thật.**
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend dùng `fetch` giả:** 13 file, 310 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi). Hồ sơ, cấp quyền và trang quản lý mới có test cho các ca lỗi, chưa có cho luồng chạy đúng.
+- **Test frontend dùng `fetch` giả:** 14 file, 370 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi, khóa Riêng tư và mã mời). Trang quản lý đã có test luồng chạy đúng cho tạo và sửa khóa, chế độ Riêng tư, mã mời và xóa người học khỏi lớp; xuất bản, xóa, chương và bài thì mới có ca lỗi. Hồ sơ (trừ nhãn Riêng tư) và cấp quyền cũng mới có ca lỗi.
 - **Chưa có Content-Security-Policy** trong khi JWT nằm ở `localStorage`: script lạ chạy được trên trang là đọc được token.
-- **Chỉ đăng nhập và đăng ký có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
+- **Chỉ đăng nhập, đăng ký và nhập mã mời có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
 - **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại.
+- **Đặt slug trùng khóa Riêng tư của người khác thì nhận 409**, nên Author đoán được slug đó đã có người dùng (khóa Nháp cũng vậy). Chấp nhận: slug phải là duy nhất, và lỗi không lộ tên khóa.
+- **Ai có mã cũng chuyển tiếp được cho người khác.** Muốn chặn thì đổi mã; người đã vào phải xóa từng người ở trang Tiến độ lớp.
+- **Ở `/join`, mã gõ tay bị mất nếu bấm Đăng nhập / Đăng ký trên thanh đầu trang**: thanh đó chỉ biết mã trong link. Hai nút trong khung nhập mã thì giữ.
+- **Đăng xuất ở `/join` vẫn giữ mã của link** cho người đăng nhập kế tiếp trên cùng tab. Cố ý, để đổi tài khoản rồi vào khóa.
 - Lớp nền của cửa sổ ở trang Quản lý hở 24px phía trên, do `space-y-6` của trang.
 - **`npm test` in ra lỗi `Cannot read properties of null (reading 'slice')` hai lần**, kèm vết lỗi React: đến từ ca thẻ hỏng cố ý trong `review.test.tsx`, không phải lỗi thật. Có cảnh báo `not wrapped in act(...)` hay lỗi khác là do thay đổi mới.
 - **Nút nghe chỉ nhận giọng khớp đúng `ttsLocale`** của ngôn ngữ: máy chỉ có `en-GB` sẽ báo không có giọng `en-US`. Khi đó, trong quiz người học bấm "Hiện chữ" để làm câu nghe; bảng từ của bài và mặt sau thẻ ôn thì ẩn nút nghe và báo máy không có giọng.

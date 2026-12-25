@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: đăng nhập hoặc đăng ký từ trang mã mời thì quay lại đúng trang đó
 // 2026-12-24: câu báo chưa kết nối được có icon
 // 2026-12-24: tên LLMoon, logo mèo mun, màu theo vai trò; footer bỏ dòng công nghệ
 // 2026-12-24: khung báo chưa kết nối được có thêm nút Đăng xuất
@@ -13,7 +14,7 @@
  * - Hỗ trợ chuyển đổi giao diện Sáng/Tối (Light/Dark mode) và menu di động.
  */
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   FolderKanban,
@@ -36,12 +37,21 @@ export function AppLayout() {
   const { user, isLoading, sessionError, logout, refreshMe } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const canManage = user?.role === 'Author' || user?.role === 'Admin';
   const isAdmin = user?.role === 'Admin';
   // Someone whose session is still being checked is probably logged in.
   const isGuest = !user && !isLoading && !sessionError;
+
+  /** For the login and register links: where to go afterwards. */
+  const returnState =
+    location.pathname === '/join'
+      ? { from: location.pathname + location.hash }
+      : ['/login', '/register'].includes(location.pathname)
+        ? location.state
+        : undefined;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -115,7 +125,7 @@ export function AppLayout() {
                   size="sm"
                   onClick={() => {
                     logout();
-                    navigate('/login');
+                    navigate('/login', { state: returnState });
                   }}
                   title="Đăng xuất"
                 >
@@ -126,12 +136,14 @@ export function AppLayout() {
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
+                  state={returnState}
                   className="inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg text-ink-soft hover:bg-raised hover:text-ink transition-colors"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
+                  state={returnState}
                   className="hidden sm:inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg bg-accent text-on-accent hover:bg-accent-hover shadow-sm transition-colors"
                 >
                   Đăng ký
@@ -177,6 +189,7 @@ export function AppLayout() {
             {isGuest && (
               <NavLink
                 to="/register"
+                state={returnState}
                 className={(state) => cn(navClass(state), 'sm:hidden')}
                 onClick={() => setMobileMenuOpen(false)}
               >

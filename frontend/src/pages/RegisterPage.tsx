@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: đăng ký xong thì quay lại trang đang cần (vd trang mã mời)
 // 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
 // 2026-12-24: mèo mun, màu theo vai trò; viết lại câu giới thiệu
 // 2026-12-23: placeholder email sang example.com
 
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Cat } from '@/components/Cat';
 import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
@@ -13,6 +14,8 @@ import { Button, Card, Input } from '@/components/ui/primitives';
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = (location.state as { from?: string })?.from || '/courses';
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -36,7 +39,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register(email, password, displayName);
-      navigate('/courses', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại.');
     } finally {
@@ -125,7 +128,7 @@ export function RegisterPage() {
 
         <p className="mt-5 text-center text-sm text-ink-soft">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-semibold text-accent-text hover:underline">
+          <Link to="/login" state={location.state} className="font-semibold text-accent-text hover:underline">
             Đăng nhập
           </Link>
         </p>

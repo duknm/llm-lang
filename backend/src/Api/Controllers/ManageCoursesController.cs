@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm API xem và đổi mã mời, xóa người học khỏi khóa
 // 2026-12-23: thêm API tiến độ lớp: từ hay sai, chi tiết người học, chi tiết lần làm
 // 2026-12-23: thêm GET / PUT danh sách từ của bài học
 // 2026-12-23: thêm GET / PUT / DELETE quiz của bài học
@@ -34,6 +35,22 @@ public class ManageCoursesController(
     [HttpGet("courses/{id:guid}/learners")]
     public Task<CourseLearnersResponse> Learners(Guid id, CancellationToken ct) =>
         progress.GetLearnersAsync(id, ct);
+
+    [HttpDelete("courses/{id:guid}/learners/{userId:guid}")]
+    public async Task<IActionResult> RemoveLearner(Guid id, Guid userId, CancellationToken ct)
+    {
+        await courses.RemoveLearnerAsync(id, userId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("courses/{id:guid}/invite-code")]
+    public Task<InviteCodeResponse> GetInviteCode(Guid id, CancellationToken ct) =>
+        courses.GetInviteCodeAsync(id, ct);
+
+    /// <summary>Replaces the code.</summary>
+    [HttpPost("courses/{id:guid}/invite-code")]
+    public Task<InviteCodeResponse> ChangeInviteCode(Guid id, CancellationToken ct) =>
+        courses.ChangeInviteCodeAsync(id, ct);
 
     [HttpGet("courses/{id:guid}/weak-words")]
     public Task<CourseWeakWordsResponse> WeakWords(Guid id, CancellationToken ct) =>
