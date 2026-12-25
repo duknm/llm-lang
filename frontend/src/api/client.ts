@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm API vào khóa bằng mã mời, xem và đổi mã, xóa người học khỏi khóa
 // 2026-12-24: thêm API từ của bài trong Ôn tập; getDueCards lọc theo bộ từ hoặc khóa
 // 2026-12-24: localStorage đầy thì cũng giữ token trong tab; đăng xuất không bao giờ ném lỗi
 // 2026-12-24: trình duyệt chặn localStorage thì giữ token trong bộ nhớ của tab
@@ -345,6 +346,17 @@ export const apiClient = {
     });
   },
 
+  /**
+   * 404 with one message for every code that does not work, 429 after too many tries (per account).
+   * 405 from an API that is older than this page.
+   */
+  joinCourse(code: string): Promise<{ slug: string }> {
+    return requestJson<{ slug: string }>('/api/courses/join', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+  },
+
   getMyProfile(): Promise<UserProfileStats> {
     return requestJson<UserProfileStats>('/api/users/me/profile');
   },
@@ -434,6 +446,18 @@ export const apiClient = {
     });
   },
 
+  /** 409 while the course is public. */
+  getInviteCode(courseId: string): Promise<{ code: string }> {
+    return requestJson<{ code: string }>(`/api/manage/courses/${encodeURIComponent(courseId)}/invite-code`);
+  },
+
+  /** The old code stops working at once. */
+  changeInviteCode(courseId: string): Promise<{ code: string }> {
+    return requestJson<{ code: string }>(`/api/manage/courses/${encodeURIComponent(courseId)}/invite-code`, {
+      method: 'POST',
+    });
+  },
+
   createChapter(input: UpsertChapterInput): Promise<void> {
     return requestJson<void>('/api/manage/chapters', {
       method: 'POST',
@@ -508,6 +532,14 @@ export const apiClient = {
   // Class progress. 404 for someone who is not a learner of the course, and for an attempt that is not theirs.
   getCourseLearners(courseId: string): Promise<CourseLearners> {
     return requestJson<CourseLearners>(`/api/manage/courses/${encodeURIComponent(courseId)}/learners`);
+  },
+
+  /** Only ends the enrollment: progress, attempts and review cards stay. */
+  removeLearner(courseId: string, userId: string): Promise<void> {
+    return requestJson<void>(
+      `/api/manage/courses/${encodeURIComponent(courseId)}/learners/${encodeURIComponent(userId)}`,
+      { method: 'DELETE' }
+    );
   },
 
   getCourseWeakWords(courseId: string): Promise<CourseWeakWords> {

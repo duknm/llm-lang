@@ -1,16 +1,18 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
 // 2026-12-24: hero có mèo mun trên trăng khuyết, màu theo vai trò; câu giới thiệu nói đúng cách tính tiến độ
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ khung code mẫu, bảng xếp hạng, link kho bài tập và phần giới thiệu chấm code; giữ danh sách khóa học
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, KeyRound } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { Cat } from '@/components/Cat';
 import { EmptyCard } from '@/components/EmptyCard';
+import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { Button, Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 
 export function HomePage() {
@@ -42,6 +44,10 @@ export function HomePage() {
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
+              <Link to="/join" className={buttonClass('outline', 'lg')}>
+                <KeyRound className="w-4 h-4" aria-hidden="true" />
+                Nhập mã mời
+              </Link>
             </div>
           </div>
           <Cat className="h-40 w-40 shrink-0 self-center sm:h-60 sm:w-60" />
@@ -69,9 +75,12 @@ export function HomePage() {
               <Card key={course.id} className="p-5 flex flex-col justify-between hover:border-accent-text transition-colors">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-text">
-                      {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-text">
+                        {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
+                      </span>
+                      <PrivateBadge course={course} />
+                    </div>
                     <span className="text-xs text-ink-muted">
                       {course.chapterCount} chương · {course.lessonCount} bài
                     </span>

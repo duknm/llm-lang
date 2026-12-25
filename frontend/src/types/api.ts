@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: ghi chú lỗi 429 của nhập mã mời
+// 2026-12-25: thêm CourseVisibility; khóa học và UpsertCourseInput có visibility
 // 2026-12-24: từ của bài có id ở API quản lý; thẻ ôn có courseId, courseTitle, example, ttsLocale; thêm LessonReviewStatus, ReviewCourse
 // 2026-12-23: thêm type tiến độ lớp; danh sách người học trả { total, learners } và có hoạt động gần nhất, số mục còn yếu
 // 2026-12-23: LessonDetail có language và words; thêm type từ của bài; câu quiz quản lý có wordText
@@ -12,7 +14,8 @@
  * API contract (DTOs) between the React frontend and the ASP.NET Core backend.
  * - Roles: Learner / Author / Admin
  * - Errors: ProblemDetails (RFC 7807)
- * - 429: login (10/minute) and register (5/hour) are limited per IP; `detail` is a Vietnamese message
+ * - 429: login (10/minute) and register (5/hour) are limited per IP, joining with an invite code (10/10 minutes) per
+ *   account; `detail` is a Vietnamese message
  */
 export type UserRole = 'Learner' | 'Author' | 'Admin';
 
@@ -32,6 +35,9 @@ export interface AuthResponse {
   user: User;
 }
 
+/** Independent of the status: a draft is hidden either way. */
+export type CourseVisibility = 'Public' | 'Private';
+
 export interface CourseSummary {
   id: string;
   ownerId: string;
@@ -47,6 +53,8 @@ export interface CourseSummary {
   /** Exam label, e.g. "HSK", "TOEIC". */
   track: string | null;
   status: CourseStatus;
+  /** Missing when the API is older than this field. The invite code is never here: see `getInviteCode`. */
+  visibility?: CourseVisibility;
   orderIndex: number;
   chapterCount: number;
   lessonCount: number;
@@ -137,6 +145,8 @@ export interface UpsertCourseInput {
   sequentialLock?: boolean;
   languageCode: string;
   track?: string | null;
+  /** Left out: keeps the current value, or Public for a new course. */
+  visibility?: CourseVisibility;
 }
 
 export interface UserProfileStats {

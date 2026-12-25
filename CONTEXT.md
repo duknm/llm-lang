@@ -11,7 +11,10 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Thuật ngữ | Trong code | Trạng thái | Nghĩa |
 | --- | --- | --- | --- |
 | Ngôn ngữ | `Language` | có | Một ngôn ngữ để học, là **một dòng dữ liệu** trong bảng `languages` (mã, tên, chiều chữ, font, giọng đọc). Không viết cứng. Bắt đầu với tiếng Trung (`zh`) và tiếng Anh (`en`). |
-| Khóa học | `Course` | có | Một lộ trình học thuộc một `Language`, gồm nhiều chương. Có chủ sở hữu (`OwnerId`). `LanguageId` cho phép `null` ở DB vì khóa cũ chưa có; khi tạo hoặc sửa thì bắt buộc chọn. Code hiện có trạng thái `Draft` / `Published`; dự kiến thêm chế độ **Công khai / Riêng tư** do Author đặt. |
+| Khóa học | `Course` | có | Một lộ trình học thuộc một `Language`, gồm nhiều chương. Có chủ sở hữu (`OwnerId`). `LanguageId` cho phép `null` ở DB vì khóa cũ chưa có; khi tạo hoặc sửa thì bắt buộc chọn. Trạng thái (`Status`): `Draft` / `Published`. |
+| Chế độ hiển thị | `Course.Visibility` | có | `Public` (Công khai) hoặc `Private` (Riêng tư), do chủ khóa hoặc Admin đặt. **Độc lập với `Status`**: khóa Nháp ẩn với người học dù ở chế độ nào, kể cả người đã ghi danh. |
+| Mã mời | `Course.InviteCode`, `InviteCode` | có | 10 ký tự để vào khóa Riêng tư, không có `0 O 1 I L`. Mỗi khóa một mã; khóa về Công khai vẫn giữ mã để dùng lại. Chỉ chủ khóa và Admin xem được. |
+| Người ngoài | không có tên riêng | có | Với một khóa: chưa đăng nhập, hoặc chưa ghi danh và không có quyền sửa (`Ownership.CanEdit`). Author khác cũng là người ngoài. |
 | Nhãn kỳ thi | `Course.Track` | có | Chữ tự do, tối đa 50 ký tự, vd HSK, TOCFL, TOEIC, IELTS. Trống là khóa không luyện thi. |
 | Chương | `Chapter` | có | Nhóm bài học trong một khóa, có thứ tự (`OrderIndex`). |
 | Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
@@ -43,7 +46,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Không viết cứng ngôn ngữ.** Không `enum`, `switch` hay `if` theo mã ngôn ngữ. Thêm ngôn ngữ thứ 3 đến thứ 20 chỉ là thêm dữ liệu.
 - **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`.
 - **`ReviewCard` là dữ liệu của từng người.** Không bao giờ trả thẻ ôn của người này cho người khác, kể cả Author của khóa học.
-- **Mọi truy vấn thẻ để hiện hay chấm phải bắt đầu từ `ReviewService.VisibleCards`.** Mất quyền xem khóa (hủy ghi danh, khóa về Nháp) thì thẻ **ẩn, không xóa**; có quyền lại thì hiện lại. Bài bị khóa tuần tự lại thì thẻ đã có vẫn ôn được.
+- **Mọi truy vấn thẻ để hiện hay chấm phải bắt đầu từ `ReviewService.VisibleCards`.** Mất quyền xem khóa (bị xóa khỏi lớp, khóa về Nháp) thì thẻ **ẩn, không xóa**; có quyền lại thì hiện lại. Bài bị khóa tuần tự lại thì thẻ đã có vẫn ôn được.
 - **Không xóa rồi chèn lại `LessonWord`.** Xóa một dòng là xóa luôn thẻ và nhật ký ôn của mọi người học với từ đó (cascade). Khi lưu, dòng không có id được ghép với từ cũ (`LessonWordManageService.MatchStored`): chữ + phiên âm + nghĩa, rồi chữ + phiên âm (**chỉ khi có phiên âm**), rồi chữ + nghĩa; frontend có bản y hệt (`matchSavedWords`) để cảnh báo trước. Đổi một bên thì đổi cả hai và thêm ca vào `word-match-cases.json`, bộ ca chung của hai bên.
 - **Bài học không chuyển được sang khóa khác** (400), chỉ chuyển giữa các chương trong cùng khóa: thẻ ôn lấy ngôn ngữ và giọng đọc từ khóa của bài.
 - **Giờ trong DB luôn là UTC**, kể cả hạn ôn của FSRS. Frontend đổi sang giờ địa phương khi hiển thị.
@@ -51,7 +54,11 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Lịch ôn đang dùng mô hình FSRS-6.** Đổi sang FSRS-7 phải chạy lại toàn bộ `ReviewLog`, không chỉ đổi `version` trong `frontend/src/lib/fsrs.ts`.
 - **Không sửa `Word.MeaningVi` thẳng trong DB.** Nguồn là `scripts/hsk3-2026-1.vi.tsv`; lần khởi động sau, `ReferenceDataLoader` ghi đè theo nguồn. `LessonWord.MeaningVi` thì khác: Author sửa trên web, loader không đụng.
 - **Không đọc `Word.Extra.<trường>` trong truy vấn EF.** Trên PostgreSQL nó âm thầm trả `null`, còn EF InMemory trong test lại trả đúng. Lấy cả cột `Extra` rồi đọc ở C# (xem `ReviewService.MeaningsOf`).
-- **Khóa `Draft` / Riêng tư không hiện với người không có quyền**, kể cả khi gọi thẳng API bằng slug: trả 404, không trả 403.
+- **Khóa `Draft` / Riêng tư không hiện với người không có quyền**, kể cả khi gọi thẳng API bằng slug: trả 404, không trả 403. Bài học của khóa Riêng tư cũng vậy; bài của khóa Công khai mà chưa ghi danh thì vẫn 403.
+- **`Visibility` để trống khi sửa khóa nghĩa là giữ nguyên**, không phải Công khai: tab mở từ trước không gửi trường này. Frontend cũng chỉ gửi khi người dùng đổi nó.
+- **Không đưa `InviteCode` vào DTO nào khác `InviteCodeResponse`**, và không để mã trong đường dẫn hay query của URL: log ghi đường dẫn. Link mời để mã sau dấu `#`.
+- **Xóa khỏi lớp chỉ xóa `Enrollment`.** Tiến độ, lần làm quiz và thẻ ôn giữ nguyên, vào lại thì hiện lại.
+- **Dữ liệu đổi khi người học vào hay rời khóa thì làm mới qua `refreshCourseData`** (`frontend/src/lib/courseCache.ts`). Thêm query mới phụ thuộc vào khóa học thì thêm key vào đó.
 - **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.
 - **Bài có quiz chỉ ghi tiến độ khi đạt quiz**, chấm ở backend. Gọi `/complete` cho bài đó trả 409.
 - **Mọi lần lưu quiz đều tăng `Quiz.Version`** (concurrency token), kể cả khi chỉ câu hỏi thay đổi. Bỏ bước này thì hai tab cùng sửa sẽ ghi đè lên nhau.
@@ -63,6 +70,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Chọn hay sắp "lần làm gần nhất" trong DB**, theo `created_at DESC, id DESC`, không sắp lại ở C# hay frontend.
 - **Không gọi đáp án của câu hỏi hiện tại là "đáp án đúng" của một lần làm cũ** khi chưa xét `QuestionState`: lần làm chỉ chụp lại đề bài và từ, không chụp đáp án.
 - **`UseFrontendCors` đứng trước exception handler, status code pages và rate limiter.** Đặt sau thì response lỗi có thể thiếu header CORS, trình duyệt chỉ báo lỗi mạng, và preflight bị tính vào rate limit. Test dùng `TestApi`, là bản chép thứ tự của `Program.cs`: đổi một nơi thì sửa cả hai.
+- **`UseRateLimiter` đứng sau `UseAuthentication`, trước `UseAuthorization`.** Đứng trước thì không biết tài khoản nào đang nhập mã mời. `UseAuthentication` không từ chối request nào, nên đăng nhập và đăng ký vẫn được đếm đủ theo IP.
 - **`/health` không được đụng DB.** Render gọi liên tục, Neon sẽ không ngủ và hết giờ compute miễn phí. Tương tự, không thêm việc chạy nền truy vấn DB đều đặn.
 - **Chỉ 401 mới đăng xuất.** Lỗi mạng, timeout, 429 và 5xx phải giữ token: API trên Render ngủ sau 15 phút là chuyện bình thường.
 - **401 về muộn không được xóa phiên mới.** Request có thể chờ tới 120 giây, nên `requestJson` so token đã gửi với token đang lưu.

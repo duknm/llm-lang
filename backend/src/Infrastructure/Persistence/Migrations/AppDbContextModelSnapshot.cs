@@ -78,6 +78,11 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("description");
 
+                    b.Property<string>("InviteCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("invite_code");
+
                     b.Property<Guid?>("LanguageId")
                         .HasColumnType("uuid")
                         .HasColumnName("language_id");
@@ -132,8 +137,20 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Public")
+                        .HasColumnName("visibility");
+
                     b.HasKey("Id")
                         .HasName("pk_courses");
+
+                    b.HasIndex("InviteCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_courses_invite_code");
 
                     b.HasIndex("LanguageId")
                         .HasDatabaseName("ix_courses_language_id");
@@ -145,7 +162,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_courses_slug");
 
-                    b.ToTable("courses", (string)null);
+                    b.ToTable("courses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_courses_private_has_code", "visibility <> 'Private' OR invite_code IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Enrollment", b =>

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: xuất bản khóa vừa bị xóa thì trả 404
+// 2026-12-25: lưu Visibility, xem và đổi mã mời, xóa người học khỏi khóa; khóa bị xóa lúc đang lưu thì trả 404
 // 2026-12-24: không cho chuyển bài học sang khóa khác; xóa thứ người khác vừa xóa thì trả 404
 // 2026-12-23: chuyển GetLearnersAsync sang CourseProgressService
 // 2026-12-23: xóa khóa, chương, bài thử lại một lần khi deadlock với nơi đang lưu từ của bài
@@ -20,6 +22,8 @@ namespace Llm.Application.Courses;
 
 public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseService courses)
 {
+    private const int MaxInviteCodeTries = 5;
+
     public async Task<IReadOnlyList<CourseListItem>> ListAsync(CancellationToken ct)
     {
         var userId = user.RequireEditor();
@@ -58,21 +62,45 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         course.Track = string.IsNullOrWhiteSpace(request.Track) ? null : request.Track.Trim();
         course.OrderIndex = request.OrderIndex;
         course.SequentialLock = request.SequentialLock;
+        // A page from before this field leaves it out. That must never open a private course to everyone.
+        if (request.Visibility is { } visibility)
+            course.Visibility = visibility;
+        var needsCode = course.Visibility == CourseVisibility.Private && course.InviteCode is null;
+        if (needsCode)
+            course.InviteCode = InviteCode.Generate();
         if (id is null)
             db.Courses.Add(course);
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            if (await SlugExistsAsync(slug, course.Id, ct))
-                throw new ConflictException("Đường dẫn khóa học đã được sử dụng.");
-            throw;
-        }
-
+        await SaveCourseRowAsync(course, needsCode, ct);
         return await GetSummaryAsync(course.Id, ct);
+    }
+
+    public async Task<InviteCodeResponse> GetInviteCodeAsync(Guid id, CancellationToken ct) =>
+        new((await FindPrivateCourseAsync(id, ct)).InviteCode!);
+
+    /// <summary>The old code stops working at once. Who is already in the course stays in.</summary>
+    public async Task<InviteCodeResponse> ChangeInviteCodeAsync(Guid id, CancellationToken ct)
+    {
+        var course = await FindPrivateCourseAsync(id, ct);
+        course.InviteCode = InviteCode.Generate();
+        await SaveCourseRowAsync(course, true, ct);
+
+        // Of two changes at the same time the last one wins: answer with the code that works, not with ours.
+        return new(await db.Courses.AsNoTracking().Where(c => c.Id == id).Select(c => c.InviteCode).SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException(ErrorMessages.CourseNotFound));
+    }
+
+    /// <summary>Only ends the enrollment. Progress, attempts and review cards stay, and show again after joining again.</summary>
+    public async Task RemoveLearnerAsync(Guid courseId, Guid userId, CancellationToken ct)
+    {
+        user.RequireEditor();
+        var course = await FindCourseAsync(courseId, ct);
+        // The owner is never a learner of the class (CourseProgressService.ClassEnrollments).
+        var enrollment = userId == course.OwnerId
+            ? null
+            : await db.Enrollments.SingleOrDefaultAsync(e => e.CourseId == courseId && e.UserId == userId, ct);
+        db.Enrollments.Remove(enrollment ?? throw new NotFoundException(ErrorMessages.LearnerNotFound));
+        await SaveDeleteAsync(ErrorMessages.LearnerNotFound, ct);
     }
 
     public async Task<CourseListItem> TogglePublishAsync(Guid id, CancellationToken ct)
@@ -81,7 +109,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         var course = await FindCourseAsync(id, ct);
 
         course.Status = course.Status == CourseStatus.Draft ? CourseStatus.Published : CourseStatus.Draft;
-        await db.SaveChangesAsync(ct);
+        await SaveCourseRowAsync(course, false, ct);
         return await GetSummaryAsync(id, ct);
     }
 
@@ -159,6 +187,45 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         {
             throw new NotFoundException(notFoundMessage);
         }
+    }
+
+    /// <summary>
+    /// Saves a course. Only when its new code turns out to be taken (unique invite_code) does it try again with another
+    /// one; a taken slug is a 409, and any other error, or running out of tries, goes to the caller.
+    /// </summary>
+    private async Task SaveCourseRowAsync(Course course, bool hasNewCode, CancellationToken ct)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Courses have no concurrency token, so the row is gone.
+                throw new NotFoundException(ErrorMessages.CourseNotFound);
+            }
+            catch (DbUpdateException)
+            {
+                if (await SlugExistsAsync(course.Slug, course.Id, ct))
+                    throw new ConflictException("Đường dẫn khóa học đã được sử dụng.");
+                if (!hasNewCode || tries == MaxInviteCodeTries
+                    || !await db.Courses.AnyAsync(c => c.InviteCode == course.InviteCode && c.Id != course.Id, ct))
+                    throw;
+                course.InviteCode = InviteCode.Generate();
+            }
+        }
+    }
+
+    private async Task<Course> FindPrivateCourseAsync(Guid id, CancellationToken ct)
+    {
+        user.RequireEditor();
+        var course = await FindCourseAsync(id, ct);
+        return course.Visibility == CourseVisibility.Private
+            ? course
+            : throw new ConflictException(ErrorMessages.InviteCodeNeedsPrivate);
     }
 
     private async Task<Course> FindCourseAsync(Guid id, CancellationToken ct)

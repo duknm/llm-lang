@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm nhãn Riêng tư; đăng ký xong làm mới mọi cache của khóa học
 // 2026-12-24: lỗi đăng ký khóa có icon
 // 2026-12-24: màu theo vai trò; nhãn bản nháp có icon; câu báo không đăng ký được dễ hiểu hơn
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem; chỉ ghi không tìm thấy khóa học khi 404; thêm nút Tải lại
@@ -22,9 +23,11 @@ import {
 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, isAccessLost, isEndpointUnavailableError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { refreshCourseData } from '@/lib/courseCache';
 import { cn } from '@/lib/utils';
 
 export function CourseDetailPage() {
@@ -42,11 +45,7 @@ export function CourseDetailPage() {
 
   const enrollMutation = useMutation({
     mutationFn: () => apiClient.enrollCourse(slug),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['course', slug] });
-      queryClient.invalidateQueries({ queryKey: ['courses'] });
-      queryClient.invalidateQueries({ queryKey: ['my-profile'] });
-    },
+    onSuccess: () => void refreshCourseData(queryClient),
   });
 
   if (query.isPending) {
@@ -109,6 +108,7 @@ export function CourseDetailPage() {
                   {label}
                 </span>
               ))}
+              <PrivateBadge course={course} />
               {course.status === 'Draft' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning">
                   <EyeOff className="w-3 h-3 shrink-0" /> Bản nháp (Chỉ Tác giả / Admin thấy)

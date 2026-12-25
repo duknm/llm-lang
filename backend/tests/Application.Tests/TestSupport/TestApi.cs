@@ -1,18 +1,29 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: dùng JWT, ValidationFilter và cách ghi enum như Program.cs; rate limiter đứng sau authentication; thêm SendAsync, SeedAsync
 // 2026-12-23: tạo file (chuyển từ AuthRateLimitingTests), thêm CORS và route báo lỗi 500
 
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using Llm.Api.Auth;
 using Llm.Api.Controllers;
 using Llm.Api.Cors;
 using Llm.Api.ErrorHandling;
 using Llm.Api.RateLimiting;
+using Llm.Api.Validation;
 using Llm.Application.Abstractions;
+using Llm.Application.Auth;
+using Llm.Domain.Entities;
 using Llm.Infrastructure.Persistence;
+using Llm.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Llm.Application.Tests.TestSupport;
 
@@ -25,7 +36,7 @@ public static class TestApi
     public const string CrashPath = "/api/test/crash";
 
     /// <summary>
-    /// The real AuthController, CORS and rate limiting setup on Kestrel with a random port, in the same middleware order
+    /// The real controllers, JWT login, CORS and rate limiting setup on Kestrel with a random port, in the same middleware order
     /// as Program.cs.
     /// </summary>
     public static async Task<WebApplication> StartAsync(string? forwardLimit = null, string? allowedOrigins = null)
@@ -44,8 +55,12 @@ public static class TestApi
         builder.Services.AddApplication(builder.Configuration);
         builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
         builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
-        builder.Services.AddScoped<ICurrentUser>(_ => FakeCurrentUser.Guest);
-        builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+        builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+            .AddApplicationPart(typeof(AuthController).Assembly);
+        builder.Services.AddJwtAuthentication();
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         builder.Services.AddApiProblemDetails();
         builder.Services.AddAuthRateLimiting(builder.Configuration);
@@ -62,10 +77,39 @@ public static class TestApi
         app.UseFrontendCors();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseAuthentication();
         app.UseRateLimiter();
+        app.UseAuthorization();
         app.MapControllers();
         app.MapGet(CrashPath, string () => throw new InvalidOperationException("secret detail"));
         await app.StartAsync();
         return app;
+    }
+
+    /// <summary>Fills the database of the API with the demo data, then with what the test adds.</summary>
+    public static async Task SeedAsync(WebApplication app, Func<AppDbContext, Task>? arrange = null)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await new DbSeeder(db, new PasswordHasher<User>(), NullLogger<DbSeeder>.Instance).SeedAsync(CancellationToken.None);
+        if (arrange is not null)
+            await arrange(db);
+    }
+
+    /// <summary>Sends a request as this user, with a real token; null is a guest.</summary>
+    public static async Task<HttpResponseMessage> SendAsync(
+        WebApplication app, Guid? userId, HttpMethod method, string path, object? body = null)
+    {
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+        if (userId is { } id)
+        {
+            // The role in the token does not matter: the API reads the current one from the database.
+            var token = app.Services.GetRequiredService<JwtTokenGenerator>().Create(new User { Id = id, DisplayName = "Test" });
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+        return await client.SendAsync(request);
     }
 }

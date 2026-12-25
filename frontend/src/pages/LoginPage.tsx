@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: link sang trang đăng ký giữ trang cần quay lại
 // 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
 // 2026-12-24: tên LLMoon, mèo mun, màu theo vai trò
 // 2026-12-23: placeholder email sang example.com
@@ -130,7 +131,7 @@ export function LoginPage() {
 
         <p className="mt-5 text-center text-sm text-ink-soft">
           Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-semibold text-accent-text hover:underline">
+          <Link to="/register" state={location.state} className="font-semibold text-accent-text hover:underline">
             Đăng ký miễn phí
           </Link>
         </p>

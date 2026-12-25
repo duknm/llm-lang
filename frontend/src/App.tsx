@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm route /join
 // 2026-12-24: trang 404 có mèo, màu theo vai trò
 // 2026-12-24: thao tác ghi khi mất mạng thì báo lỗi ngay (networkMode 'always')
 // 2026-12-23: thêm dòng báo máy chủ đang khởi động; không tự gửi lại request bị timeout
@@ -19,6 +20,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
+import { JoinPage } from '@/pages/JoinPage';
 import { CoursesPage } from '@/pages/CoursesPage';
 import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
@@ -74,6 +76,7 @@ export default function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/join" element={<JoinPage />} />
                 <Route path="/courses" element={<CoursesPage />} />
                 <Route path="/courses/:slug" element={<CourseDetailPage />} />
                 <Route

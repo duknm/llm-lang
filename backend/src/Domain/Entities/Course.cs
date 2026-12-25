@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm Visibility và InviteCode
 // 2026-12-23: thêm Language và Track (nhãn kỳ thi)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
@@ -23,6 +24,15 @@ public class Course : Entity
     /// <summary>Exam label, e.g. "HSK", "TOEIC". Free text.</summary>
     public string? Track { get; set; }
     public CourseStatus Status { get; set; } = CourseStatus.Draft;
+
+    /// <summary>Independent of Status: a draft is hidden either way.</summary>
+    public CourseVisibility Visibility { get; set; } = CourseVisibility.Public;
+
+    /// <summary>
+    /// Always set while the course is private, and kept when it becomes public, to be used again later.
+    /// Only for the owner and Admin: never copy it to a DTO that learners can get.
+    /// </summary>
+    public string? InviteCode { get; set; }
     public int OrderIndex { get; set; }
 
     /// <summary>Learners must finish lessons in order.</summary>

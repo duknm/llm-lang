@@ -190,6 +190,58 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 8C (khóa Riêng tư)
+
+> **API cũ không biết chế độ Riêng tư.** Lùi API mà chưa làm các bước dưới đây thì mọi khóa Riêng tư đang xuất bản **hiện ra cho tất cả mọi người**, và ai cũng ghi danh được mà không cần mã.
+
+Làm **trước** khi lùi API, **khi giao diện mới còn chạy**: giao diện cũ không cho biết khóa nào là Riêng tư.
+
+1. Đăng nhập bằng **Admin**, mở trang Quản lý (Admin thấy khóa của mọi Author). **Ghi lại** tên khóa và **tên tác giả** của các khóa có cả hai nhãn "Riêng tư" và "Đã xuất bản".
+2. Bấm **Chuyển về Nháp** ở từng khóa đó. Khi khóa ở Nháp, **người đã ghi danh cũng không học được** và thẻ ôn của khóa tạm ẩn, nên báo trước cho lớp.
+3. Mở trang Khóa học ở cửa sổ ẩn danh, và xem lại trang Quản lý: không còn khóa nào vừa "Riêng tư" vừa "Đã xuất bản".
+4. Lùi API rồi lùi frontend, F5 các tab đang mở.
+
+Chỉ lùi frontend, giữ API mới thì khóa Riêng tư vẫn được bảo vệ, không cần các bước trên.
+
+**Trong lúc chạy bản cũ:** không xuất bản lại các khóa đó, và báo các Author khác cũng vậy. **Không chạy Down** của migration `AddCourseVisibility`: Down xóa hai cột, mất luôn thông tin khóa nào là Riêng tư và mã mời. Bản cũ chạy được trên schema mới.
+
+**Lên lại bản mới:** xuất bản lại các khóa đã ghi ở bước 1. Nếu trước đó có khóa Riêng tư nào từng bị lộ, mở Tiến độ lớp của khóa đó và xóa người lạ: ai đã ghi danh lúc chạy bản cũ thì **vẫn còn trong lớp**.
+
+**Dự phòng, chỉ khi không vào được giao diện:** chạy SQL thay cho bước 1 và 2. Kiểm tra **đúng database** trước (đúng project và nhánh trên Neon; câu đầu tiên phải ra tên database của web thật và số khóa đúng như trên web).
+
+```sql
+SELECT current_database(), count(*) FROM courses;
+```
+
+Lấy danh sách và **lưu lại trước**, vì sau câu `UPDATE` không còn biết khóa nào đang xuất bản:
+
+```sql
+SELECT c.id, c.slug, c.title, u.display_name AS author
+FROM courses c JOIN users u ON u.id = c.owner_id
+WHERE c.visibility = 'Private' AND c.status = 'Published'
+ORDER BY c.slug;
+```
+
+```sql
+UPDATE courses SET status = 'Draft' WHERE visibility = 'Private' AND status = 'Published';
+```
+
+Số dòng `UPDATE` báo phải bằng số dòng của danh sách vừa lưu.
+
+Đo ngày 25/12/2026: API của `main` trước 8C (commit `57b1b23`), bản sao của database dev với schema mới, một khóa Riêng tư:
+
+| Việc trên bản cũ | Kết quả |
+| --- | --- |
+| Khởi động, đăng nhập, danh sách, trang Quản lý | Chạy bình thường |
+| Khách hoặc Author khác mở khóa Riêng tư đang xuất bản | **Lộ**: có trong danh sách, chi tiết trả 200 |
+| Người lạ ghi danh khóa Riêng tư bằng slug, không có mã | **Vào được** (200), rồi mở được bài, quiz và thêm được thẻ ôn |
+| Người đó sau khi lên lại bản mới | **Vẫn ở trong lớp**, phải xóa tay |
+| Mã mời | Không lộ: API cũ không trả mã |
+| Khóa Riêng tư đã về Nháp | Không lộ: không có trong danh sách, chi tiết, bài học và ghi danh đều 404, kể cả người đã ghi danh |
+| Sửa khóa Riêng tư, xuất bản, chuyển về Nháp | Được. Trong DB vẫn là Riêng tư, mã giữ nguyên |
+| Tạo khóa mới, chọn Riêng tư | Tạo được nhưng thành **Công khai**, không báo lỗi. Giao diện mới thì ẩn lựa chọn này hoặc báo lỗi đỏ sau khi lưu |
+| `/join`, xem và đổi mã, xóa khỏi lớp | Không có (405, 404, 405). Giao diện mới ở `/join` báo máy chủ đang cập nhật |
+
 ### Quay lại bản trước giai đoạn 8B2 (thẻ ôn từ bài học)
 
 **Lùi cả frontend lẫn API**, rồi F5 các tab đang mở. Chỉ lùi API mà giữ giao diện mới thì:

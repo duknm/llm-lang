@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm nhãn Riêng tư
 // 2026-12-24: màu theo vai trò, mèo khi chưa có khóa; câu báo không thấy hồ sơ dễ hiểu hơn
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ thống kê AC, ngôn ngữ lập trình và danh sách bài đã giải; giữ thông tin tài khoản và khóa đang học
@@ -8,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, User as UserIcon } from 'lucide-react';
 import { apiClient, getUserErrorMessage, isEndpointUnavailableError } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
+import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, ProgressBar, RoleBadge } from '@/components/ui/primitives';
@@ -106,12 +108,15 @@ export function ProfilePage() {
             {profile.enrolledCourses.map((c) => (
               <Card key={c.id} className="p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <Link
-                    to={`/courses/${c.slug}`}
-                    className="font-bold text-ink hover:text-accent-text"
-                  >
-                    {c.title}
-                  </Link>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Link
+                      to={`/courses/${c.slug}`}
+                      className="min-w-0 break-words font-bold text-ink hover:text-accent-text"
+                    >
+                      {c.title}
+                    </Link>
+                    <PrivateBadge course={c} />
+                  </div>
                   <span className="text-xs font-bold text-accent-text">
                     {c.progressPercent}%
                   </span>

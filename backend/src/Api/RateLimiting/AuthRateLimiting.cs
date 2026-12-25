@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: thêm giới hạn nhập mã mời theo tài khoản
 // 2026-12-23: dừng khởi động khi Proxy:ForwardLimit không phải số nguyên >= 1
 // 2026-12-23: tạo file, giới hạn đăng nhập / đăng ký theo IP và lấy IP thật sau proxy
 
@@ -7,16 +8,22 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Llm.Api.RateLimiting;
 
-/// <summary>Per-IP limits for login and register. Counters live in memory, so they are per instance.</summary>
+/// <summary>
+/// Limits for login and register per IP, and for joining a course per account, so that nobody can guess invite codes.
+/// Counters live in memory, so they are per instance.
+/// </summary>
 public static class AuthRateLimiting
 {
     public const string LoginPolicy = "auth-login";
     public const string RegisterPolicy = "auth-register";
+    public const string JoinPolicy = "course-join";
     public const int LoginLimit = 10;
     public const int RegisterLimit = 5;
+    public const int JoinLimit = 10;
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services, IConfiguration config)
     {
@@ -41,6 +48,7 @@ public static class AuthRateLimiting
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(LoginPolicy, context => PerClient(context, LoginLimit, TimeSpan.FromMinutes(1)));
             options.AddPolicy(RegisterPolicy, context => PerClient(context, RegisterLimit, TimeSpan.FromHours(1)));
+            options.AddPolicy(JoinPolicy, context => PerAccount(context, JoinLimit, TimeSpan.FromMinutes(10)));
         });
     }
 
@@ -57,9 +65,17 @@ public static class AuthRateLimiting
     }
 
     private static RateLimitPartition<string> PerClient(HttpContext context, int limit, TimeSpan window) =>
+        FixedWindow(ClientKey(context.Connection.RemoteIpAddress), limit, window);
+
+    /// <summary>Needs UseAuthentication before UseRateLimiter. Without a login there is nothing to count: [Authorize] answers 401.</summary>
+    private static RateLimitPartition<string> PerAccount(HttpContext context, int limit, TimeSpan window) =>
+        context.User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value is { } userId
+            ? FixedWindow(userId, limit, window)
+            : RateLimitPartition.GetNoLimiter(string.Empty);
+
+    private static RateLimitPartition<string> FixedWindow(string key, int limit, TimeSpan window) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            ClientKey(context.Connection.RemoteIpAddress),
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = window });
+            key, _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = window });
 
     private static string ClientKey(IPAddress? address)
     {

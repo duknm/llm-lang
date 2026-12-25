@@ -1,18 +1,22 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: xóa người học gặp lỗi mà dòng đó đã biến mất thì đưa focus về tiêu đề danh sách
+// 2026-12-25: thêm nút Xóa khỏi lớp ở khóa Riêng tư
 // 2026-12-24: màu theo vai trò, cảnh báo có icon, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: tên người học dài không tràn ngang
 // 2026-12-23: tạo file
 
+import { useEffect, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Users } from 'lucide-react';
-import { apiClient } from '@/api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, UserMinus, Users } from 'lucide-react';
+import { apiClient, getUserErrorMessage } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { WeakItemText } from '@/components/WeakItemText';
-import { Card, ProgressBar, Select } from '@/components/ui/primitives';
+import { Button, Card, ProgressBar, Select } from '@/components/ui/primitives';
+import { refreshCourseData } from '@/lib/courseCache';
 import { formatDateTime } from '@/lib/utils';
 import type { CourseLearnerProgress } from '@/types/api';
 
@@ -36,7 +40,18 @@ function weakLabel(learner: CourseLearnerProgress): string {
   return parts.length > 0 ? `Còn yếu: ${parts.join(', ')}` : 'Không có mục còn yếu';
 }
 
-function LearnerRow({ courseId, learner }: { courseId: string; learner: CourseLearnerProgress }) {
+function LearnerRow({
+  courseId,
+  learner,
+  onRemove,
+  isRemoveDisabled,
+}: {
+  courseId: string;
+  learner: CourseLearnerProgress;
+  /** Missing for a public course: there anyone can enroll again. */
+  onRemove?: (button: HTMLButtonElement) => void;
+  isRemoveDisabled: boolean;
+}) {
   return (
     <li className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
       <div className="min-w-0 space-y-0.5">
@@ -60,12 +75,29 @@ function LearnerRow({ courseId, learner }: { courseId: string; learner: CourseLe
           <span className="font-bold text-accent-text">{learner.progressPercent}%</span>
         </div>
         <ProgressBar value={learner.progressPercent} />
+        {onRemove && (
+          <div className="-ml-3 sm:-mr-3 sm:ml-0 sm:text-right">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Xóa ${learner.displayName} khỏi lớp`}
+              className="text-danger hover:text-danger"
+              disabled={isRemoveDisabled}
+              onClick={(e) => onRemove(e.currentTarget)}
+            >
+              <UserMinus className="h-3.5 w-3.5" aria-hidden="true" /> Xóa khỏi lớp
+            </Button>
+          </div>
+        )}
       </div>
     </li>
   );
 }
 
-function LearnerList({ courseId }: { courseId: string }) {
+function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boolean }) {
+  const queryClient = useQueryClient();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const pressedRef = useRef<HTMLButtonElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get('sort') ?? DEFAULT_SORT;
   const sort = Object.keys(SORTS).includes(requested) ? requested : DEFAULT_SORT;
@@ -75,10 +107,30 @@ function LearnerList({ courseId }: { courseId: string }) {
   });
   const data = shownData(query);
 
+  const removal = useMutation({
+    mutationFn: (learner: CourseLearnerProgress) => apiClient.removeLearner(courseId, learner.userId),
+    // The button that had the focus goes away with its row.
+    onSuccess: () => headingRef.current?.focus(),
+    // Also after an error: they may be gone already, or the answer got lost. Until then nothing else can be pressed.
+    onSettled: () => refreshCourseData(queryClient),
+  });
+  // The error shows after the class was loaded again. Their row may be gone all the same, and the focus with it.
+  useEffect(() => {
+    if (removal.isError && !pressedRef.current?.isConnected) headingRef.current?.focus();
+  }, [removal.isError]);
+  const confirmRemoval = (learner: CourseLearnerProgress, button: HTMLButtonElement) => {
+    const question =
+      `Xóa ${learner.displayName} khỏi lớp? Tiến độ, kết quả quiz và thẻ ôn của người này vẫn được giữ.\n\n` +
+      'Nếu còn mã mời thì người đó vào lại được. Muốn chặn, hãy đổi mã mời ở trang Quản lý.';
+    if (!window.confirm(question)) return;
+    pressedRef.current = button;
+    removal.mutate(learner);
+  };
+
   return (
     <section aria-labelledby="learners-heading" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="learners-heading" className="text-lg font-bold text-ink">
+        <h2 ref={headingRef} tabIndex={-1} id="learners-heading" className="text-lg font-bold text-ink">
           Người học{data && ` (${data.total})`}
         </h2>
         {data && data.learners.length > 1 && (
@@ -100,6 +152,16 @@ function LearnerList({ courseId }: { courseId: string }) {
         fallback="Không tải được danh sách người học."
         notFound="Không tìm thấy khóa học."
       />
+      {removal.isSuccess && (
+        <StatusText tone="success" role="status">
+          Đã xóa {removal.variables.displayName} khỏi lớp. Tiến độ vẫn được giữ.
+        </StatusText>
+      )}
+      {removal.error && (
+        <StatusText tone="danger" role="alert">
+          {getUserErrorMessage(removal.error, 'Không thể xóa người học khỏi lớp.')}
+        </StatusText>
+      )}
       {data && data.total > data.learners.length && (
         <StatusText tone="warning">
           Đang hiện {data.learners.length}/{data.total} người, theo thứ tự ghi danh. Vì danh sách bị cắt, mọi cách sắp xếp,
@@ -113,7 +175,13 @@ function LearnerList({ courseId }: { courseId: string }) {
           <Card>
             <ul className="divide-y divide-line">
               {[...data.learners].sort(SORTS[sort].compare).map((learner) => (
-                <LearnerRow key={learner.userId} courseId={courseId} learner={learner} />
+                <LearnerRow
+                  key={learner.userId}
+                  courseId={courseId}
+                  learner={learner}
+                  onRemove={isPrivate ? (button) => confirmRemoval(learner, button) : undefined}
+                  isRemoveDisabled={removal.isPending}
+                />
               ))}
             </ul>
           </Card>
@@ -212,7 +280,7 @@ export function ClassProgressPage() {
         />
       ) : (
         <>
-          <LearnerList courseId={courseId} />
+          <LearnerList courseId={courseId} isPrivate={course.data?.visibility === 'Private'} />
           <WeakWords courseId={courseId} />
         </>
       )}

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: luôn hỏi trước khi gửi Công khai lúc sửa khóa; tạo khóa luôn gửi chế độ đã chọn; không báo đỏ nhầm với API cũ
+// 2026-12-25: chọn Công khai / Riêng tư cho khóa học và kiểm tra lại sau khi lưu; khung mã mời; nhãn Riêng tư
 // 2026-12-24: chỉ nhắc mất thẻ ôn khi có bài học, và nói có điều kiện
 // 2026-12-24: câu hỏi trước khi xóa khóa, chương, bài nói rõ thẻ ôn của người học cũng mất; làm mới số liệu Ôn tập
 // 2026-12-24: hàng nút của hộp thoại khóa học tự xuống dòng
@@ -35,10 +37,12 @@ import {
 } from 'lucide-react';
 import { ConnectionError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { InviteCodePanel } from '@/components/InviteCodePanel';
 import { LessonWordsEditor } from '@/components/LessonWordsEditor';
 import { ManageStatsView } from '@/components/ManageStatsView';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { EmptyCard } from '@/components/EmptyCard';
+import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuizEditor } from '@/components/QuizEditor';
 import { StatusText } from '@/components/StatusText';
@@ -50,10 +54,12 @@ import {
   Select,
   Textarea,
 } from '@/components/ui/primitives';
+import { refreshCourseData } from '@/lib/courseCache';
 import { cn, slugify } from '@/lib/utils';
 import type {
   CourseLevel,
   CourseSummary,
+  CourseVisibility,
   UpsertChapterInput,
   UpsertCourseInput,
   UpsertLessonInput,
@@ -63,6 +69,36 @@ import type {
 const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS'];
 
 const CARDS_LOST = ' Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.';
+
+const VISIBILITIES: Record<CourseVisibility, { label: string; explanation: string }> = {
+  Public: { label: 'Công khai', explanation: 'Khi khóa đã xuất bản, ai cũng thấy và tự đăng ký học được.' },
+  Private: { label: 'Riêng tư', explanation: 'Chỉ người có mã mời mới vào được. Người khác không thấy khóa này.' },
+};
+
+/**
+ * What to say after a course was saved. The API may be older than this page: it then ignores the visibility, and
+ * everyone can see the course.
+ * @param sent the visibility in the request, if it was sent
+ * @param before the one the form was opened with; undefined for a new course
+ */
+function describeSave(saved: CourseSummary, sent?: CourseVisibility, before?: CourseVisibility) {
+  if (sent === 'Private' && saved.visibility !== 'Private') {
+    const advice =
+      saved.status === 'Draft'
+        ? 'Hãy giữ khóa ở Nháp, đừng xuất bản, và thử lại sau vài phút.'
+        : 'Ai cũng có thể thấy khóa này. Hãy chuyển khóa về Nháp ngay, và thử lại sau vài phút.';
+    return { text: `Đã lưu thông tin, nhưng khóa CHƯA thành Riêng tư. ${advice}`, isError: true };
+  }
+  // An older API leaves the field out: then only a course that was private is not public now.
+  if (sent === 'Public' && saved.visibility !== 'Public' && (saved.visibility || before === 'Private')) {
+    return { text: 'Đã lưu thông tin, nhưng chưa đổi được khóa sang Công khai. Hãy thử lại sau vài phút.', isError: true };
+  }
+  if (!sent && before && saved.visibility && saved.visibility !== before) {
+    const { label } = VISIBILITIES[saved.visibility];
+    return { text: `Đã lưu. Chế độ của khóa vừa được đổi ở nơi khác, hiện là ${label}.`, isError: false };
+  }
+  return { text: 'Đã lưu thông tin khóa học.', isError: false };
+}
 
 export function ManagePage() {
   const { user } = useAuth();
@@ -85,7 +121,10 @@ export function ManagePage() {
     sequentialLock: false,
     languageCode: '',
     track: '',
+    visibility: 'Public',
   });
+  /** A save that changed the visibility got no answer: from then on the form always says which one it wants. */
+  const [isVisibilityUnsure, setIsVisibilityUnsure] = useState(false);
 
   // Chapter Form State
   const [newChapterTitle, setNewChapterTitle] = useState('');
@@ -124,14 +163,7 @@ export function ManagePage() {
   const isListUnconfirmed = isUnconfirmed(coursesQuery);
   const isContentUnconfirmed = isUnconfirmed(selectedCourseQuery);
 
-  const refreshAll = () =>
-    Promise.all(
-      [
-        'manage-courses', 'manage-course-detail', 'manage-stats', 'courses', 'course', 'lesson',
-        'manage-course-learners', 'manage-course-weak-words', 'manage-learner-progress', 'manage-learner-attempt',
-        'lesson-reviews', 'review-courses',
-      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))
-    );
+  const refreshAll = () => refreshCourseData(queryClient);
 
   const reloadIfUnconfirmed = (error: unknown) => {
     if (!(error instanceof ConnectionError)) return;
@@ -146,17 +178,50 @@ export function ManagePage() {
 
   // Course Mutations
   const saveCourseMut = useMutation({
-    mutationFn: () =>
+    mutationFn: (input: UpsertCourseInput) =>
       editingCourse
-        ? apiClient.updateCourse(editingCourse.id, courseForm)
-        : apiClient.createCourse(courseForm),
-    onSuccess: (saved) => {
+        ? apiClient.updateCourse(editingCourse.id, input)
+        : apiClient.createCourse(input),
+    onSuccess: (saved, input) => {
       refreshAll();
       setCourseModalOpen(false);
       setSelectedCourseId(saved.id);
-      showSuccess('Đã lưu thông tin khóa học.');
+      setFeedback(describeSave(saved, input.visibility, editingCourse?.visibility));
+    },
+    onError: (error, input) => {
+      if (error instanceof ConnectionError && input.visibility) setIsVisibilityUnsure(true);
     },
   });
+
+  // Courses without the field come from an API that would ignore the choice. Without any course nobody knows yet: a new
+  // course is a draft, and what the API made of it is checked after saving.
+  const canChooseVisibility = editingCourse
+    ? editingCourse.visibility !== undefined
+    : !courses?.length || courses.some((c) => c.visibility !== undefined);
+
+  const saveCourse = () => {
+    // A new course always says what was chosen, also when the choice went away meanwhile: describeSave checks the answer.
+    // Otherwise sent only when it was changed here: a page opened long ago must not make a course public that is private
+    // by now.
+    const isSent =
+      !editingCourse ||
+      (canChooseVisibility && (isVisibilityUnsure || courseForm.visibility !== editingCourse.visibility));
+    const input = { ...courseForm, visibility: isSent ? courseForm.visibility : undefined };
+    // Also when the form was opened with a public course: a save without an answer may have made it private. So the
+    // question does not say what the course is now.
+    if (
+      editingCourse &&
+      input.visibility === 'Public' &&
+      !window.confirm(
+        `Đặt "${editingCourse.title}" ở chế độ Công khai? Ai cũng sẽ thấy khóa này${
+          editingCourse.status === 'Draft' ? ' khi khóa được xuất bản' : ''
+        } và tự đăng ký học được, không cần mã mời.`
+      )
+    ) {
+      return;
+    }
+    saveCourseMut.mutate(input);
+  };
 
   const publishCourseMut = useMutation({
     mutationFn: (id: string) => apiClient.togglePublishCourse(id),
@@ -241,7 +306,9 @@ export function ManagePage() {
       sequentialLock: false,
       languageCode: '',
       track: '',
+      visibility: 'Public',
     });
+    setIsVisibilityUnsure(false);
     setCourseModalOpen(true);
   };
 
@@ -257,7 +324,9 @@ export function ManagePage() {
       sequentialLock: Boolean(c.sequentialLock),
       languageCode: c.languageCode ?? '',
       track: c.track ?? '',
+      visibility: c.visibility,
     });
+    setIsVisibilityUnsure(false);
     setCourseModalOpen(true);
   };
 
@@ -378,24 +447,27 @@ export function ManagePage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            c.status === 'Published'
-                              ? 'bg-success-soft text-success'
-                              : 'bg-warning-soft text-warning'
-                          }`}
-                        >
-                          {c.status === 'Published' ? (
-                            <>
-                              <Eye className="w-3 h-3" /> Đã xuất bản
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff className="w-3 h-3" /> Bản nháp
-                            </>
-                          )}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              c.status === 'Published'
+                                ? 'bg-success-soft text-success'
+                                : 'bg-warning-soft text-warning'
+                            }`}
+                          >
+                            {c.status === 'Published' ? (
+                              <>
+                                <Eye className="w-3 h-3" /> Đã xuất bản
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff className="w-3 h-3" /> Bản nháp
+                              </>
+                            )}
+                          </span>
+                          <PrivateBadge course={c} />
+                        </div>
                         <h3 className="font-bold text-ink mt-1.5">{c.title}</h3>
                         <p className="text-xs text-ink-muted mt-0.5">
                           /{c.slug} · {c.chapterCount} chương · {c.lessonCount} bài · Tác giả: {c.ownerName}
@@ -471,6 +543,10 @@ export function ManagePage() {
                     <Users className="w-4 h-4" /> Tiến độ lớp
                   </Link>
                 </div>
+
+                {selectedCourse.visibility === 'Private' && (
+                  <InviteCodePanel key={selectedCourse.id} course={selectedCourse} />
+                )}
 
                 {/* Add Chapter Form */}
                 <form
@@ -681,7 +757,7 @@ export function ManagePage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!saveCourseMut.isPending) saveCourseMut.mutate();
+            if (!saveCourseMut.isPending) saveCourse();
           }}
           className="space-y-4"
         >
@@ -770,6 +846,37 @@ export function ManagePage() {
               onChange={(e) => setCourseForm((prev) => ({ ...prev, description: e.target.value }))}
             />
           </div>
+
+          {canChooseVisibility && (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-xs font-semibold">Ai vào được khóa học</legend>
+              {(Object.keys(VISIBILITIES) as CourseVisibility[]).map((visibility) => (
+                <label
+                  key={visibility}
+                  className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line p-3 text-sm has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft"
+                >
+                  <input
+                    type="radio"
+                    name="course-visibility"
+                    className="mt-1 shrink-0"
+                    checked={courseForm.visibility === visibility}
+                    onChange={() => setCourseForm((prev) => ({ ...prev, visibility }))}
+                  />
+                  <span>
+                    <span className="block font-semibold text-ink">{VISIBILITIES[visibility].label}</span>
+                    <span className="block text-xs text-ink-soft">{VISIBILITIES[visibility].explanation}</span>
+                  </span>
+                </label>
+              ))}
+              <div role="status">
+                {editingCourse?.visibility === 'Public' && courseForm.visibility === 'Private' && (
+                  <StatusText tone="warning">
+                    Người đã đăng ký vẫn học tiếp như cũ. Người mới phải có mã mời.
+                  </StatusText>
+                )}
+              </div>
+            </fieldset>
+          )}
 
           <label className="flex items-center gap-2 text-xs font-medium text-ink-soft cursor-pointer">
             <input

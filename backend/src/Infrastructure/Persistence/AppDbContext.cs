@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-25: lưu CourseVisibility dạng chuỗi
 // 2026-12-23: thêm DbSet từ của bài học
 // 2026-12-23: thêm DbSet quiz, lưu QuizQuestionType dạng chuỗi
 // 2026-12-23: thêm DbSet từ vựng và ôn tập, lưu ReviewState / ReviewRating dạng chuỗi
@@ -42,6 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     {
         builder.Properties<UserRole>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<CourseStatus>().HaveConversion<string>().HaveMaxLength(20);
+        builder.Properties<CourseVisibility>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<CourseLevel>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<ReviewState>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<ReviewRating>().HaveConversion<string>().HaveMaxLength(20);
