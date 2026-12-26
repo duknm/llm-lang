@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thẻ trả thêm mã và font của dạng chữ thứ hai
 // 2026-12-24: bài học bị xóa giữa chừng thì trả 404 khi xem hoặc thêm từ của bài
 // 2026-12-24: thẻ của từ trong bài học: thêm, lọc theo khóa, ẩn khi mất quyền xem khóa; từ bị xóa lúc đang chấm trả 404
 // 2026-12-23: tạo file
@@ -32,7 +33,8 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
         c.LessonWord == null
             ? new ReviewWordResponse(
                 c.Word!.Id, c.Word.Language.Code, c.Word.Language.Direction, c.Word.Language.FontFamily,
-                c.Word.Language.TtsLocale, c.Word.Text, c.Word.TextAlt, c.Word.Reading, c.Word.MeaningVi,
+                c.Word.Language.TtsLocale, c.Word.Text, c.Word.TextAlt, c.Word.Language.TextAltLang,
+                c.Word.Language.TextAltFontFamily, c.Word.Reading, c.Word.MeaningVi,
                 MeaningsOf(c.Word.Extra), null)
             // Cards are only added to a course that has a language. It keeps one from then on, and a lesson never moves
             // to another course.
@@ -40,6 +42,8 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
                 c.LessonWord.Id, c.LessonWord.Lesson.Chapter.Course.Language!.Code,
                 c.LessonWord.Lesson.Chapter.Course.Language!.Direction, c.LessonWord.Lesson.Chapter.Course.Language!.FontFamily,
                 c.LessonWord.Lesson.Chapter.Course.Language!.TtsLocale, c.LessonWord.Text, c.LessonWord.TextAlt,
+                c.LessonWord.Lesson.Chapter.Course.Language!.TextAltLang,
+                c.LessonWord.Lesson.Chapter.Course.Language!.TextAltFontFamily,
                 c.LessonWord.Reading, c.LessonWord.MeaningVi, Array.Empty<string>(), c.LessonWord.Example));
 
     // Extra is one converted jsonb column: on PostgreSQL, c.Word.Extra.MeaningsEn inside a query silently gives null.

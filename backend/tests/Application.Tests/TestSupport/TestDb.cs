@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: AddLanguageAsync có tên hai dạng chữ
 // 2026-12-23: thêm SeededOptionsAsync (chuyển từ QuizManageServiceTests)
 // 2026-12-23: thêm AddLanguageAsync
 // 2026-12-23: CreateEmpty nhận interceptor để giả lỗi khi lưu
@@ -54,7 +55,11 @@ public static class TestDb
     /// <summary>The demo seed has no languages: they are reference data.</summary>
     public static async Task<Language> AddLanguageAsync(AppDbContext db)
     {
-        var language = new Language { Code = "zh", Name = "Tiếng Trung", NativeName = "中文", FontFamily = "Noto", TtsLocale = "zh-CN" };
+        var language = new Language
+        {
+            Code = "zh", Name = "Tiếng Trung", NativeName = "中文", FontFamily = "Noto", TtsLocale = "zh-CN",
+            TextName = "Giản thể", TextAltName = "Phồn thể", TextAltLang = "zh-Hant", TextAltFontFamily = "Noto TC",
+        };
         db.Languages.Add(language);
         await db.SaveChangesAsync();
         return language;

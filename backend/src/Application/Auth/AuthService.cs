@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: đăng ký, đăng nhập và GetMeAsync trả lựa chọn dạng chữ
 // 2026-12-23: NormalizeEmail thành internal để AdminBootstrapper dùng lại
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 
@@ -6,6 +7,7 @@ using Llm.Application.Abstractions;
 using Llm.Application.Auth.Dtos;
 using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
+using Llm.Application.Users;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -44,7 +46,8 @@ public class AuthService(
             throw;
         }
 
-        return new AuthResponse(tokens.Create(user), UserResponse.From(user));
+        return new AuthResponse(
+            tokens.Create(user), UserResponse.From(user) with { WordForms = new Dictionary<string, WordForm>() });
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct)
@@ -64,26 +67,24 @@ public class AuthService(
             await db.SaveChangesAsync(ct);
         }
 
-        return new AuthResponse(tokens.Create(user), UserResponse.From(user));
+        var response = await UserProfileService.FindUserAsync(db, user.Id, ct)
+            ?? throw new UnauthorizedException(ErrorMessages.InvalidCredentials);
+        return new AuthResponse(tokens.Create(user), response);
     }
 
     public async Task<UserResponse> GetMeAsync(CancellationToken ct)
     {
         var id = currentUser.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);
-        var user = await db.Users.AsNoTracking()
-            .Where(u => u.Id == id)
-            .Select(u => new UserResponse(u.Id, u.Email, u.DisplayName, u.Role, u.CreatedAt))
-            .FirstOrDefaultAsync(ct);
-
         // A valid token for a deleted user is treated as "not logged in" so the frontend signs out.
-        return user ?? throw new UnauthorizedException(ErrorMessages.UserNotFound);
+        return await UserProfileService.FindUserAsync(db, id, ct)
+            ?? throw new UnauthorizedException(ErrorMessages.UserNotFound);
     }
 
     public async Task<IReadOnlyList<UserResponse>> GetUsersAsync(CancellationToken ct)
     {
         EnsureAdmin();
         return await db.Users.AsNoTracking().OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
-            .Select(u => new UserResponse(u.Id, u.Email, u.DisplayName, u.Role, u.CreatedAt)).ToListAsync(ct);
+            .Select(u => new UserResponse(u.Id, u.Email, u.DisplayName, u.Role, u.CreatedAt, null)).ToListAsync(ct);
     }
 
     public async Task<UserResponse> UpdateRoleAsync(Guid id, UpdateUserRoleRequest request, CancellationToken ct)

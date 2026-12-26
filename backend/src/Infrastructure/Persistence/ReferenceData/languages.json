@@ -6,6 +6,10 @@
     "direction": "ltr",
     "fontFamily": "'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif",
     "ttsLocale": "zh-CN",
+    "textName": "Giản thể",
+    "textAltName": "Phồn thể",
+    "textAltLang": "zh-Hant",
+    "textAltFontFamily": "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif",
     "isActive": true
   },
   {
@@ -15,6 +19,10 @@
     "direction": "ltr",
     "fontFamily": "system-ui, sans-serif",
     "ttsLocale": "en-US",
+    "textName": null,
+    "textAltName": null,
+    "textAltLang": null,
+    "textAltFontFamily": null,
     "isActive": true
   }
 ]

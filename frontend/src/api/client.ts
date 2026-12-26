@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm API lưu lựa chọn dạng chữ
 // 2026-12-25: thêm API vào khóa bằng mã mời, xem và đổi mã, xóa người học khỏi khóa
 // 2026-12-24: thêm API từ của bài trong Ôn tập; getDueCards lọc theo bộ từ hoặc khóa
 // 2026-12-24: localStorage đầy thì cũng giữ token trong tab; đăng xuất không bao giờ ném lỗi
@@ -47,6 +48,7 @@ import type {
   User,
   UserProfileStats,
   UserRole,
+  WordForm,
   WordList,
 } from '@/types/api';
 
@@ -359,6 +361,14 @@ export const apiClient = {
 
   getMyProfile(): Promise<UserProfileStats> {
     return requestJson<UserProfileStats>('/api/users/me/profile');
+  },
+
+  /** 400 when the language has only one written form. Returns the user with all choices. */
+  setWordForm(languageCode: string, form: WordForm): Promise<User> {
+    return requestJson<User>(`/api/users/me/word-forms/${encodeURIComponent(languageCode)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ form }),
+    });
   },
 
   // Vocabulary and reviews. Day boundaries are the learner's local day (see `localDay`).

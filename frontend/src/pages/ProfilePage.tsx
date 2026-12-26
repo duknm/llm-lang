@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm khung Dạng chữ
 // 2026-12-25: thêm nhãn Riêng tư
 // 2026-12-24: màu theo vai trò, mèo khi chưa có khóa; câu báo không thấy hồ sơ dễ hiểu hơn
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
@@ -11,6 +12,7 @@ import { apiClient, getUserErrorMessage, isEndpointUnavailableError } from '@/ap
 import { EmptyCard } from '@/components/EmptyCard';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { WordFormSettings } from '@/components/WordFormSettings';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, ProgressBar, RoleBadge } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
@@ -88,6 +90,8 @@ export function ProfilePage() {
           </div>
         </div>
       </Card>
+
+      <WordFormSettings />
 
       {/* Enrolled Courses */}
       <div className="space-y-4">

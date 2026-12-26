@@ -23,6 +23,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Từ của bài | `LessonWord` | có | Từ Author soạn riêng cho một `Lesson`: `Text`, `TextAlt`, `Reading`, `MeaningVi`, `Example`, có thứ tự. **Khác `Word`**: thuộc một bài, Author sửa được, không liên kết với `Word` dù trùng chữ. Người học tự thêm vào Ôn tập theo từng bài. `Id` **ổn định** qua các lần lưu, vì thẻ ôn trỏ vào nó. |
 | Phiên bản danh sách từ | `LessonWordSet` | có | Một dòng cho mỗi bài đã từng lưu danh sách từ, chỉ giữ `Version`. |
 | Từ vựng | `Word` | có | Kho dùng chung, Author không sửa. Một mục từ thuộc một `Language`: `Text` (dạng chính), `TextAlt` (dạng chữ thứ hai, `null` khi giống `Text`), `Reading` (phiên âm), `MeaningVi`, `Extra` (jsonb: nghĩa tiếng Anh, từ loại, lượng từ, cấp, tần suất). Từ đồng tự khác âm là các `Word` khác nhau. |
+| Dạng chữ | `WordForm`, `UserWordForm` | có | Lựa chọn của **một người** cho **một ngôn ngữ**: hiện cả hai (`Both`), chỉ `Text`, hay chỉ `TextAlt`. **Không có dòng nào nghĩa là `Both`.** Chỉ ngôn ngữ có đủ `TextName` và `TextAltName` mới chọn được. |
 | Bộ từ | `WordList`, `WordListEntry` | có | Danh sách từ có thứ tự để học, vd HSK 3.0 cấp 1. Một `Word` nằm được trong nhiều bộ và vẫn chỉ có một thẻ cho mỗi người. |
 | Thẻ ôn tập | `ReviewCard` | có | Thẻ ôn của **một người học** với **đúng một** từ: `Word` (từ chung) hoặc `LessonWord` (từ của bài), DB chặn bằng CHECK. Lưu trạng thái FSRS (độ ổn định, độ khó, hạn ôn kế tiếp...). Lịch ôn do thư viện `ts-fsrs` tính, không tự viết thuật toán. |
 | Nhật ký ôn | `ReviewLog` | có | Mỗi lần ôn một dòng: mức đánh giá, thời điểm, trạng thái thẻ trước và sau. Chỉ thêm, không sửa: cần đủ lịch sử để tính lại lịch ôn khi đổi mô hình FSRS. |
@@ -38,13 +39,14 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 
 ## Quyết định đã chốt
 
-- **Giản thể / phồn thể là hai biến thể chữ của cùng một `Language` (`zh`)**, không phải hai Language. Mỗi `Word` lưu cả hai dạng: `Text` và `TextAlt`. Người học chọn dạng hiển thị trong hồ sơ của mình (chưa làm: trang Ôn tập đang hiện cả hai dạng).
+- **Giản thể / phồn thể là hai biến thể chữ của cùng một `Language` (`zh`)**, không phải hai Language. Mỗi `Word` lưu cả hai dạng: `Text` và `TextAlt`. Với tiếng Trung, `Text` là giản thể và `TextAlt` là phồn thể. Người học chọn dạng hiển thị trong hồ sơ của mình.
 - **Kỳ thi (HSK, TOCFL, TOEIC, IELTS) là nhãn trên khóa học** (`Course.Track`), không phải bảng riêng.
 
 ## Bẫy và quy tắc bất biến
 
 - **Không viết cứng ngôn ngữ.** Không `enum`, `switch` hay `if` theo mã ngôn ngữ. Thêm ngôn ngữ thứ 3 đến thứ 20 chỉ là thêm dữ liệu.
-- **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`.
+- **Không viết cứng hệ chữ.** Hiển thị `Text` hay `TextAlt` theo lựa chọn trong hồ sơ người học; từ không có `TextAlt` thì luôn hiện `Text`. Ở frontend, thẻ ôn và bảng từ của bài đi qua `shownForms` (`lib/wordForms.ts`); trình soạn thì luôn hiện cả hai. Tên dạng chữ lấy từ `Language`, không viết chữ "giản thể" trong code.
+- **Nút nghe luôn đọc `Text`**, dù đang hiện dạng nào: giọng `zh-CN` ứng với `Text`.
 - **`ReviewCard` là dữ liệu của từng người.** Không bao giờ trả thẻ ôn của người này cho người khác, kể cả Author của khóa học.
 - **Mọi truy vấn thẻ để hiện hay chấm phải bắt đầu từ `ReviewService.VisibleCards`.** Mất quyền xem khóa (bị xóa khỏi lớp, khóa về Nháp) thì thẻ **ẩn, không xóa**; có quyền lại thì hiện lại. Bài bị khóa tuần tự lại thì thẻ đã có vẫn ôn được.
 - **Không xóa rồi chèn lại `LessonWord`.** Xóa một dòng là xóa luôn thẻ và nhật ký ôn của mọi người học với từ đó (cascade). Khi lưu, dòng không có id được ghép với từ cũ (`LessonWordManageService.MatchStored`): chữ + phiên âm + nghĩa, rồi chữ + phiên âm (**chỉ khi có phiên âm**), rồi chữ + nghĩa; frontend có bản y hệt (`matchSavedWords`) để cảnh báo trước. Đổi một bên thì đổi cả hai và thêm ca vào `word-match-cases.json`, bộ ca chung của hai bên.

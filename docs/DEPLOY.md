@@ -190,6 +190,21 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 8D (chọn dạng chữ)
+
+Lùi một bên hay cả hai bên đều được, không cần chuẩn bị gì. (Chỉ lùi frontend, giữ API mới: suy từ code, chưa chạy thử.) Trong lúc chạy bản cũ, mọi người thấy cả hai dạng chữ và khung "Dạng chữ" trong hồ sơ biến mất. Lựa chọn đã lưu vẫn nằm trong DB, lên lại bản mới thì có tác dụng lại.
+
+**Không chạy Down** của migration `AddWordForms`: Down xóa bảng `user_word_forms`, mất lựa chọn của mọi người. Bản cũ chạy được trên schema mới.
+
+Đo ngày 26/12/2026: API của `main` trước 8D (commit `8b7c8e6`), bản sao của database dev với schema mới, một người đã chọn Phồn thể:
+
+| Việc trên bản cũ | Kết quả |
+| --- | --- |
+| Khởi động, đăng nhập, hồ sơ, mở bài và quiz, lấy thẻ ôn, trang gia sư, lưu danh sách từ | Chạy bình thường |
+| Lựa chọn và tên dạng chữ đã có trong DB | Giữ nguyên |
+| Giao diện mới: hồ sơ, bảng từ, thẻ ôn | Khung "Dạng chữ" tự ẩn, hiện cả hai dạng, không lỗi console |
+| Lưu lựa chọn từ một tab còn mở bản mới | 404, không lưu gì |
+
 ### Quay lại bản trước giai đoạn 8C (khóa Riêng tư)
 
 > **API cũ không biết chế độ Riêng tư.** Lùi API mà chưa làm các bước dưới đây thì mọi khóa Riêng tư đang xuất bản **hiện ra cho tất cả mọi người**, và ai cũng ghi danh được mà không cần mã.

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: dùng LanguageResponse.From
 // 2026-12-23: chụp lại WordText khi nộp bài
 // 2026-12-23: kết quả chấm trả thêm PassPercent
 // 2026-12-23: tạo file
@@ -25,13 +26,7 @@ public class QuizService(IAppDbContext db, LessonService lessons)
             .Where(q => q.LessonId == lessonId)
             .Select(q => new QuizResponse(
                 q.PassPercent,
-                q.Lesson.Chapter.Course.Language == null ? null : new LanguageResponse(
-                    q.Lesson.Chapter.Course.Language.Code,
-                    q.Lesson.Chapter.Course.Language.Name,
-                    q.Lesson.Chapter.Course.Language.NativeName,
-                    q.Lesson.Chapter.Course.Language.Direction,
-                    q.Lesson.Chapter.Course.Language.FontFamily,
-                    q.Lesson.Chapter.Course.Language.TtsLocale),
+                q.Lesson.Chapter.Course.Language == null ? null : LanguageResponse.From(q.Lesson.Chapter.Course.Language),
                 q.Questions.OrderBy(x => x.OrderIndex)
                     .Select(x => new QuizQuestionResponse(x.Id, x.Type, x.Prompt, x.AudioText, x.Options))
                     .ToList()))

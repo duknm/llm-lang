@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm WordForm, User.wordForms, tên và font hai dạng chữ của Language, ReviewWord
 // 2026-12-25: ghi chú lỗi 429 của nhập mã mời
 // 2026-12-25: thêm CourseVisibility; khóa học và UpsertCourseInput có visibility
 // 2026-12-24: từ của bài có id ở API quản lý; thẻ ôn có courseId, courseTitle, example, ttsLocale; thêm LessonReviewStatus, ReviewCourse
@@ -22,12 +23,20 @@ export type UserRole = 'Learner' | 'Author' | 'Admin';
 export type CourseStatus = 'Draft' | 'Published';
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
+/** Which written forms of a word to show. A word without `textAlt` always shows `text`. */
+export type WordForm = 'Both' | 'Text' | 'TextAlt';
+
 export interface User {
   id: string;
   email: string;
   displayName: string;
   role: UserRole;
   createdAt: string;
+  /**
+   * The user's own choices by language code; a language that is not in it shows both forms.
+   * Missing from an API older than this field, null in the answers of `/api/admin/*`.
+   */
+  wordForms?: Record<string, WordForm> | null;
 }
 
 export interface AuthResponse {
@@ -378,6 +387,15 @@ export interface Language {
   /** CSS font-family value. */
   fontFamily: string;
   ttsLocale: string;
+  /**
+   * Names of the two written forms, e.g. "Giản thể" and "Phồn thể"; null for a language with one form. Like the two
+   * below, missing from an API older than this field.
+   */
+  textName?: string | null;
+  textAltName?: string | null;
+  /** HTML lang attribute and CSS font-family of `textAlt`; null means the same as `text`. */
+  textAltLang?: string | null;
+  textAltFontFamily?: string | null;
 }
 
 /** A set of words, with the caller's own progress in it. */
@@ -435,6 +453,9 @@ export interface ReviewWord {
   text: string;
   /** Second written form (e.g. traditional Chinese); null when it is the same as `text`. */
   textAlt: string | null;
+  /** See `Language`. */
+  textAltLang?: string | null;
+  textAltFontFamily?: string | null;
   reading: string | null;
   meaningVi: string | null;
   /** Empty for a word of a lesson. */

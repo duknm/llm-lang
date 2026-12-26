@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm TextAltLang và TextAltFontFamily
 // 2026-12-24: thêm TtsLocale và Example
 // 2026-12-23: tạo file
 
@@ -13,6 +14,8 @@ public record ReviewWordResponse(
     string TtsLocale,
     string Text,
     string? TextAlt,
+    string? TextAltLang,
+    string? TextAltFontFamily,
     string? Reading,
     string? MeaningVi,
     IReadOnlyList<string> MeaningsEn,

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm DbSet UserWordForms, lưu WordForm dạng chuỗi
 // 2026-12-25: lưu CourseVisibility dạng chuỗi
 // 2026-12-23: thêm DbSet từ của bài học
 // 2026-12-23: thêm DbSet quiz, lưu QuizQuestionType dạng chuỗi
@@ -34,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<QuizAttemptAnswer> QuizAttemptAnswers => Set<QuizAttemptAnswer>();
+    public DbSet<UserWordForm> UserWordForms => Set<UserWordForm>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -48,6 +50,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
         builder.Properties<ReviewState>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<ReviewRating>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<QuizQuestionType>().HaveConversion<string>().HaveMaxLength(20);
+        builder.Properties<WordForm>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     /// <summary>Fills CreatedAt (when not set, so seed data keeps its dates) and UpdatedAt in UTC.</summary>

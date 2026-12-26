@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: ghi tên dạng chữ, mã và font của dạng thứ hai
 // 2026-12-24: ghi MeaningVi khi nguồn có nghĩa, nguồn trống thì giữ giá trị trong DB
 // 2026-12-23: chèn theo thứ tự khóa cố định và thử lại khi trùng khóa hoặc deadlock (nhiều instance cùng khởi động)
 // 2026-12-23: tạo file
@@ -70,6 +71,10 @@ public class ReferenceDataLoader(AppDbContext db, ILogger<ReferenceDataLoader> l
             language.Direction = item.Direction;
             language.FontFamily = item.FontFamily;
             language.TtsLocale = item.TtsLocale;
+            language.TextName = item.TextName;
+            language.TextAltName = item.TextAltName;
+            language.TextAltLang = item.TextAltLang;
+            language.TextAltFontFamily = item.TextAltFontFamily;
         }
 
         foreach (var lists in data.WordLists.GroupBy(l => l.LanguageCode).OrderBy(g => g.Key, StringComparer.Ordinal))

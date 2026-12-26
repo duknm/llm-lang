@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thẻ có mã và font của dạng chữ thứ hai
 // 2026-12-24: thêm test bài bị xóa giữa chừng; đổi tên test bấm đúp
 // 2026-12-24: tạo file
 
@@ -100,6 +101,7 @@ public class LessonReviewTests
         var ofList = await DueAsync(db, FakeCurrentUser.Learner, wordListId: list.Id);
         Assert.Equal(7, ofList.Total);
         Assert.All(ofList.Cards, c => Assert.Equal((null, null, null, "zh-CN"), (c.CourseId, c.CourseTitle, c.Word.Example, c.Word.TtsLocale)));
+        Assert.All(ofList.Cards, c => Assert.Equal(("zh-Hant", "Noto TC"), (c.Word.TextAltLang, c.Word.TextAltFontFamily)));
         var ofCourse = await DueAsync(db, FakeCurrentUser.Learner, courseId: SeedIds.CppCourse);
         Assert.Equal(["b01", "b02", "a01"], ofCourse.Cards.Select(c => c.Word.Text));
         Assert.Equal(0, (await DueAsync(db, FakeCurrentUser.Learner, courseId: Guid.NewGuid())).Total);
@@ -227,7 +229,7 @@ public class LessonReviewTests
         var title = await db.Courses.Where(c => c.Id == SeedIds.CppCourse).Select(c => c.Title).SingleAsync();
         Assert.Equal((SeedIds.CppCourse, title), (card.CourseId, card.CourseTitle));
         Assert.Equal(
-            new ReviewWordResponse(card.Word.Id, "zh", "ltr", "Noto", "zh-CN", "a01", null, "r1", "nghĩa 1", card.Word.MeaningsEn, "ví dụ 1"),
+            new ReviewWordResponse(card.Word.Id, "zh", "ltr", "Noto", "zh-CN", "a01", null, "zh-Hant", "Noto TC", "r1", "nghĩa 1", card.Word.MeaningsEn, "ví dụ 1"),
             card.Word);
         Assert.Empty(card.Word.MeaningsEn);
 

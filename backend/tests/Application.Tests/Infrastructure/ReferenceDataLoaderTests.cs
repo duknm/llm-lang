@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm test tên dạng chữ (điền vào ngôn ngữ đã có, không ghi lại, tiếng Anh trống)
 // 2026-12-24: ReviewCard.Word có thể null
 // 2026-12-24: thêm test MeaningVi (đủ 294 nghĩa, điền, cập nhật, giữ, không ghi lại, thẻ ôn giữ nguyên)
 // 2026-12-23: thêm test thứ tự chèn theo khóa và thử lại khi trùng khóa, deadlock
@@ -207,6 +208,32 @@ public class ReferenceDataLoaderTests
         Assert.Equal(294, await db.Words.CountAsync());
         Assert.False(await db.Words.AnyAsync(w => w.MeaningVi == null));
         Assert.StartsWith("alo", (await db.Words.SingleAsync(w => w.Text == "喂")).MeaningVi);
+
+        Assert.Equal(0, await LoadAndCountChangesAsync(db, data));
+    }
+
+    [Fact]
+    public async Task Load_FillsTheNamesOfTheWrittenForms_InALanguageLoadedBeforeTheyExisted_ThenWritesNothing()
+    {
+        await using var db = TestDb.CreateEmpty();
+        var data = ReferenceDataSet.ReadEmbedded();
+        await LoadAsync(db, data with
+        {
+            Languages = [.. data.Languages.Select(l => l with
+            {
+                TextName = null, TextAltName = null, TextAltLang = null, TextAltFontFamily = null,
+            })],
+        });
+        Assert.Equal(2, await db.Languages.CountAsync(l => l.TextName == null && l.TextAltName == null));
+
+        Assert.Equal(1, await LoadAndCountChangesAsync(db, data));
+
+        var chinese = await db.Languages.SingleAsync(l => l.Code == "zh");
+        Assert.Equal(("Giản thể", "Phồn thể", "zh-Hant"), (chinese.TextName, chinese.TextAltName, chinese.TextAltLang));
+        Assert.Contains("Noto Sans TC", chinese.TextAltFontFamily);
+        var english = await db.Languages.SingleAsync(l => l.Code == "en");
+        Assert.Equal((null, null, null, null),
+            (english.TextName, english.TextAltName, english.TextAltLang, english.TextAltFontFamily));
 
         Assert.Equal(0, await LoadAndCountChangesAsync(db, data));
     }

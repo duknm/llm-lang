@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: mỗi lần kiểm tra phiên có dấu nhận dạng riêng, chỉ lần mới nhất được dùng
+// 2026-12-26: thêm updateUser để nhận lựa chọn vừa lưu mà không xóa cache
 // 2026-12-24: theo kịp khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
 // 2026-12-23: chỉ đăng xuất khi API trả 401; lỗi khác giữ phiên và cho thử lại (sessionError)
 
@@ -29,6 +31,8 @@ interface AuthContextValue {
   register: (email: string, password: string, displayName: string) => Promise<User>;
   logout: () => void;
   refreshMe: () => Promise<void>;
+  /** Takes over a newer answer of the API about the user shown. Pages and their data stay as they are. */
+  updateUser: (next: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -52,13 +56,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const shownUser = useRef<User | null>(null);
   /** The token this tab works with. Another tab can replace the stored one at any time. */
   const sessionToken = useRef(getStoredToken());
-  const tokenBeingChecked = useRef<string | null>(null);
+  /** The newest check, while it runs. Compared as an object: two checks can be of the same token. */
+  const runningCheck = useRef<{ token: string } | null>(null);
 
   /** Starts a session with the stored token, or ends it with null. A check that is still running is dropped. */
   const changeSession = useCallback(
     (next: User | null) => {
       sessionToken.current = getStoredToken();
-      tokenBeingChecked.current = null;
+      runningCheck.current = null;
       shownUser.current = next;
       queryClient.clear();
       setUser(next);
@@ -81,9 +86,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       return;
     }
-    if (tokenBeingChecked.current === token) return;
+    if (runningCheck.current?.token === token) return;
 
-    tokenBeingChecked.current = token;
+    const check = { token };
+    runningCheck.current = check;
     setIsLoading(true);
     let me: User | null = null;
     let failure: unknown;
@@ -93,9 +99,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       failure = error;
     }
 
-    // The answer can take minutes. By then a login, a logout, a 401 or a check of a newer token has taken over.
-    if (tokenBeingChecked.current !== token) return;
-    tokenBeingChecked.current = null;
+    // The answer can take minutes. By then a login, a logout, a 401 or a newer check has taken over.
+    if (runningCheck.current !== check) return;
+    runningCheck.current = null;
     // Replaced by another tab, whose event is still on its way. Only a new token leads here, so this ends.
     if (getStoredToken() !== token) return refreshMe();
 
@@ -111,6 +117,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // What failed together with the session check works again now.
     void queryClient.refetchQueries({ type: 'active', predicate: (query) => query.state.status === 'error' });
   }, [changeSession, queryClient]);
+
+  const updateUser = useCallback(
+    (next: User) => {
+      // The answer may come after someone else has logged in.
+      if (shownUser.current?.id !== next.id) return;
+      shownUser.current = next;
+      setUser(next);
+      if (!runningCheck.current) return;
+      // A check sent before this change could still answer with what was there before it: drop it and ask again.
+      runningCheck.current = null;
+      void refreshMe();
+    },
+    [refreshMe]
+  );
 
   useEffect(() => {
     void refreshMe();
@@ -150,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, sessionError, login, register, logout, refreshMe }}>
+    <AuthContext.Provider value={{ user, isLoading, sessionError, login, register, logout, refreshMe, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
