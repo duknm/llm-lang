@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: dùng LanguageResponse.From
 // 2026-12-23: chấm lại câu trả lời để nhận ra đáp án bị sửa đúng lúc người học nộp bài
 // 2026-12-23: tạo file
 
@@ -189,9 +190,7 @@ public class CourseProgressService(IAppDbContext db, ICurrentUser user)
             .Where(c => c.Id == id)
             .Select(c => new CourseInfo(
                 c.Id, c.OwnerId, c.Title,
-                c.Language == null ? null : new LanguageResponse(
-                    c.Language.Code, c.Language.Name, c.Language.NativeName,
-                    c.Language.Direction, c.Language.FontFamily, c.Language.TtsLocale)))
+                c.Language == null ? null : LanguageResponse.From(c.Language)))
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.CourseNotFound);
         user.EnsureCanEdit(course.OwnerId);
         return course;

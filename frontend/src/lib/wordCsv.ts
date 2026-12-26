@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: nhận tên cột "Từ (Giản thể)"
 // 2026-12-23: chọn được dấu phân cách và dòng tiêu đề; giữ ngoặc kép không bọc cả ô; thêm tên cột
 // 2026-12-23: tạo file
 
@@ -23,7 +24,7 @@ const COLUMN_LABELS: Record<Column, string> = {
 
 /** Header names after `slugify`, which drops case, accents and punctuation. */
 const HEADER_NAMES: Record<Column, string[]> = {
-  text: ['tu', 'tu-vung', 'chu', 'chu-han', 'han-tu', 'tieng-trung', 'gian-the', 'word', 'text', 'term', 'vocabulary', 'simplified'],
+  text: ['tu', 'tu-vung', 'chu', 'chu-han', 'han-tu', 'tieng-trung', 'gian-the', 'tu-gian-the', 'word', 'text', 'term', 'vocabulary', 'simplified'],
   reading: ['phien-am', 'cach-doc', 'pinyin', 'ipa', 'reading', 'pronunciation'],
   meaningVi: ['nghia', 'nghia-tieng-viet', 'nghia-cua-tu', 'y-nghia', 'dich-nghia', 'tieng-viet', 'meaning', 'meaning-vi', 'meaningvi', 'vietnamese', 'definition', 'translation'],
   example: ['vi-du', 'cau-vi-du', 'example', 'sentence', 'example-sentence'],

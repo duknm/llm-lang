@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: LanguageItem thêm tên dạng chữ, mã và font của dạng thứ hai
 // 2026-12-24: WordItem thêm MeaningVi
 // 2026-12-23: tạo file
 
@@ -15,7 +16,8 @@ public record ReferenceDataSet(
     private const string LanguagesResource = ResourcePrefix + "languages.json";
 
     public record LanguageItem(
-        string Code, string Name, string NativeName, string Direction, string FontFamily, string TtsLocale, bool IsActive);
+        string Code, string Name, string NativeName, string Direction, string FontFamily, string TtsLocale, bool IsActive,
+        string? TextName = null, string? TextAltName = null, string? TextAltLang = null, string? TextAltFontFamily = null);
 
     public record WordListItem(
         string Code, string LanguageCode, string Name, string Description, int OrderIndex, IReadOnlyList<WordItem> Words);

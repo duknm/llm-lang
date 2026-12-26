@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; ô dạng thứ hai có lang và font riêng
 // 2026-12-24: gửi lại id của từ; hỏi trước khi lưu nếu có từ bị xóa, vì thẻ ôn của người học sẽ mất
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
 // 2026-12-24: màu theo vai trò, câu báo lỗi có icon
@@ -15,6 +16,7 @@ import { Button, Input, Modal } from '@/components/ui/primitives';
 import { WordImportPanel } from '@/components/WordImportPanel';
 import { cleanText, matchSavedWords, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
+import { textAltLanguage, wordFormNames } from '@/lib/wordForms';
 import type { Language, LessonWord, ManageLessonWord, ManageLessonWords } from '@/types/api';
 
 const saveKey = (lessonId: string) => ['save-lesson-words', lessonId];
@@ -31,6 +33,13 @@ const COLUMNS: { column: Column; label: string; isRequired?: boolean; isForeign?
   { column: 'example', label: 'Ví dụ', isForeign: true },
   { column: 'textAlt', label: 'Dạng chữ thứ hai', isForeign: true },
 ];
+
+/** Names the form each column is for, so that authors do not swap them. Other languages keep the general labels. */
+function columnLabel(column: Column, label: string, language: Language | undefined): string {
+  const names = wordFormNames(language);
+  if (!names) return label;
+  return column === 'text' ? `${label} (${names.text})` : column === 'textAlt' ? names.textAlt : label;
+}
 
 const toRow = (word: ManageLessonWord, key: number): WordRow => ({
   key,
@@ -86,8 +95,10 @@ const WordRowEditor = memo(function WordRowEditor({
       {COLUMNS.map(({ column, label, isRequired, isForeign }) => (
         <td key={column} className="p-1">
           <Input
-            {...(isForeign ? languageTextProps(language) : {})}
-            aria-label={`Dòng ${number}: ${label}`}
+            {...(isForeign
+              ? languageTextProps(column === 'textAlt' && language ? textAltLanguage(language) : language)
+              : {})}
+            aria-label={`Dòng ${number}: ${columnLabel(column, label, language)}`}
             required={isRequired}
             maxLength={WORD_LIMITS[column]}
             value={row[column]}
@@ -218,7 +229,7 @@ function WordsForm({
                   </th>
                   {COLUMNS.map(({ column, label, isRequired }) => (
                     <th key={column} scope="col" className="px-1 font-semibold">
-                      {label}
+                      {columnLabel(column, label, language)}
                       {isRequired && ' *'}
                     </th>
                   ))}

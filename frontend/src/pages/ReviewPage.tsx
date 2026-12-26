@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thẻ hiện dạng chữ người học chọn; dạng thứ hai có lang và font riêng
 // 2026-12-24: mỗi lần vào phiên ôn đều tải thẻ mới, mất mạng thì báo lỗi; câu báo thẻ không còn tách theo nguồn đang ôn
 // 2026-12-24: thêm mục Từ trong khóa học, ví dụ và nút nghe ở mặt sau thẻ; thẻ không còn thì tải lại
 // 2026-12-24: dòng ghi công nói rõ dữ liệu CC-CEDICT đã chỉnh sửa, thêm link chi tiết nguồn
@@ -24,7 +25,8 @@ import { formatInterval, getScheduler, previewReviews, RATINGS } from '@/lib/fsr
 import type { Scheduler } from '@/lib/fsrs';
 import { speak, useVoice } from '@/lib/speech';
 import { cn, languageTextProps, localDay } from '@/lib/utils';
-import type { DueCards, ReviewCard, ReviewRating, ReviewWord, StartWordListResult, WordList } from '@/types/api';
+import { shownForms, textAltLanguage } from '@/lib/wordForms';
+import type { DueCards, ReviewCard, ReviewRating, ReviewWord, StartWordListResult, WordForm, WordList } from '@/types/api';
 
 /** Learning cards due this soon are shown right away instead of making the learner wait. */
 const LEARN_AHEAD_MS = 20 * 60_000;
@@ -113,7 +115,16 @@ class CardErrorBoundary extends Component<{ onRetry: () => void; children: React
 }
 
 /** The reading with a button that reads the word aloud. An older API sends no `ttsLocale`: then there is no button. */
-function ReadingLine({ word, voice }: { word: ReviewWord; voice: SpeechSynthesisVoice | null | undefined }) {
+function ReadingLine({
+  word,
+  shownText,
+  voice,
+}: {
+  word: ReviewWord;
+  /** The word as the learner sees it. The voice always reads `word.text`. */
+  shownText: string;
+  voice: SpeechSynthesisVoice | null | undefined;
+}) {
   const [failed, setFailed] = useState(false);
   const canListen = Boolean(word.ttsLocale) && voice !== null && !failed;
 
@@ -128,7 +139,7 @@ function ReadingLine({ word, voice }: { word: ReviewWord; voice: SpeechSynthesis
             type="button"
             variant="ghost"
             className="h-11 w-11 shrink-0 px-0"
-            aria-label={`Nghe ${word.text}`}
+            aria-label={`Nghe ${shownText}`}
             disabled={!voice}
             onClick={() => voice && speak(word.text, voice, () => setFailed(true))}
           >
@@ -150,18 +161,21 @@ function ReadingLine({ word, voice }: { word: ReviewWord; voice: SpeechSynthesis
 /** Mounted again for every card, which also stops the voice of the previous one (see `useVoice`). */
 function Flashcard({
   card,
+  wordForm,
   scheduler,
   isSaving,
   onRate,
 }: {
   card: ReviewCard;
+  wordForm: WordForm | undefined;
   scheduler: Scheduler;
   isSaving: boolean;
   onRate: (rating: ReviewRating) => void;
 }) {
   const [flippedAt, setFlippedAt] = useState<Date | null>(null);
   const { word } = card;
-  const wordProps = { lang: word.languageCode, dir: word.direction, style: { fontFamily: word.fontFamily } };
+  const language = { ...word, code: word.languageCode };
+  const forms = shownForms(word, wordForm);
   // Asked for before flipping, so the button is ready by then.
   const voice = useVoice(word.ttsLocale);
   // Computed once per flip, so nothing that happens while saving can take the card away.
@@ -169,17 +183,27 @@ function Flashcard({
 
   return (
     <Card className="p-6 sm:p-10 text-center space-y-6">
-      <div {...wordProps} className="space-y-2 text-ink">
-        <p className="text-6xl font-semibold break-words">{word.text}</p>
-        {word.textAlt && word.textAlt !== word.text && (
-          <p className="text-3xl text-ink-muted break-words">{word.textAlt}</p>
-        )}
+      <div className="space-y-2 text-ink">
+        {forms.map(({ text, isAlt }, position) => {
+          const { code, direction, fontFamily } = isAlt ? textAltLanguage(language) : language;
+          return (
+            <p
+              key={position}
+              lang={code}
+              dir={direction}
+              style={{ fontFamily }}
+              className={cn('break-words', position === 0 ? 'text-6xl font-semibold' : 'text-3xl text-ink-muted')}
+            >
+              {text}
+            </p>
+          );
+        })}
       </div>
 
       {previews ? (
         <>
           <div className="space-y-3 border-t border-line pt-6">
-            <ReadingLine word={word} voice={voice} />
+            <ReadingLine word={word} shownText={forms[0].text} voice={voice} />
             {word.meaningVi ? (
               <p className="text-lg text-ink">{word.meaningVi}</p>
             ) : (
@@ -190,10 +214,7 @@ function Flashcard({
               </ul>
             )}
             {word.example && (
-              <p
-                {...languageTextProps({ code: word.languageCode, direction: word.direction, fontFamily: word.fontFamily })}
-                className="text-ink-soft [overflow-wrap:anywhere]"
-              >
+              <p {...languageTextProps(language)} className="text-ink-soft [overflow-wrap:anywhere]">
                 {word.example}
               </p>
             )}
@@ -320,6 +341,7 @@ function ReviewSession({ source, notice, onBack }: { source: ReviewSource; notic
         <CardErrorBoundary key={`${card.id}-${card.reps}`} onRetry={() => void reloadCards()}>
           <Flashcard
             card={card}
+            wordForm={user?.wordForms?.[card.word.languageCode]}
             scheduler={scheduler.data}
             isSaving={submit.isPending}
             onRate={(rating) => submit.mutate({ card, rating, scheduler: scheduler.data })}

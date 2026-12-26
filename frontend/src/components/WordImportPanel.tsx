@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; dạng thứ hai có lang và font riêng
 // 2026-12-24: màu theo vai trò; dùng StatusText chung, mọi câu báo có icon
 // 2026-12-23: chọn được dấu phân cách và dòng tiêu đề; nút xóa nội dung; file lỗi không làm mất nội dung, file chọn sau thắng
 // 2026-12-23: tạo file
@@ -9,6 +10,7 @@ import { StatusText } from '@/components/StatusText';
 import { Button, Select, Textarea } from '@/components/ui/primitives';
 import { MAX_WORDS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
+import { textAltLanguage, wordFormNames } from '@/lib/wordForms';
 import { decodeCsv, MAX_CSV_BYTES, parseWords, SAMPLE_CSV, skipRepeated } from '@/lib/wordCsv';
 import type { Delimiter, ReadOptions } from '@/lib/wordCsv';
 import type { Language, LessonWord } from '@/types/api';
@@ -54,6 +56,8 @@ export function WordImportPanel({
   const parsed = useMemo(() => parseWords(source, options), [source, options]);
   const { words, repeatedLines } = skipRepeated(parsed.rows, replace ? [] : existing);
   const total = words.length + (replace ? 0 : existing.length);
+
+  const names = wordFormNames(language);
 
   const isPending = isReadingFile || source.trim() !== '';
   useEffect(() => onPendingChange(isPending), [isPending, onPendingChange]);
@@ -127,7 +131,7 @@ export function WordImportPanel({
           {...languageTextProps(language)}
           rows={4}
           className="min-h-0 font-normal"
-          placeholder="Thứ tự cột: từ, phiên âm, nghĩa, ví dụ, dạng chữ thứ hai"
+          placeholder={`Thứ tự cột: ${names ? `từ (${names.text})` : 'từ'}, phiên âm, nghĩa, ví dụ, ${names?.textAlt ?? 'dạng chữ thứ hai'}`}
           value={source}
           onChange={(e) => {
             if (e.target.value.length > MAX_CSV_BYTES) setFileError('Nội dung dán quá lớn, tối đa 1 MB.');
@@ -206,7 +210,13 @@ export function WordImportPanel({
                 </caption>
                 <thead>
                   <tr>
-                    {['Từ', 'Phiên âm', 'Nghĩa', 'Ví dụ', 'Dạng thứ hai'].map((name) => (
+                    {[
+                      names ? `Từ (${names.text})` : 'Từ',
+                      'Phiên âm',
+                      'Nghĩa',
+                      'Ví dụ',
+                      names?.textAlt ?? 'Dạng thứ hai',
+                    ].map((name) => (
                       <th key={name} scope="col" className="py-1 pr-3 font-semibold">
                         {name}
                       </th>
@@ -216,11 +226,14 @@ export function WordImportPanel({
                 <tbody>
                   {words.slice(0, PREVIEW_ROWS).map((word, index) => (
                     <tr key={index} className="border-t border-line">
-                      {[word.text, word.reading, word.meaningVi, word.example, word.textAlt].map((value, column) => (
+                      {[word.text, word.reading, word.meaningVi, word.example].map((value, column) => (
                         <td key={column} {...languageTextProps(language)} className="py-1 pr-3">
                           {value}
                         </td>
                       ))}
+                      <td {...languageTextProps(language && textAltLanguage(language))} className="py-1 pr-3">
+                        {word.textAlt}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

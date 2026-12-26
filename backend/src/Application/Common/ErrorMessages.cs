@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm thông báo chọn dạng chữ
 // 2026-12-25: thêm thông báo mã mời
 // 2026-12-24: thêm thông báo không tìm thấy chương, chuyển bài sang khóa khác
 // 2026-12-24: thêm thông báo từ lạ khi lưu từ của bài, khóa chưa có ngôn ngữ khi thêm vào Ôn tập
@@ -42,6 +43,10 @@ public static class ErrorMessages
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
 
     public const string LanguageNotFound = "Ngôn ngữ của khóa học không tồn tại.";
+
+    public const string WordFormLanguageNotFound = "Không tìm thấy ngôn ngữ này.";
+    public const string WordFormUnavailable = "Ngôn ngữ này chỉ có một dạng chữ nên không có lựa chọn.";
+    public const string WordFormInvalid = "Dạng chữ đã chọn không hợp lệ.";
 
     public const string LessonRequiresQuiz = "Bài học này có quiz. Bạn cần làm đạt quiz để hoàn thành bài.";
     public const string QuizNotFound = "Bài học này chưa có quiz.";

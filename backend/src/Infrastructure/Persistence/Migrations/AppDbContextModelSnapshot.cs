@@ -249,6 +249,26 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("native_name");
 
+                    b.Property<string>("TextAltFontFamily")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text_alt_font_family");
+
+                    b.Property<string>("TextAltLang")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("text_alt_lang");
+
+                    b.Property<string>("TextAltName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("text_alt_name");
+
+                    b.Property<string>("TextName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("text_name");
+
                     b.Property<string>("TtsLocale")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -890,6 +910,48 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.UserWordForm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("form");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("language_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_word_forms");
+
+                    b.HasIndex("LanguageId")
+                        .HasDatabaseName("ix_user_word_forms_language_id");
+
+                    b.HasIndex("UserId", "LanguageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_word_forms_user_id_language_id");
+
+                    b.ToTable("user_word_forms", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Word", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1254,6 +1316,27 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_review_logs_review_cards_review_card_id");
 
                     b.Navigation("ReviewCard");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.UserWordForm", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Language", "Language")
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_word_forms_languages_language_id");
+
+                    b.HasOne("Llm.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_word_forms_users_user_id");
+
+                    b.Navigation("Language");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Word", b =>

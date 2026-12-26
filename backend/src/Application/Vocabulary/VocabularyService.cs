@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: dùng LanguageResponse.From
 // 2026-12-23: tạo file
 
 using Llm.Application.Abstractions;
@@ -17,7 +18,7 @@ public class VocabularyService(IAppDbContext db, ICurrentUser currentUser, TimeP
         await db.Languages.AsNoTracking()
             .Where(l => l.IsActive)
             .OrderBy(l => l.Name)
-            .Select(l => new LanguageResponse(l.Code, l.Name, l.NativeName, l.Direction, l.FontFamily, l.TtsLocale))
+            .Select(l => LanguageResponse.From(l))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<WordListResponse>> GetWordListsAsync(WordListQuery query, CancellationToken ct)

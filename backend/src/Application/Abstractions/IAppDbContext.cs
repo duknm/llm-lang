@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm DbSet UserWordForms
 // 2026-12-23: thêm DbSet từ của bài học
 // 2026-12-23: thêm DbSet quiz
 // 2026-12-23: thêm DbSet từ vựng và ôn tập
@@ -30,6 +31,7 @@ public interface IAppDbContext
     DbSet<QuizQuestion> QuizQuestions { get; }
     DbSet<QuizAttempt> QuizAttempts { get; }
     DbSet<QuizAttemptAnswer> QuizAttemptAnswers { get; }
+    DbSet<UserWordForm> UserWordForms { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

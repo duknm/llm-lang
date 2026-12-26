@@ -80,7 +80,7 @@ Application/
 ├── Dashboard/           # ManageStatsService
 ├── Vocabulary/          # VocabularyService: ngôn ngữ, bộ từ
 ├── Reviews/             # ReviewService: thẻ ôn tập (từ chung và từ của bài), LocalDay
-├── Users/               # UserProfileService
+├── Users/               # UserProfileService: hồ sơ, lựa chọn dạng chữ
 └── DependencyInjection.cs
 ```
 
@@ -122,7 +122,7 @@ public abstract class Entity
 - `AppDbContext.SaveChangesAsync` tự điền `CreatedAt` / `UpdatedAt` theo UTC. Không gán tay trong service.
 - Không xóa mềm (soft delete) trong MVP. Dự án cũ có `deleted`, `deleted_by`; ở đây chưa cần.
 - Cấu hình EF mỗi entity một file `IEntityTypeConfiguration<T>` trong `Infrastructure/Persistence/Configurations/`, giống `*_configuration.cs` của dự án cũ.
-- Index bắt buộc: unique `Users.Email`, `Courses.Slug`, `Courses.InviteCode` (kèm CHECK `ck_courses_private_has_code`: khóa Riêng tư phải có mã); unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `ReviewCards(UserId, WordId)`, `ReviewCards(UserId, LessonWordId)` (kèm CHECK `ck_review_cards_one_word`: đúng một trong hai cột có giá trị); unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`, `LessonWordSets.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
+- Index bắt buộc: unique `Users.Email`, `Courses.Slug`, `Courses.InviteCode` (kèm CHECK `ck_courses_private_has_code`: khóa Riêng tư phải có mã); unique `LessonProgress(UserId, LessonId)` và `Enrollments(UserId, CourseId)`, `UserWordForms(UserId, LanguageId)`, `ReviewCards(UserId, WordId)`, `ReviewCards(UserId, LessonWordId)` (kèm CHECK `ck_review_cards_one_word`: đúng một trong hai cột có giá trị); unique `Languages.Code`, `WordLists.Code`; unique `Quizzes.LessonId`, `LessonWordSets.LessonId`; unique `Words(LanguageId, Text, Reading, TextAlt)` với `NULLS NOT DISTINCT`.
 
 ### 3.5 API
 
@@ -219,6 +219,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 
 - Thêm bộ từ: thêm một file JSON cùng dạng `hsk3-2026-1.json`, không sửa code. Ghi nguồn và giấy phép vào `ATTRIBUTION.md`. **Mọi file JSON trong thư mục này đều bị coi là bộ từ** (trừ `languages.json`), nên file soạn nghĩa nằm ở `scripts/`.
 - Sửa nghĩa tiếng Việt: sửa `scripts/hsk3-2026-1.vi.tsv` rồi chạy `node scripts/build-hsk-word-list.mjs`.
+- Ngôn ngữ có hai dạng chữ: điền `textName`, `textAltName`, `textAltLang`, `textAltFontFamily` trong `languages.json`, không sửa code. Điền đủ hai tên thì khung "Dạng chữ" trong hồ sơ tự hiện. Muốn nhập CSV nhận tên cột riêng của ngôn ngữ đó (vd "Từ (Giản thể)") thì thêm tên vào `HEADER_NAMES` trong `frontend/src/lib/wordCsv.ts`.
 - Loader không xóa dòng và không ghi đè `Language.IsActive`. `MeaningVi` thì ghi đè khi file có nghĩa, giữ giá trị trong DB khi file không có; nhiều bộ chung một từ thì lấy nghĩa đầu tiên theo thứ tự mã bộ từ. Đổi `Text`, `Reading` hay `TextAlt` trong file tạo ra `Word` **mới**; từ cũ và thẻ của nó vẫn còn, nên cần migration dữ liệu.
 
 ### 3.10 Cấu hình và bí mật

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: thêm ca tiêu đề chép theo nhãn cột có tên dạng chữ
 // 2026-12-23: thêm ca chọn cách đọc, ngoặc kép không bọc cả ô, tên cột mới, ký tự ẩn
 // 2026-12-23: tạo file
 
@@ -58,6 +59,10 @@ describe('parseWords', () => {
     ['English', 'Meaning;Notes;WORD;Traditional;Pinyin;Example'],
   ])('finds columns by %s header names', (_, header) => {
     expect(wordsOf(`${header}\nhọc;x;学;學;xué;我学`)).toEqual([word('学', 'xué', 'học', '我学', '學')]);
+  });
+
+  it('finds columns by the labels shown for a language with two written forms', () => {
+    expect(wordsOf('Từ (Giản thể),Phiên âm,Nghĩa,Ví dụ,Phồn thể\n学,xué,học,我学,學')).toEqual([word('学', 'xué', 'học', '我学', '學')]);
   });
 
   it('does not take a word that looks like a column name for a header', () => {

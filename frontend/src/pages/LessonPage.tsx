@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-26: bảng từ theo dạng chữ chọn trong hồ sơ
 // 2026-12-24: thêm khung đưa từ của bài vào Ôn tập
 // 2026-12-24: khung mục lục chừa chỗ cho viền focus
 // 2026-12-24: màu theo vai trò, thông báo có icon
@@ -37,12 +38,14 @@ import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QuizSection } from '@/components/QuizSection';
 import { StatusText } from '@/components/StatusText';
 import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
 import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
 
 export function LessonPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [completionNotice, setCompletionNotice] = useState<string | null>(null);
   const quizHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -354,7 +357,12 @@ export function LessonPage() {
 
             {lesson.words.length > 0 && (
               <>
-                <LessonWordTable key={`words-${lesson.id}`} words={lesson.words} language={lesson.language} />
+                <LessonWordTable
+                  key={`words-${lesson.id}`}
+                  words={lesson.words}
+                  language={lesson.language}
+                  wordForm={lesson.language ? user?.wordForms?.[lesson.language.code] : undefined}
+                />
                 <LessonReviewPanel key={`reviews-${lesson.id}`} lessonId={lesson.id} hasLanguage={lesson.language !== null} />
               </>
             )}
