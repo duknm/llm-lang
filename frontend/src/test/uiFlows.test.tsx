@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: theo tên nút mới của trang bài học và khóa học; Learner không có link tới /manage thay vì không có chữ
 // 2026-12-23: bài học có language, words
 // 2026-12-23: thêm languageCode, track, quiz vào dữ liệu mẫu
 // 2026-12-23: thêm ca trang đăng nhập hiện thông báo 429
@@ -159,7 +160,8 @@ describe('UI flows with a fake API', () => {
     render(<App />);
 
     expect(await screen.findByText(/Không có quyền truy cập \(403\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Quản lý nội dung/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Khóa học' }).length).toBeGreaterThan(0);
+    expect(document.querySelector('a[href^="/manage"], a[href^="/admin"]')).toBeNull();
     expect(calls.some((c) => c.path.startsWith('/api/manage'))).toBe(false);
   });
 
@@ -183,7 +185,7 @@ describe('UI flows with a fake API', () => {
     render(<App />);
 
     await screen.findByRole('heading', { level: 1, name: 'Bài 1: Thanh điệu' });
-    await user.click(screen.getByRole('button', { name: 'Hoàn thành & Qua bài tiếp' }));
+    await user.click(screen.getByRole('button', { name: /^Đã học, bài sau/ }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bài 2: Vận mẫu' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/lessons/c-lesson-l-2');
@@ -230,14 +232,14 @@ describe('UI flows with a fake API', () => {
     const { container } = render(<App />);
 
     const enrollBtn = await screen.findByRole('button', { name: /Đăng ký khóa học/i });
-    expect(screen.queryByRole('button', { name: /Bắt đầu học ngay/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Cần đăng ký/i }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: /Bắt đầu học/i })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Cần đăng ký')).toHaveLength(2);
     expect(container.querySelector('a[href^="/lessons/"]')).toBeNull();
 
     await user.click(enrollBtn);
 
-    expect(await screen.findByRole('button', { name: /Bắt đầu học ngay/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Cần đăng ký/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Bắt đầu học: Bài 1: Thanh điệu' })).toBeInTheDocument();
+    expect(screen.queryByText('Cần đăng ký')).not.toBeInTheDocument();
     await waitFor(() => expect(container.querySelector('a[href^="/lessons/"]')).not.toBeNull());
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/courses/khoa-ghi-danh/enroll')).toBe(true);
   });

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nguồn thẻ ôn lấy từ useReviewSources dùng chung với trang chủ; nút ở danh sách nguồn cao ít nhất 44px trên điện thoại
 // 2026-12-26: thẻ hiện dạng chữ người học chọn; dạng thứ hai có lang và font riêng
 // 2026-12-24: mỗi lần vào phiên ôn đều tải thẻ mới, mất mạng thì báo lỗi; câu báo thẻ không còn tách theo nguồn đang ôn
 // 2026-12-24: thêm mục Từ trong khóa học, ví dụ và nút nghe ở mặt sau thẻ; thẻ không còn thì tải lại
@@ -23,6 +24,7 @@ import { Button, Card } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { formatInterval, getScheduler, previewReviews, RATINGS } from '@/lib/fsrs';
 import type { Scheduler } from '@/lib/fsrs';
+import { useReviewSources } from '@/lib/reviewSources';
 import { speak, useVoice } from '@/lib/speech';
 import { cn, languageTextProps, localDay } from '@/lib/utils';
 import { shownForms, textAltLanguage } from '@/lib/wordForms';
@@ -372,19 +374,8 @@ export function ReviewPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<{ source: ReviewSource; notice: string | null } | null>(null);
-  const day = localDay(new Date());
-
-  const lists = useQuery({
-    queryKey: ['word-lists', user?.id, day.start.toISOString()],
-    queryFn: () => apiClient.getWordLists(day.end),
-  });
+  const { lists, courses } = useReviewSources(user?.id);
   const shownLists = shownData(lists);
-
-  const courses = useQuery({
-    queryKey: ['review-courses', user?.id, day.start.toISOString()],
-    queryFn: () => apiClient.getReviewCourses(day.end),
-    refetchOnMount: 'always',
-  });
   const shownCourses = shownData(courses);
 
   const open = (source: ReviewSource, notice: string | null = null) => setSelected({ source, notice });
@@ -433,10 +424,11 @@ export function ReviewPage() {
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
                 {list.dueCount > 0 && (
-                  <Button onClick={() => open(listSource(list))}>Ôn ngay</Button>
+                  <Button className="h-11 md:h-9" onClick={() => open(listSource(list))}>Ôn ngay</Button>
                 )}
                 {list.startedCount < list.wordCount && (
                   <Button
+                    className="h-11 md:h-9"
                     variant={list.dueCount > 0 ? 'outline' : 'primary'}
                     disabled={start.isPending}
                     onClick={() => start.mutate(list)}
@@ -469,7 +461,7 @@ export function ReviewPage() {
                   </div>
                   {course.dueCount > 0 && (
                     <Button
-                      className="shrink-0"
+                      className="h-11 shrink-0 md:h-9"
                       onClick={() => open({ name: course.title, filter: { courseId: course.courseId } })}
                     >
                       Ôn ngay

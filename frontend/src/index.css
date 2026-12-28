@@ -1,4 +1,6 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-28: ẩn con mắt có sẵn của Edge trong ô mật khẩu
+   2026-12-28: thêm --bottom-bar-height; chừa lề hai bên cho máy có tai thỏ khi xoay ngang
    2026-12-24: chừa chỗ cho header khi cuộn tới phần tử; trình duyệt không có :has() vẫn còn viền focus
    2026-12-24: màu theo vai trò, color-scheme theo nền, viền focus chung
    2026-12-23: thêm --notice-height
@@ -12,6 +14,8 @@
   /* Height of SlowRequestNotice while it shows. Whatever sticks to the top of the screen starts below it. */
   :root {
     --notice-height: 0px;
+    /* Height of the BottomBar on the page, if any. */
+    --bottom-bar-height: 0px;
     /* Scrollbars, select lists and other parts drawn by the browser. */
     color-scheme: light;
     accent-color: theme('colors.accent-text');
@@ -29,9 +33,20 @@
     @apply outline outline-2 outline-offset-2 outline-accent-text;
   }
 
-  /* Tab and Shift+Tab stop clear of the sticky header (4rem) and the window edge, with room for the ring. */
+  /* Edge draws an eye of its own in a password field, next to the one of PasswordInput. */
+  ::-ms-reveal {
+    display: none;
+  }
+
+  /* Tab and Shift+Tab stop clear of the sticky header (4rem) and the bottom bar or window edge, with room for the ring. */
   html {
-    scroll-padding: calc(4.5rem + var(--notice-height)) 0 0.5rem;
+    scroll-padding: calc(4.5rem + var(--notice-height)) 0 calc(0.5rem + var(--bottom-bar-height));
+  }
+
+  /* The page covers the whole screen (viewport-fit=cover): keep it clear of a notch when the phone lies on its side. */
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
   /* Content taller than its scroll box would hide most of its ring: draw the ring on the box instead. */

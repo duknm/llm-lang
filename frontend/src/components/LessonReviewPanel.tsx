@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-24: tạo file
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -71,7 +72,7 @@ export function LessonReviewPanel({ lessonId, hasLanguage }: { lessonId: string;
                 Mở trang Ôn tập
               </Link>
             )}
-            <Button disabled={!canAdd || add.isPending} onClick={() => add.mutate()}>
+            <Button className="h-11 md:h-9" disabled={!canAdd || add.isPending} onClick={() => add.mutate()}>
               <Layers className="w-4 h-4" /> {add.isPending ? 'Đang thêm...' : 'Thêm vào Ôn tập'}
             </Button>
           </div>

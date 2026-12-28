@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: người đã đăng nhập thấy LearnerHome; trang giới thiệu chỉ còn cho khách
 // 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
 // 2026-12-24: hero có mèo mun trên trăng khuyết, màu theo vai trò; câu giới thiệu nói đúng cách tính tiến độ
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
@@ -7,17 +8,31 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen, KeyRound } from 'lucide-react';
-import { apiClient } from '@/api/client';
+import { apiClient, getStoredToken } from '@/api/client';
 import { Cat } from '@/components/Cat';
 import { EmptyCard } from '@/components/EmptyCard';
+import { LearnerHome } from '@/components/LearnerHome';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 
 export function HomePage() {
-  // Renders again when the user changes, so the courses and progress of the previous one are replaced.
-  useAuth();
+  const { user, isLoading } = useAuth();
+  // The key: nothing of one user stays on the page of the next.
+  if (user) return <LearnerHome key={user.id} user={user} />;
+  // Someone with a token is probably logged in: do not show the introduction first.
+  if (isLoading && getStoredToken()) {
+    return (
+      <p role="status" className="py-16 text-center text-sm text-ink-muted">
+        Đang tải trang chủ...
+      </p>
+    );
+  }
+  return <GuestHome />;
+}
+
+function GuestHome() {
   const query = useQuery({ queryKey: ['courses'], queryFn: () => apiClient.getCourses() });
   const courses = shownData(query);
 
@@ -61,7 +76,7 @@ export function HomePage() {
             <BookOpen className="w-5 h-5 text-accent-text" />
             Lộ trình khóa học nổi bật
           </h2>
-          <Link to="/courses" className="text-sm font-medium text-accent-text hover:underline">
+          <Link to="/courses" className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-accent-text hover:underline">
             Xem tất cả →
           </Link>
         </div>
@@ -102,7 +117,7 @@ export function HomePage() {
                     <ProgressBar value={course.progressPercent} />
                   </div>
                   <Link to={`/courses/${course.slug}`} className="block">
-                    <Button variant="secondary" className="w-full">
+                    <Button variant="secondary" className="h-11 w-full md:h-9">
                       Vào học ngay
                     </Button>
                   </Link>

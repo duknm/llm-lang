@@ -1,31 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: đo chiều cao bằng useHeightVariable dùng chung
 // 2026-12-24: màu theo vai trò, thêm mèo ngủ
 // 2026-12-23: tạo file
 
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { hasSlowRequest, subscribeToSlowRequests } from '@/api/client';
 import { Cat } from '@/components/Cat';
+import { useHeightVariable } from '@/lib/heightVariable';
 
 /** Says why nothing happens while the API wakes up. Above dialogs too; it pushes the page down instead of covering it. */
 export function SlowRequestNotice() {
   const isWaiting = useSyncExternalStore(subscribeToSlowRequests, hasSlowRequest);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const notice = ref.current;
-    if (!isWaiting || !notice) return;
-
-    // Measured, because the text takes two lines on a narrow screen or with a large font.
-    const root = document.documentElement;
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty('--notice-height', `${notice.getBoundingClientRect().height}px`)
-    );
-    observer.observe(notice);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--notice-height');
-    };
-  }, [isWaiting]);
+  const ref = useHeightVariable('--notice-height');
 
   // Always in the page, or screen readers miss the text when it appears.
   return (

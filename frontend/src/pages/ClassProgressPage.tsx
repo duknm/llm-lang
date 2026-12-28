@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: đổi cách sắp xếp không làm trang nhảy lên đầu
 // 2026-12-25: xóa người học gặp lỗi mà dòng đó đã biến mất thì đưa focus về tiêu đề danh sách
 // 2026-12-25: thêm nút Xóa khỏi lớp ở khóa Riêng tư
 // 2026-12-24: màu theo vai trò, cảnh báo có icon, mèo ở danh sách trống
@@ -136,7 +137,10 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
         {data && data.learners.length > 1 && (
           <label className="flex items-center gap-2 text-sm text-ink-soft">
             <span className="shrink-0">Sắp xếp</span>
-            <Select value={sort} onChange={(e) => setSearchParams({ sort: e.target.value }, { replace: true })}>
+            <Select
+              value={sort}
+              onChange={(e) => setSearchParams({ sort: e.target.value }, { replace: true, preventScrollReset: true })}
+            >
               {Object.entries(SORTS).map(([key, { label }]) => (
                 <option key={key} value={key}>
                   {label}

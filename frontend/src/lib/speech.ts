@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm stopSpeaking
 // 2026-12-23: tạo file
 
 import { useEffect, useState } from 'react';
@@ -47,6 +48,8 @@ export function useVoice(locale: string | undefined): SpeechSynthesisVoice | nul
 
   return voice;
 }
+
+export const stopSpeaking = (): void => synth()?.cancel();
 
 export function speak(text: string, voice: SpeechSynthesisVoice, onError: () => void): void {
   const speech = synth();

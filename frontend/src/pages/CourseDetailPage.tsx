@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: mục lục gập theo chương (CourseOutline); nút học tiếp kèm tên bài nằm ngay dưới tên khóa
 // 2026-12-25: thêm nhãn Riêng tư; đăng ký xong làm mới mọi cache của khóa học
 // 2026-12-24: lỗi đăng ký khóa có icon
 // 2026-12-24: màu theo vai trò; nhãn bản nháp có icon; câu báo không đăng ký được dễ hiểu hơn
@@ -12,23 +13,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BookOpen,
-  CheckCircle2,
-  Circle,
   EyeOff,
   Lock,
   PlayCircle,
   Sparkles,
   UserCheck,
-  Video,
 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, isAccessLost, isEndpointUnavailableError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { CourseOutline } from '@/components/CourseOutline';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
-import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { Button, Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { refreshCourseData } from '@/lib/courseCache';
-import { cn } from '@/lib/utils';
+import { canOpenLessons, findNextLesson, isFinished } from '@/lib/courseProgress';
 
 export function CourseDetailPage() {
   const { slug = '' } = useParams();
@@ -73,18 +72,17 @@ export function CourseDetailPage() {
     );
   }
 
-  const allLessons = course.chapters.flatMap((ch) => ch.lessons);
-  const currentTargetLesson = allLessons.find((l) => !l.isCompleted && !l.isLocked);
-  const nextLesson = currentTargetLesson || allLessons[0];
-  const isCourseFinished = allLessons.length > 0 && course.completedLessons === allLessons.length;
-  const canManageCourse = Boolean(user && (user.role === 'Admin' || user.id === course.ownerId));
-  const canAccessLessons = Boolean(user && (course.isEnrolled || canManageCourse));
+  const firstLesson = course.chapters.flatMap((ch) => ch.lessons)[0];
+  const isCourseFinished = isFinished(course);
+  const canAccessLessons = canOpenLessons(user, course);
+  const nextLesson = canAccessLessons ? findNextLesson(course) : undefined;
+  const targetLesson = nextLesson ?? firstLesson;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 space-y-4 sm:space-y-6 md:py-8">
       <Link
         to="/courses"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink"
       >
         <ArrowLeft className="w-4 h-4" />
         Tất cả khóa học
@@ -93,9 +91,10 @@ export function CourseDetailPage() {
       <QueryStatus query={query} loading="" fallback="Không tải được khóa học." />
 
       {/* Course Header */}
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex-1 min-w-0 space-y-3 max-w-2xl">
+      <Card className="p-4 sm:p-8">
+        {/* On a phone the progress and its button come right after the title. */}
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-3 md:self-end">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent-soft text-accent-text">
                 {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
@@ -121,14 +120,10 @@ export function CourseDetailPage() {
               )}
               <span className="text-xs text-ink-muted">Tác giả: {course.ownerName}</span>
             </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">{course.title}</h1>
-            <p className="text-sm sm:text-base text-ink-soft leading-relaxed">
-              {course.description}
-            </p>
+            <h1 className="break-words text-2xl sm:text-3xl font-extrabold text-ink">{course.title}</h1>
           </div>
 
-          <div className="w-full md:w-80 shrink-0 p-4 rounded-xl bg-page border border-line space-y-3">
+          <div className="p-4 rounded-xl bg-page border border-line space-y-3 md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
             <div className="flex items-center justify-between text-xs">
               <span className="text-ink-muted font-medium">Tiến độ của bạn</span>
               <span className="font-bold text-accent-text">
@@ -185,144 +180,45 @@ export function CourseDetailPage() {
                   </div>
                 )}
 
-                {nextLesson ? (
-                  <div className="space-y-1.5">
-                    <Button
-                      className="w-full"
-                      size="lg"
-                      onClick={() => navigate(`/lessons/${nextLesson.id}`)}
-                    >
-                      <PlayCircle className="w-4 h-4" />
+                {targetLesson ? (
+                  <Link
+                    to={`/lessons/${targetLesson.id}`}
+                    className={buttonClass('primary', 'lg', 'h-auto min-h-11 w-full py-2')}
+                  >
+                    <PlayCircle aria-hidden="true" className="w-4 h-4 shrink-0" />
+                    <span className="min-w-0 break-words">
                       {isCourseFinished
                         ? 'Ôn tập lại từ bài đầu'
-                        : course.completedLessons > 0
-                        ? 'Học tiếp bài đang dở'
-                        : 'Bắt đầu học ngay'}
-                    </Button>
-                    {currentTargetLesson && (
-                      <p className="text-[11px] text-center text-ink-muted line-clamp-1">
-                        Tiếp theo: <b>{currentTargetLesson.title}</b>
-                      </p>
-                    )}
-                  </div>
+                        : `${course.completedLessons > 0 ? 'Học tiếp' : 'Bắt đầu học'}: ${targetLesson.title}`}
+                    </span>
+                  </Link>
                 ) : (
                   <p className="text-xs text-center text-ink-muted">Khóa học đang cập nhật bài giảng</p>
                 )}
               </>
             )}
           </div>
+
+          <p className="min-w-0 break-words text-sm sm:text-base text-ink-soft leading-relaxed">{course.description}</p>
         </div>
       </Card>
 
       {/* Curriculum Table of Contents */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-bold text-ink flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-accent-text" />
+      <section aria-labelledby="outline-heading" className="space-y-4">
+        <h2 id="outline-heading" className="text-lg font-bold text-ink flex items-center gap-2">
+          <BookOpen aria-hidden="true" className="w-5 h-5 shrink-0 text-accent-text" />
           Nội dung khóa học ({course.chapterCount} chương · {course.lessonCount} bài học)
         </h2>
-
-        <div className="space-y-4">
-          {course.chapters.map((chapter) => (
-            <Card key={chapter.id} className="overflow-hidden">
-              <div className="px-5 py-3.5 bg-raised border-b border-line flex items-center justify-between">
-                <h3 className="font-semibold text-sm sm:text-base text-ink">{chapter.title}</h3>
-                <span className="text-xs text-ink-muted">{chapter.lessons.length} bài học</span>
-              </div>
-
-              <div className="divide-y divide-line">
-                {chapter.lessons.map((lesson) => {
-                  const requiresEnrollment = !canAccessLessons;
-                  const isCurrentUpNext = canAccessLessons && currentTargetLesson?.id === lesson.id;
-                  return (
-                    <div
-                      key={lesson.id}
-                      className={cn(
-                        'px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors',
-                        isCurrentUpNext
-                          ? 'bg-accent-soft'
-                          : 'hover:bg-raised'
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        {lesson.isCompleted ? (
-                          <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
-                        ) : requiresEnrollment ? (
-                          <Lock className="w-5 h-5 text-ink-muted shrink-0" />
-                        ) : lesson.isLocked ? (
-                          <Lock className="w-5 h-5 text-warning shrink-0" />
-                        ) : (
-                          <Circle
-                            className={cn(
-                              'w-5 h-5 shrink-0',
-                              isCurrentUpNext
-                                ? 'text-accent-text'
-                                : 'text-ink-muted'
-                            )}
-                          />
-                        )}
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {requiresEnrollment ? (
-                              <span className="text-sm font-medium text-ink-soft">
-                                {lesson.title}
-                              </span>
-                            ) : lesson.isLocked ? (
-                              <span className="text-sm font-medium text-ink-muted">
-                                {lesson.title} (Hoàn thành bài trước để mở khóa)
-                              </span>
-                            ) : (
-                              <Link
-                                to={`/lessons/${lesson.id}`}
-                                className="text-sm font-medium text-ink hover:text-accent-text"
-                              >
-                                {lesson.title}
-                              </Link>
-                            )}
-                            {isCurrentUpNext && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent text-on-accent">
-                                Đang học
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            {lesson.videoUrl && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
-                                <Video className="w-3 h-3" /> Video bài giảng
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        {requiresEnrollment ? (
-                          <Button variant="outline" size="sm" disabled>
-                            <Lock className="w-3.5 h-3.5" />
-                            {user ? 'Cần đăng ký' : 'Đăng nhập để học'}
-                          </Button>
-                        ) : lesson.isLocked ? (
-                          <Button variant="outline" size="sm" disabled>
-                            <Lock className="w-3.5 h-3.5" />
-                            Đang khóa
-                          </Button>
-                        ) : (
-                          <>
-                            <Link to={`/lessons/${lesson.id}`}>
-                              <Button variant={isCurrentUpNext ? 'primary' : 'secondary'} size="sm">
-                                {isCurrentUpNext ? 'Học tiếp' : 'Đọc bài'}
-                              </Button>
-                            </Link>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
+        {course.chapters.length > 0 && (
+          <Card className="overflow-hidden">
+            <CourseOutline
+              chapters={course.chapters}
+              nextLessonId={nextLesson?.id}
+              noAccessReason={canAccessLessons ? undefined : user ? 'Cần đăng ký' : 'Đăng nhập để học'}
+            />
+          </Card>
+        )}
+      </section>
     </div>
   );
 }

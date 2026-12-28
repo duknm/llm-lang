@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-26: thêm khung Dạng chữ
 // 2026-12-25: thêm nhãn Riêng tư
 // 2026-12-24: màu theo vai trò, mèo khi chưa có khóa; câu báo không thấy hồ sơ dễ hiểu hơn
@@ -132,7 +133,7 @@ export function ProfilePage() {
                   </span>
                   <Link
                     to={`/courses/${c.slug}`}
-                    className="font-semibold text-accent-text hover:underline"
+                    className="inline-flex min-h-11 items-center font-semibold text-accent-text hover:underline"
                   >
                     Học tiếp →
                   </Link>
