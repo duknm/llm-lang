@@ -68,6 +68,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Bài có quiz chỉ ghi tiến độ khi đạt quiz**, chấm ở backend. Gọi `/complete` cho bài đó trả 409.
 - **Mọi lần lưu quiz đều tăng `Quiz.Version`** (concurrency token), kể cả khi chỉ câu hỏi hay bài đọc thay đổi. Bỏ bước này thì hai tab cùng sửa sẽ ghi đè lên nhau.
 - **Mọi lần lưu danh sách từ đều tăng `LessonWordSet.Version`** (concurrency token). Không chuyển nó sang `Lesson`: khi đó lưu hoặc xóa bài học bình thường sẽ lỗi nếu có người vừa lưu từ.
+- **Nhập chương từ file phải khóa dòng khóa học trước khi đọc tên chương** (`IAppDbContext.LockCourseAsync`), và chỉ `SaveChanges` một lần. Bỏ khóa thì hai lần nhập cùng lúc đều không thấy nhau và tạo trùng chương. Test với EF InMemory không bắt được.
 - **`PUT` quiz không có `passages` nghĩa là giao diện cũ, không phải "xóa hết".** Quiz đang có bài đọc hoặc giới hạn thì trả 409. Giao diện mới luôn gửi `passages`, trừ khi API cũ không trả trường này.
 - **Khi lưu quiz, đọc bài đọc trước rồi mới đọc quiz.** Đọc ngược lại thì người khác lưu xen vào giữa, và lỗi hiện ra là 400 "bài đọc lạ" thay vì 409. Test với EF InMemory không bắt được.
 - **Hết giờ thì trình duyệt tự nộp đúng một lần, và không nộp bài chưa trả lời câu nào.** Bản nháp ghi "đã nộp" **trước khi** gửi: F5 sau đó chỉ hiện nút "Nộp lại", vì server có thể đã lưu mà mất phản hồi. Trước mỗi lần ghi hoặc nộp phải đọc lại nháp (`useQuizDraft`), vì tab khác có thể đang giữ bài.

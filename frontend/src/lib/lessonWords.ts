@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm cleanWord (chuyển từ LessonWordsEditor) để nhập chương từ file dùng chung
 // 2026-12-24: từ không có phiên âm không còn được ghép chỉ theo chữ; U+0085 là khoảng trắng; id null như không có id
 // 2026-12-24: thêm matchSavedWords: tìm từ đã lưu cho từng dòng, biết từ nào sẽ bị xóa
 // 2026-12-23: cleanText bỏ ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF)
@@ -24,6 +25,18 @@ export const WORD_LIMITS: Record<keyof LessonWord, number> = {
  */
 export function cleanText(text: string): string {
   return text.replace(/[\u200B\u2060\uFEFF]/g, '').normalize('NFC').replace(/[\s\u0085]+/g, ' ').trim();
+}
+
+/** The word as it is saved: what the editor sends, and what is read from a file. */
+export function cleanWord(word: { [Column in keyof LessonWord]?: string | null }): LessonWord {
+  const clean = (text?: string | null) => cleanText(text ?? '');
+  return {
+    text: clean(word.text),
+    textAlt: clean(word.textAlt) || null,
+    reading: clean(word.reading) || null,
+    meaningVi: clean(word.meaningVi),
+    example: clean(word.example) || null,
+  };
 }
 
 /** Two words with the same key count as repeated, like in the backend. */

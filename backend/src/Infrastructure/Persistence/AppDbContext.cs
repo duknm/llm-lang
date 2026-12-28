@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: LockCourseAsync đóng transaction khi khóa dòng bị lỗi
+// 2026-12-28: thêm LockCourseAsync
 // 2026-12-28: thêm DbSet bài đọc của quiz
 // 2026-12-26: thêm DbSet UserWordForms, lưu WordForm dạng chuỗi
 // 2026-12-25: lưu CourseVisibility dạng chuỗi
@@ -12,6 +14,7 @@ using Llm.Application.Abstractions;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Llm.Infrastructure.Persistence;
 
@@ -53,6 +56,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
         builder.Properties<ReviewRating>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<QuizQuestionType>().HaveConversion<string>().HaveMaxLength(20);
         builder.Properties<WordForm>().HaveConversion<string>().HaveMaxLength(20);
+    }
+
+    public async Task<IDbContextTransaction> LockCourseAsync(Guid courseId, CancellationToken ct)
+    {
+        var transaction = await Database.BeginTransactionAsync(ct);
+        // The in-memory database of the tests has no locks. NO KEY: enrolling must not wait, deleting the course must.
+        try
+        {
+            if (Database.IsRelational())
+                await Database.ExecuteSqlAsync($"SELECT 1 FROM courses WHERE id = {courseId} FOR NO KEY UPDATE", ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>Fills CreatedAt (when not set, so seed data keeps its dates) and UpdatedAt in UTC.</summary>

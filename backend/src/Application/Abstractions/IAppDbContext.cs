@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm LockCourseAsync
 // 2026-12-28: thêm DbSet bài đọc của quiz
 // 2026-12-26: thêm DbSet UserWordForms
 // 2026-12-23: thêm DbSet từ của bài học
@@ -9,6 +10,7 @@
 
 using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Llm.Application.Abstractions;
 
@@ -34,6 +36,13 @@ public interface IAppDbContext
     DbSet<QuizAttempt> QuizAttempts { get; }
     DbSet<QuizAttemptAnswer> QuizAttemptAnswers { get; }
     DbSet<UserWordForm> UserWordForms { get; }
+
+    /// <summary>
+    /// Starts a transaction that holds the row of the course until it ends, so that whoever else calls this for the same
+    /// course waits. Learners can still enroll meanwhile. The course may be gone by the time this returns.
+    /// Disposing the transaction without a commit undoes everything.
+    /// </summary>
+    Task<IDbContextTransaction> LockCourseAsync(Guid courseId, CancellationToken ct);
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

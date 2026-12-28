@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: chuyển MAX_QUESTIONS, MAX_PASSAGES sang lib/quizPassages
 // 2026-12-28: soạn bài đọc dùng chung, giới hạn thời gian, xem trước chữ gạch chân và in đậm
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
 // 2026-12-24: màu theo vai trò, câu báo lỗi có icon
@@ -18,7 +19,17 @@ import { QuizPassageEditor } from '@/components/QuizPassageEditor';
 import type { PassageDraft } from '@/components/QuizPassageEditor';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
-import { assignPassage, gatherPassages, groupByPassage, insertQuestion, movePassage, moveQuestion, questionRange } from '@/lib/quizPassages';
+import {
+  assignPassage,
+  gatherPassages,
+  groupByPassage,
+  insertQuestion,
+  MAX_PASSAGES,
+  MAX_QUESTIONS,
+  movePassage,
+  moveQuestion,
+  questionRange,
+} from '@/lib/quizPassages';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/types/api';
 
@@ -26,8 +37,6 @@ import type { Language, ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/
 const changeKey = (lessonId: string) => ['change-quiz', lessonId];
 
 const DEFAULT_PASS_PERCENT = 80;
-const MAX_QUESTIONS = 100;
-const MAX_PASSAGES = 20;
 const MAX_TIME_LIMIT = 300;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;

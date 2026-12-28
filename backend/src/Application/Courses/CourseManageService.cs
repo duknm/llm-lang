@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nhập chương, bài, từ và quiz từ file (ImportChaptersAsync)
 // 2026-12-25: xuất bản khóa vừa bị xóa thì trả 404
 // 2026-12-25: lưu Visibility, xem và đổi mã mời, xóa người học khỏi khóa; khóa bị xóa lúc đang lưu thì trả 404
 // 2026-12-24: không cho chuyển bài học sang khóa khác; xóa thứ người khác vừa xóa thì trả 404
@@ -14,6 +15,7 @@ using Llm.Application.Common.Exceptions;
 using Llm.Application.Courses.Dtos;
 using Llm.Application.Lessons;
 using Llm.Application.Lessons.Dtos;
+using Llm.Application.Quizzes;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -136,11 +138,69 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
             chapter = new Chapter { CourseId = request.CourseId };
             db.Chapters.Add(chapter);
         }
-        chapter.Title = request.Title.Trim();
-        chapter.OrderIndex = request.OrderIndex;
+        Fill(chapter, request.Title, request.OrderIndex);
         await db.SaveChangesAsync(ct);
         return chapter.Id;
     }
+
+    /// <summary>
+    /// Adds the chapters of a file at the end of the course, all or nothing. A title the course already has is a 409, so
+    /// importing again after a lost answer adds nothing twice.
+    /// </summary>
+    public async Task<ImportChaptersResponse> ImportChaptersAsync(Guid courseId, ImportChaptersRequest request, CancellationToken ct)
+    {
+        user.RequireEditor();
+        await FindCourseAsync(courseId, ct);
+
+        // Two imports at the same time: the second one waits here, then finds the chapters of the first.
+        await using var transaction = await db.LockCourseAsync(courseId, ct);
+        var stored = await db.Courses.Where(c => c.Id == courseId)
+            .Select(c => c.Chapters.Select(ch => new { ch.Title, ch.OrderIndex }).ToList())
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.CourseNotFound);
+
+        var chapters = request.Chapters!;
+        var storedTitles = stored.Select(ch => ChapterTitleKey(ch.Title)).ToHashSet();
+        var taken = chapters.Select(ch => ch.Title!.Trim()).Where(title => storedTitles.Contains(ChapterTitleKey(title))).ToList();
+        if (taken.Count > 0)
+            throw new ConflictException(string.Format(ErrorMessages.ImportChaptersExistFormat, string.Join(", ", taken.Select(t => $"\"{t}\""))));
+
+        var lastOrder = stored.Select(ch => ch.OrderIndex).DefaultIfEmpty(0).Max();
+        int lessonCount = 0, wordCount = 0, questionCount = 0;
+        foreach (var chapterInput in chapters)
+        {
+            var chapter = new Chapter { CourseId = courseId };
+            Fill(chapter, chapterInput.Title!, ++lastOrder);
+            db.Chapters.Add(chapter);
+
+            var lessons = chapterInput.Lessons!;
+            for (var i = 0; i < lessons.Count; i++)
+            {
+                var input = lessons[i];
+                var lesson = new Lesson();
+                Fill(lesson, new UpsertLessonRequest(chapter.Id, input.Title!, input.ContentMarkdown, input.VideoUrl, i + 1));
+                db.Lessons.Add(lesson);
+                lessonCount++;
+
+                if (input.Words is { Count: > 0 } words)
+                {
+                    LessonWordManageService.Apply(db, lesson.Id, null, [], words);
+                    wordCount += words.Count;
+                }
+                if (input.Quiz is { } quiz)
+                {
+                    QuizManageService.Apply(db, lesson.Id, null, [], quiz);
+                    questionCount += quiz.Questions.Count;
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new ImportChaptersResponse(chapters.Count, lessonCount, wordCount, questionCount);
+    }
+
+    /// <summary>Two titles with the same key count as the same chapter when importing.</summary>
+    internal static string ChapterTitleKey(string title) => QuizGrading.CleanLine(title).ToLowerInvariant();
 
     public async Task DeleteChapterAsync(Guid id, CancellationToken ct)
     {
@@ -158,11 +218,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         if (id is not null && lesson.Chapter.CourseId != chapter.CourseId)
             throw new BadRequestException(ErrorMessages.LessonCourseFixed);
 
-        lesson.ChapterId = chapter.Id;
-        lesson.Title = request.Title.Trim();
-        lesson.ContentMarkdown = request.ContentMarkdown ?? string.Empty;
-        lesson.VideoUrl = string.IsNullOrWhiteSpace(request.VideoUrl) ? null : request.VideoUrl.Trim();
-        lesson.OrderIndex = request.OrderIndex;
+        Fill(lesson, request);
         if (id is null)
             db.Lessons.Add(lesson);
         await db.SaveChangesAsync(ct);
@@ -174,6 +230,21 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         user.RequireEditor();
         db.Lessons.Remove(await FindLessonAsync(id, ct));
         await SaveDeleteAsync(ErrorMessages.LessonNotFound, ct);
+    }
+
+    private static void Fill(Chapter chapter, string title, int orderIndex)
+    {
+        chapter.Title = title.Trim();
+        chapter.OrderIndex = orderIndex;
+    }
+
+    private static void Fill(Lesson lesson, UpsertLessonRequest request)
+    {
+        lesson.ChapterId = request.ChapterId;
+        lesson.Title = request.Title.Trim();
+        lesson.ContentMarkdown = request.ContentMarkdown ?? string.Empty;
+        lesson.VideoUrl = string.IsNullOrWhiteSpace(request.VideoUrl) ? null : request.VideoUrl.Trim();
+        lesson.OrderIndex = request.OrderIndex;
     }
 
     /// <summary>Someone else may delete the same row, or what contains it, at the same time: then it is a 404.</summary>

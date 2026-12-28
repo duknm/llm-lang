@@ -1,7 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: body quá lớn trả 413 thay vì 500
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ JudgeUnavailableException (gỡ hệ thống chấm code)
 
+using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +25,9 @@ public class GlobalExceptionHandler(
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Chưa xác thực"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền"),
             ConflictException => (StatusCodes.Status409Conflict, "Dữ liệu bị trùng"),
+            // Thrown by the server while it reads the body.
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                (StatusCodes.Status413PayloadTooLarge, "Dữ liệu quá lớn"),
             _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống"),
         };
 
@@ -34,7 +39,7 @@ public class GlobalExceptionHandler(
         }
         else
         {
-            detail = exception.Message;
+            detail = status == StatusCodes.Status413PayloadTooLarge ? ErrorMessages.RequestTooLarge : exception.Message;
         }
 
         httpContext.Response.StatusCode = status;

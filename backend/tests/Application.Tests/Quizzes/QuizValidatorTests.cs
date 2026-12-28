@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca quá giới hạn thì không kiểm tra từng câu, từng bài đọc; đo độ dài như lúc lưu
 // 2026-12-28: thêm ca danh sách bài đọc đã sai thì chỉ có một lỗi
 // 2026-12-28: thêm giới hạn thời gian, giới hạn của bài đọc, câu liền nhau
 // 2026-12-23: thêm giới hạn của WordText
@@ -131,6 +132,37 @@ public class QuizValidatorTests
         Assert.Equal(["questions[1].PassageIndex"], Errors(WithPassages(1, 0, 1)));
         Assert.Equal(["questions[0].PassageIndex"], Errors(WithPassages(0, -1)));
         Assert.Equal(["questions[0].PassageIndex"], Errors(new([Typed with { PassageIndex = 0 }])));
+    }
+
+    /// <summary>The questions also point to a passage that does not exist, which is an error of each of them.</summary>
+    [Fact]
+    public void BeyondTheLimits_ItemsAreNotChecked()
+    {
+        var question = new UpsertQuizQuestionRequest(null, null, null!, null, null, null, null, PassageIndex: 0);
+        var passage = new UpsertQuizPassageRequest(null, null, null!, null);
+        static T[] Many<T>(T item, int count) => Enumerable.Repeat(item, count).ToArray();
+
+        Assert.Equal(300, Errors(new(Many(question, 100))).Length);
+        Assert.Equal(["Questions"], Errors(new(Many(question, 101))));
+        Assert.Equal(40, Errors(new([Typed], 80, null, Many(passage, 20))).Length);
+        Assert.Equal(["Passages"], Errors(new([Typed], 80, null, Many(passage, 21))));
+        // Passages without questions are not reported either while the questions are unchecked.
+        Assert.Equal(["Questions", "Passages"], Errors(new(Many(question, 101), 80, null, Many(passage, 21))));
+    }
+
+    [Fact]
+    public void MeasuresTextsAsStored()
+    {
+        // Two characters once composed.
+        static string Grows(int count) => string.Concat(Enumerable.Repeat("\u0958", count));
+        string[] Texts(string prompt, string? audioText, string? explanation) =>
+            Errors(new([Typed with { Prompt = prompt, AudioText = audioText, Explanation = explanation }]));
+
+        Assert.Empty(Texts(Grows(500), Grows(250), Grows(1000)));
+        Assert.Equal(["Questions[0].Prompt", "Questions[0].AudioText", "Questions[0].Explanation"],
+            Texts(Grows(501), Grows(251), Grows(1001)));
+        // Spaces at the ends are not stored.
+        Assert.Empty(Texts(new string('a', 1000) + " ", new string('a', 500) + " ", new string('a', 2000) + " "));
     }
 
     [Fact]

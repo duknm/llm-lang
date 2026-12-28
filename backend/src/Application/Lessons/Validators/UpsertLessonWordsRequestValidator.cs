@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: quá giới hạn thì không kiểm tra từng từ; câu báo từ trùng dùng được cho cả nhập từ file
 // 2026-12-24: báo lỗi khi hai dòng gửi cùng một Id
 // 2026-12-23: tạo file
 
@@ -20,7 +21,9 @@ public class UpsertLessonWordsRequestValidator : AbstractValidator<UpsertLessonW
             .Must(words => words.All(w => w is not null)).WithMessage("Danh sách từ không hợp lệ.")
             .Custom(ReportDuplicates)
             .Custom(ReportRepeatedIds);
-        RuleForEach(x => x.Words).SetValidator(new UpsertLessonWordRequestValidator());
+        // Beyond the limit every word could add errors of its own.
+        When(x => x.Words?.Count <= MaxWords, () =>
+            RuleForEach(x => x.Words).SetValidator(new UpsertLessonWordRequestValidator()));
     }
 
     private static void ReportRepeatedIds(
@@ -47,7 +50,7 @@ public class UpsertLessonWordsRequestValidator : AbstractValidator<UpsertLessonW
 
             var key = (QuizGrading.Clean(word.Text), QuizGrading.Clean(word.Reading ?? ""), QuizGrading.Clean(word.MeaningVi));
             if (!firstRows.TryAdd(key, i + 1))
-                context.AddFailure($"Dòng {i + 1} trùng với dòng {firstRows[key]}.");
+                context.AddFailure($"Từ thứ {i + 1} trùng với từ thứ {firstRows[key]}.");
         }
     }
 }

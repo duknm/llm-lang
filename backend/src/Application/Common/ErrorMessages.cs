@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm thông báo nhập chương trùng tên, dữ liệu gửi lên quá lớn
 // 2026-12-28: thêm thông báo bài đọc của quiz, trang soạn quiz bản cũ
 // 2026-12-26: thêm thông báo chọn dạng chữ
 // 2026-12-25: thêm thông báo mã mời
@@ -23,6 +24,7 @@ public static class ErrorMessages
     public const string NotLoggedIn = "Vui lòng đăng nhập để thực hiện thao tác này.";
     public const string NoPermission = "Bạn không có quyền thực hiện thao tác này.";
 
+    public const string RequestTooLarge = "Dữ liệu gửi lên quá lớn.";
     public const string TooManyRequests = "Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.";
 
     public const string CourseNotFound = "Không tìm thấy khóa học.";
@@ -30,6 +32,8 @@ public static class ErrorMessages
     public const string InviteCodeInvalid = "Mã mời không đúng hoặc không còn dùng được.";
     public const string InviteCodeNeedsPrivate = "Khóa học đang ở chế độ Công khai nên không dùng mã mời.";
     public const string ChapterNotFound = "Không tìm thấy chương.";
+    public const string ImportChaptersExistFormat =
+        "Khóa học đã có chương {0} nên chưa nhập gì. Nếu bạn vừa nhập file này thì lần trước đã lưu xong.";
     public const string LessonNotFound = "Không tìm thấy bài học.";
     public const string LessonCourseFixed = "Không chuyển được bài học sang khóa học khác. Hãy chọn chương trong cùng khóa học.";
     public const string LearnerNotFound = "Không tìm thấy người học này trong khóa học.";

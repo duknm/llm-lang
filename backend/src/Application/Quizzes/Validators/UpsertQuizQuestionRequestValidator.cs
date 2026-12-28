@@ -1,10 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: đo độ dài câu hỏi, chữ để đọc, giải thích như lúc lưu
+// 2026-12-28: chặn ký tự \0 ở mọi ô
 // 2026-12-23: kiểm tra WordText
 // 2026-12-23: tạo file
 
 using FluentValidation;
 using Llm.Application.Quizzes.Dtos;
 using Llm.Domain.Enums;
+using static Llm.Application.Common.StorableText;
 
 namespace Llm.Application.Quizzes.Validators;
 
@@ -17,13 +20,16 @@ public class UpsertQuizQuestionRequestValidator : AbstractValidator<UpsertQuizQu
         RuleFor(x => x.Type).NotNull().WithMessage("Vui lòng chọn loại câu hỏi.")
             .IsInEnum().WithMessage("Loại câu hỏi không hợp lệ.");
         RuleFor(x => x.Prompt).NotEmpty().WithMessage("Vui lòng nhập câu hỏi.")
-            .MaximumLength(1000).WithMessage("Câu hỏi tối đa 1000 ký tự.");
-        RuleFor(x => x.AudioText).MaximumLength(500).WithMessage("Chữ để đọc thành tiếng tối đa 500 ký tự.");
-        RuleFor(x => x.Explanation).MaximumLength(2000).WithMessage("Giải thích tối đa 2000 ký tự.");
-        // Measured as stored: composing a text can make it longer. PostgreSQL text cannot hold \0.
-        RuleFor(x => x.WordText).Must(v => v is null || QuizGrading.Clean(v).Length <= 200)
-            .WithMessage("Từ được kiểm tra tối đa 200 ký tự.")
-            .Must(v => v?.Contains('\0') != true).WithMessage("Từ được kiểm tra có ký tự không hợp lệ.");
+            .Must(v => Fits(v, 1000)).WithMessage("Câu hỏi tối đa 1000 ký tự.")
+            .Must(IsStorable).WithMessage("Câu hỏi có ký tự không hợp lệ.");
+        RuleFor(x => x.AudioText).Must(v => Fits(v, 500)).WithMessage("Chữ để đọc thành tiếng tối đa 500 ký tự.")
+            .Must(IsStorable).WithMessage("Chữ để đọc thành tiếng có ký tự không hợp lệ.");
+        RuleFor(x => x.Explanation).Must(v => Fits(v, 2000)).WithMessage("Giải thích tối đa 2000 ký tự.")
+            .Must(IsStorable).WithMessage("Giải thích có ký tự không hợp lệ.");
+        RuleFor(x => x.Options).Must(AreStorable).WithMessage("Có lựa chọn chứa ký tự không hợp lệ.");
+        RuleFor(x => x.Answers).Must(AreStorable).WithMessage("Có đáp án chứa ký tự không hợp lệ.");
+        RuleFor(x => x.WordText).Must(v => Fits(v, 200)).WithMessage("Từ được kiểm tra tối đa 200 ký tự.")
+            .Must(IsStorable).WithMessage("Từ được kiểm tra có ký tự không hợp lệ.");
 
         When(x => x.Type == QuizQuestionType.SingleChoice, () =>
         {
@@ -48,6 +54,8 @@ public class UpsertQuizQuestionRequestValidator : AbstractValidator<UpsertQuizQu
                 .Must(AreFilledIn).WithMessage($"Mỗi đáp án cần có chữ, tối đa {MaxAnswerLength} ký tự.");
         });
     }
+
+    private static bool AreStorable(IReadOnlyList<string>? values) => values?.All(IsStorable) != false;
 
     private static bool AreFilledIn(IReadOnlyList<string>? values) =>
         values!.All(v => !string.IsNullOrWhiteSpace(v) && v.Length <= MaxAnswerLength);

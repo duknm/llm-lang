@@ -190,6 +190,10 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 9B (nhập chương từ file)
+
+Lùi một bên hay cả hai bên đều được, không có migration. Chương đã nhập là dữ liệu bình thường, bản cũ đọc và sửa được như chương soạn tay (cùng bảng, cùng cách lưu; suy từ code, chưa chạy thử chiều này). Giao diện mới gặp API cũ thì nút "Nhập từ file" báo máy chủ đang cập nhật và không lưu gì (đã chạy thử với API của `main`, commit `bc07aa2`).
+
 ### Quay lại bản trước giai đoạn 9A (bài đọc, thi tính giờ)
 
 Lùi được một bên hay cả hai bên. Quiz thường không bị ảnh hưởng. Với quiz có bài đọc hoặc giới hạn thời gian, trong lúc chạy bản cũ:

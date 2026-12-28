@@ -91,4 +91,4 @@ Dừng API đang chạy bằng `dotnet run` trước khi build backend, vì ti�
 
 Chi tiết và các thay đổi so với nguồn: [ATTRIBUTION.md](backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md).
 
-[Bàn giao dự án](docs/HANDOFF.md) · [Deploy](docs/DEPLOY.md) · [Thuật ngữ](CONTEXT.md) · [Quy ước code](docs/CONVENTIONS.md) · [Quy tắc cho AI agent](AGENTS.md)
+[Bàn giao dự án](docs/HANDOFF.md) · [Deploy](docs/DEPLOY.md) · [Viết file chương để nhập](docs/CONTENT-FORMAT.md) · [Thuật ngữ](CONTEXT.md) · [Quy ước code](docs/CONVENTIONS.md) · [Quy tắc cho AI agent](AGENTS.md)

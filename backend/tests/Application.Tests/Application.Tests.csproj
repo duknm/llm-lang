@@ -15,6 +15,11 @@
     <None Update="Lessons/word-match-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The sample that authors download from the import dialog must stay importable. -->
+  <ItemGroup>
+    <None Include="../../../frontend/public/chuong-mau.json" Link="Courses/chuong-mau.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Api.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\Infrastructure.csproj" />

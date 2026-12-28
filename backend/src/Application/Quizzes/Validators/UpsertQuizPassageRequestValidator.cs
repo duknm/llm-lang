@@ -1,8 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: chuyển IsStorable, Fits sang StorableText
 // 2026-12-28: tạo file
 
 using FluentValidation;
 using Llm.Application.Quizzes.Dtos;
+using static Llm.Application.Common.StorableText;
 
 namespace Llm.Application.Quizzes.Validators;
 
@@ -21,10 +23,4 @@ public class UpsertQuizPassageRequestValidator : AbstractValidator<UpsertQuizPas
             .Must(v => Fits(v, 300)).WithMessage("Nguồn của bài đọc tối đa 300 ký tự.")
             .Must(IsStorable).WithMessage("Nguồn của bài đọc có ký tự không hợp lệ.");
     }
-
-    /// <summary>Measured as stored: composing a text can make it longer.</summary>
-    private static bool Fits(string? value, int maxLength) => value is null || QuizGrading.Clean(value).Length <= maxLength;
-
-    /// <summary>PostgreSQL text cannot hold \0.</summary>
-    private static bool IsStorable(string? value) => value?.Contains('\0') != true;
 }
