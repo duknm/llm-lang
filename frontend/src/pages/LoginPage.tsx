@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: mật khẩu có nút hiện chữ; nối nhãn với ô, trình duyệt điền được email và mật khẩu
 // 2026-12-25: link sang trang đăng ký giữ trang cần quay lại
 // 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
 // 2026-12-24: tên LLMoon, mèo mun, màu theo vai trò
@@ -10,6 +11,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import { Cat } from '@/components/Cat';
+import { PasswordInput } from '@/components/PasswordInput';
 import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input, RoleBadge } from '@/components/ui/primitives';
@@ -99,11 +101,13 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="login-email" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Email
             </label>
             <Input
+              id="login-email"
               type="email"
+              autoComplete="email"
               required
               placeholder="ban@example.com"
               value={email}
@@ -112,11 +116,12 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Mật khẩu
             </label>
-            <Input
-              type="password"
+            <PasswordInput
+              id="login-password"
+              autoComplete="current-password"
               required
               placeholder="••••••••"
               value={password}

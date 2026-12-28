@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: mật khẩu có nút hiện chữ; nối nhãn với ô, trình duyệt điền được email và mật khẩu
 // 2026-12-25: đăng ký xong thì quay lại trang đang cần (vd trang mã mời)
 // 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
 // 2026-12-24: mèo mun, màu theo vai trò; viết lại câu giới thiệu
@@ -7,6 +8,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Cat } from '@/components/Cat';
+import { PasswordInput } from '@/components/PasswordInput';
 import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input } from '@/components/ui/primitives';
@@ -70,11 +72,13 @@ export function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="register-name" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Tên hiển thị
             </label>
             <Input
+              id="register-name"
               type="text"
+              autoComplete="name"
               required
               placeholder="Nguyễn Văn A"
               value={displayName}
@@ -83,11 +87,13 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="register-email" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Email
             </label>
             <Input
+              id="register-email"
               type="email"
+              autoComplete="email"
               required
               placeholder="ban@example.com"
               value={email}
@@ -96,11 +102,12 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="register-password" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Mật khẩu
             </label>
-            <Input
-              type="password"
+            <PasswordInput
+              id="register-password"
+              autoComplete="new-password"
               required
               placeholder="Ít nhất 6 ký tự"
               value={password}
@@ -109,11 +116,12 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
+            <label htmlFor="register-confirm" className="block text-xs font-semibold uppercase tracking-wider text-ink-soft mb-1.5">
               Nhập lại mật khẩu
             </label>
-            <Input
-              type="password"
+            <PasswordInput
+              id="register-confirm"
+              autoComplete="new-password"
               required
               placeholder="Nhập lại mật khẩu"
               value={confirmPassword}

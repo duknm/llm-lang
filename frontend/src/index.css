@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-28: ẩn con mắt có sẵn của Edge trong ô mật khẩu
    2026-12-28: thêm --bottom-bar-height; chừa lề hai bên cho máy có tai thỏ khi xoay ngang
    2026-12-24: chừa chỗ cho header khi cuộn tới phần tử; trình duyệt không có :has() vẫn còn viền focus
    2026-12-24: màu theo vai trò, color-scheme theo nền, viền focus chung
@@ -30,6 +31,11 @@
   /* One focus ring for everything. Inside a box that clips it, add `-outline-offset-2` to draw it inward. */
   :focus-visible {
     @apply outline outline-2 outline-offset-2 outline-accent-text;
+  }
+
+  /* Edge draws an eye of its own in a password field, next to the one of PasswordInput. */
+  ::-ms-reveal {
+    display: none;
   }
 
   /* Tab and Shift+Tab stop clear of the sticky header (4rem) and the bottom bar or window edge, with room for the ring. */
