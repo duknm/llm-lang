@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
 // 2026-12-24: ô tìm kiếm vừa màn hình hẹp
 // 2026-12-24: màu theo vai trò, đầu thẻ một màu, mèo khi không có kết quả; viết lại mô tả trang
@@ -67,7 +68,7 @@ export function CoursesPage() {
             <option value="Intermediate">Trung cấp</option>
             <option value="Advanced">Nâng cao</option>
           </Select>
-          <Link to="/join" className={buttonClass('outline')}>
+          <Link to="/join" className={buttonClass('outline', 'md', 'h-11 md:h-9')}>
             <KeyRound className="w-4 h-4" aria-hidden="true" />
             Nhập mã mời
           </Link>
@@ -135,7 +136,7 @@ export function CoursesPage() {
                 </div>
 
                 <Link to={`/courses/${course.slug}`} className="block">
-                  <Button className="w-full">
+                  <Button className="h-11 w-full md:h-9">
                     {course.completedLessons > 0 ? 'Tiếp tục học' : 'Xem mục lục khóa học'}
                   </Button>
                 </Link>

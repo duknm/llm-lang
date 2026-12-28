@@ -1,9 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: link chú thích (#...) đi qua router, để trang cuộn tới đúng chỗ
 // 2026-12-24: màu theo vai trò
 // 2026-12-18: gỡ prop disableCodeCopy (chống sao chép code mẫu bài tập)
 
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Link } from 'react-router-dom';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -46,6 +48,10 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { trust: false }]]}
         components={{
+          // A footnote changes only the hash. The browser doing that itself looks like Back to the router, which then
+          // puts the page back where it was.
+          a: ({ node: _node, href, ...props }) =>
+            href?.startsWith('#') ? <Link to={href} {...props} /> : <a href={href} {...props} />,
           pre: ({ children }) => <PreWithCopy>{children}</PreWithCopy>,
           table: ({ children }) => (
             <div className="my-4 overflow-x-auto" role="region" aria-label="Bảng trong nội dung" tabIndex={0}>

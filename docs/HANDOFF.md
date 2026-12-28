@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 28/12/2026, sau giai đoạn 9B (nhập chương từ file). Giai đoạn 9A đã merge vào `main`.
+Cập nhật: 28/12/2026, đang làm giai đoạn 10A (giao diện dễ dùng hơn): xong đợt 1, chưa làm đợt 2. Giai đoạn 9B đã merge vào `main`.
 
 Web: https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com
 
@@ -48,7 +48,7 @@ Muốn đổi điểm nào thì sửa file này cùng tài liệu liên quan.
 
 ## 3. Trạng thái hiện tại
 
-Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C), PR #10 (giai đoạn 7D), PR #11 (giai đoạn 8A), PR #12 (giai đoạn 8B1), PR #13 (giai đoạn 8B2), PR #14 (giai đoạn 8C) và PR #15 (giai đoạn 8D, 26/12/2026) đã merge vào `main` và đã lên web thật; người dùng đã nghiệm thu 8D trên web thật ngày 26/12/2026. PR #16 (giai đoạn 9A, commit `bc07aa2`, 28/12/2026, có migration `AddQuizPassages`) đã merge vào `main`. Nhánh đang làm: `feat/import-chapters` (giai đoạn 9B), không có migration.
+Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (giai đoạn 6), PR #6 (vá package frontend), PR #7 (giai đoạn 7A), PR #8 (giai đoạn 7B), PR #9 (giai đoạn 7C), PR #10 (giai đoạn 7D), PR #11 (giai đoạn 8A), PR #12 (giai đoạn 8B1), PR #13 (giai đoạn 8B2), PR #14 (giai đoạn 8C) và PR #15 (giai đoạn 8D, 26/12/2026) đã merge vào `main` và đã lên web thật; người dùng đã nghiệm thu 8D trên web thật ngày 26/12/2026. PR #16 (giai đoạn 9A, commit `bc07aa2`, 28/12/2026, có migration `AddQuizPassages`) và PR #17 (giai đoạn 9B, commit `f666e3a`, 28/12/2026, không có migration) đã merge vào `main`. Nhánh đang làm: `feat/easier-ui` (giai đoạn 10A), chỉ sửa frontend, không đổi API.
 
 **Code hiện có:** khóa học, chương, bài học Markdown, ghi danh, danh sách từ của bài, quiz cuối bài (soạn tay hoặc sinh từ danh sách từ), tiến độ (đạt quiz, hoặc tự đánh dấu khi bài không có quiz; có khóa tuần tự), ngôn ngữ và nhãn kỳ thi của khóa học, trang quản lý cho Author/Admin, trang gia sư (tiến độ lớp và từng người học), thống kê quản lý, hồ sơ (tài khoản + khóa đang học), cấp quyền, từ vựng và trang Ôn tập (`/review`). Không còn chấm code, chế độ Mock hay tên cũ: namespace/assembly là `Llm.*` (`Llm.Api.dll`), JWT Issuer/Audience `llm`, package frontend `llm-frontend`, khóa localStorage `llm_*`, sự kiện `llm:unauthorized`, compose `llm-dev`, DB dev `llm`, email tài khoản mẫu `@example.com`. **Migration:** `InitialCreate` (6 bảng), `AddVocabularyAndReviews` (`languages`, `words`, `word_lists`, `word_list_entries`, `review_cards`, `review_logs`) và `AddQuizzes` (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_attempt_answers`, thêm `language_id` và `track` vào `courses`), `AddQuizVersion` (`quizzes.version`), `AddLessonWords` (`lesson_words`, `lesson_word_sets`, thêm `word_text` vào `quiz_questions` và `quiz_attempt_answers`), `AddLessonWordReviewCards` (`review_cards.lesson_word_id`, `word_id` cho phép null, CHECK đúng một trong hai), `AddCourseVisibility` (`courses.visibility`, `courses.invite_code`, CHECK khóa Riêng tư phải có mã), `AddWordForms` (`user_word_forms`, thêm `text_name`, `text_alt_name`, `text_alt_lang`, `text_alt_font_family` vào `languages`), `AddQuizPassages` (`quiz_passages`, `quiz_questions.passage_id`, `quizzes.time_limit_minutes`), đã áp lên Postgres dev. **Còn của dự án cũ:** nội dung bài học seed vẫn là lập trình (C++, Python).
 
@@ -92,7 +92,7 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Phiên theo kịp tab khác (sự kiện `storage`): tab kia đăng xuất thì tab này cũng ra; cùng người đăng nhập lại thì trang và nháp giữ nguyên; người khác thì gỡ trang, xóa cache rồi mới hiện người mới.
 - Tải lại nền bị lỗi thì giữ dữ liệu đang xem, kèm khung báo có nút "Tải lại" (`QueryStatus`, `shownData`). Riêng 403 và 404 thì bỏ dữ liệu cũ.
 - Mất phản hồi khi ghi ở trang Quản lý: tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
-- Request chờ quá 5 giây thì hiện dòng "Máy chủ đang khởi động..." (`SlowRequestNotice`), nằm trên cả cửa sổ soạn. Header, `Modal` và mục lục bài học né dòng này bằng biến CSS `--notice-height`.
+- Request chờ quá 5 giây thì hiện dòng "Máy chủ đang khởi động..." (`SlowRequestNotice`), nằm trên cả cửa sổ soạn. Header, `Modal` và mục lục bài học né dòng này bằng biến CSS `--notice-height` (đo bằng `useHeightVariable`).
 - Pool Npgsql bỏ kết nối rảnh sớm (`Connection Idle Lifetime` mặc định 60) để không giữ kết nối tới lúc Neon ngủ. Không bật `EnableRetryOnFailure`.
 - Image chạy bằng user thường; Production chỉ log ra console.
 
@@ -144,6 +144,14 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Lưu dùng chung code với trình soạn: `QuizManageService.Apply`, `LessonWordManageService.Apply`.
 - Giao diện mới gặp API cũ thì báo máy chủ đang cập nhật. Khóa đang xuất bản thì chỉ cảnh báo, không chặn.
 
+**Giao diện dễ dùng hơn (giai đoạn 10A, đợt 1):**
+- Mục lục (`CourseOutline`) dùng chung cho trang khóa học, cột trái của bài học (từ `lg`) và tấm trượt "Mục lục" (dưới `lg`). Chương gập được, chỉ mở sẵn chương đang học; bài khóa ghi rõ lý do.
+- Bài học chỉ còn một cụm nút chuyển bài: dính đáy màn hình dưới `lg`, nằm cuối bài từ `lg`. Bài chưa xong thì nút chính là "Làm quiz" hoặc "Đã học, bài sau".
+- Trang chủ khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách vẫn thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
+- Menu: từ `md` nằm ngang trên đầu trang; dưới `md` có thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài), nút ☰ luôn có đủ mọi mục.
+- `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Đổi query mà vẫn ở nguyên trang, hoặc link `#...`, thì có quy tắc riêng, xem `docs/CONVENTIONS.md` mục 4.2. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
+- Đợt 2 (chưa làm): trang làm quiz riêng. Hiện quiz vẫn nằm trong trang bài học.
+
 **Bảo mật (giai đoạn 5):**
 - `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
 - Email bootstrap đã thuộc tài khoản thường thì bỏ qua và log cảnh báo, không nâng quyền: đăng ký đang mở nên tài khoản đó có thể của người khác.
@@ -183,20 +191,22 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Chạy thử thật giai đoạn 9B (28/12/2026, bản sao tạm của Postgres dev):** file mẫu nhập được; 200 bài, 4.000 từ, 4.000 câu (2,3 MB) mất 0,8–1,4 giây, bộ nhớ API cao nhất 320 MB (từ 170 MB). Cùng một file gửi 3 lần cùng lúc, 40 lượt: luôn một 201, hai 409; bỏ lệnh khóa dòng thì 11/15 lượt tạo trùng. Hai file khác nhau cùng lúc, 30 lượt: đều 201, thứ tự không trùng. Nhập cùng lúc xóa khóa, ghi danh, thêm chương tay, mỗi loại 25 lượt: không có 500, không có dòng mồ côi. Trên trình duyệt: lỗi cú pháp, lỗi cấu trúc, lỗi từ API, nhập rồi học và làm đề tính giờ bằng tài khoản người học, phím Tab / Esc, 375px và 1280px, hai nền, mất phản hồi sau khi server đã lưu, API của `main`.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/CONTENT-FORMAT.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 9B.
+**Chạy thử thật giai đoạn 10A đợt 1 (28/12/2026, Postgres tạm trống, dữ liệu mẫu tự tạo qua API: khóa 11 chương, 63 bài):** Chrome, vai Learner, Author, Admin và khách, 18 màn hình × 5 cỡ (360, 390, 768, 1024, 1366px) × hai nền: không tràn ngang, thanh đầu trang không xuống dòng. Học hai bài, đạt quiz, trang chủ chuyển đúng sang bài kế tiếp. Bấm Tab hết trang không có mục nào bị thanh dính che. Lần chạy này tìm ra lỗi bấm chú thích trong bài không cuộn, đã sửa.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/CONTENT-FORMAT.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 10A đợt 1.
 
 **Build/test (23–28/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 | Sau giai đoạn 8C | Sau giai đoạn 8D | Sau giai đoạn 9A | Sau giai đoạn 9B |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) |
-| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed | 333 passed, 0 failed | 400 passed, 0 failed | 418 passed, 0 failed | 455 passed, 0 failed | 478 passed, 0 failed |
-| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
-| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed |
-| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed | 14 file, 370 passed, 0 failed | 15 file, 403 passed, 0 failed | 17 file, 478 passed, 0 failed | 18 file, 508 passed, 0 failed |
-| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
-| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 | Sau giai đoạn 8C | Sau giai đoạn 8D | Sau giai đoạn 9A | Sau giai đoạn 9B | Sau giai đoạn 10A đợt 1 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | Không chạy lại (không đổi backend) |
+| `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed | 333 passed, 0 failed | 400 passed, 0 failed | 418 passed, 0 failed | 455 passed, 0 failed | 478 passed, 0 failed | Không chạy lại (không đổi backend) |
+| `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
+| `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | Không chạy lại (không đổi `scripts/`) |
+| `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed | 14 file, 370 passed, 0 failed | 15 file, 403 passed, 0 failed | 17 file, 478 passed, 0 failed | 18 file, 508 passed, 0 failed | 19 file, 554 passed, 0 failed |
+| `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
+| `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
 ### Deploy
 
@@ -221,10 +231,21 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 | 8C (xong, đã lên web 25/12/2026) | Khóa học Công khai / Riêng tư, mã mời, xóa người học khỏi lớp |
 | 8D (xong, đã lên web 26/12/2026) | Chọn giản thể / phồn thể trong hồ sơ |
 | 9A (xong, đã merge 28/12/2026) | Công cụ thi: bài đọc dùng chung, gạch chân và in đậm, giới hạn thời gian |
-| 9B (code xong) | Nhập chương, bài, từ và đề từ file JSON |
+| 9B (xong, đã merge 28/12/2026) | Nhập chương, bài, từ và đề từ file JSON |
 | 9C | Khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
 | 9 (các khóa còn lại) | Đủ 6 khóa: Trung (mới bắt đầu, HSK, TOCFL), Anh (mới bắt đầu, TOEIC, IELTS) |
-| 10 | Mở rộng ngôn ngữ |
+| 10A (đang làm: xong đợt 1) | Giao diện dễ dùng hơn. Đợt 1: mục lục, trang khóa học, trang chủ, menu. Đợt 2: trang làm quiz riêng |
+| Sau 10A | Nhập câu hỏi và từ vựng từ Word, Excel |
+| 10B | Xem bài làm chi tiết, nhận xét của người dạy, thống kê từng câu, trang tiến độ của người học (từ đã thuộc, chuỗi ngày học, kết quả quiz) |
+| 10D | Admin quản lý tài khoản |
+| 10C | Sổ câu sai |
+| 10G | Gemini API, chỉ gọi từ backend (D11); việc đầu tiên là nút "Giải thích thêm" ở câu sai |
+| 10E | Bài tập có hạn nộp |
+| 10H | Môn Toán (khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số) và tải ảnh lên. Ảnh để ở kho riêng, database chỉ lưu đường dẫn |
+| 10F | Công cụ chữ Hán: đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
+| 11 | Thêm ngôn ngữ (tiếng Nhật, tiếng Hàn trước) |
+
+Các mục từ 10A trở đi xếp đúng theo thứ tự làm, chốt ngày 28/12/2026 và còn có thể đổi. Giai đoạn 9 (soạn khóa học) vẫn tiếp tục, xen kẽ với giai đoạn 10. Câu hỏi nghe có file âm thanh: tạm gác, chưa xếp lịch.
 
 Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người dùng duyệt.
 
@@ -240,7 +261,7 @@ Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người 
 - **API ngủ:** đã dùng được trên web thật, chưa đo tab Network nên chưa biết Render giữ request hay trả 502/503.
 - **Chưa xem màu thanh trình duyệt (`theme-color`) trên điện thoại thật.**
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend dùng `fetch` giả:** 18 file, 508 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi, khóa Riêng tư và mã mời, chọn dạng chữ, thi tính giờ, bài đọc, nhập chương từ file). Trang quản lý đã có test luồng chạy đúng cho tạo và sửa khóa, chế độ Riêng tư, mã mời và xóa người học khỏi lớp; xuất bản, xóa, chương và bài thì mới có ca lỗi. Hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ) và cấp quyền cũng mới có ca lỗi.
+- **Test frontend dùng `fetch` giả:** 19 file, 554 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi, khóa Riêng tư và mã mời, chọn dạng chữ, thi tính giờ, bài đọc, nhập chương từ file, mục lục, trang chủ, menu, vị trí cuộn). Trang quản lý đã có test luồng chạy đúng cho tạo và sửa khóa, chế độ Riêng tư, mã mời và xóa người học khỏi lớp; xuất bản, xóa, chương và bài thì mới có ca lỗi. Hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ) và cấp quyền cũng mới có ca lỗi.
 - **Chưa có Content-Security-Policy** trong khi JWT nằm ở `localStorage`: script lạ chạy được trên trang là đọc được token.
 - **Chỉ đăng nhập, đăng ký và nhập mã mời có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
 - **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại. Riêng nhập chương từ file thì không tạo trùng (409).
@@ -289,7 +310,10 @@ Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người 
 - **DB dev `llm`** có thêm 2 tài khoản thử `gd6-learner-a@example.com`, `gd6-learner-b@example.com` cùng thẻ của chúng.
 - **`npm audit` còn 4 mức low**, cùng một gốc `katex` 0.16 (GHSA-238p-pmpm-9mq7): `katex`, `rehype-katex`, `remark-math`, `micromark-extension-math`. Chỉ khai thác được khi trang đã bị prototype pollution từ lỗi khác. Bản vá là `katex` >= 0.18.2, nhưng `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16`. Nâng khi hai gói này hỗ trợ bản mới; không chạy `npm audit fix --force`.
 - **CI chưa chạy test của `scripts/`**, nên sửa `.tsv` mà quên chạy script thì chỉ phát hiện khi chạy `node --test scripts/*.test.mjs` ở máy.
-- **9 chỗ đặt `Button` bên trong `Link`** (có từ trước 8A): hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage` (2), `LessonPage` (2), `ProfilePage`.
+- **7 chỗ đặt `Button` bên trong `Link`** (có từ trước 8A): hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage`, `LessonPage`, `ProfilePage`.
+- **Ca test sinh quiz "for every seed"** mất khoảng 6 giây khi chạy riêng, giới hạn là 15 giây. Máy bận (chạy build hoặc nhiều lượt test cùng lúc) thì ca này có thể đỏ vì quá giờ; chạy lại một mình bằng `npm test`.
+- **Tải lại trang (F5) giữa bài học thì về đầu trang**, giống trước 10A.
+- **Chưa xem thanh đáy trên điện thoại thật** (vùng an toàn của iPhone, bàn phím ảo).
 - **Trang Quản lý có thể hiện hai hộp thoại cùng lúc** (có từ trước 8A): bấm "Sửa" bài học khi mạng chậm rồi mở hộp thoại khác, thì hộp thoại bài học vẫn mở ra khi tải xong (`openEditLessonModal` trong `ManagePage.tsx`).
 
 ## 6. Lưu ý quan trọng

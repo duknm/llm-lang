@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: theo tên nút mới của trang bài học (một cụm chuyển bài)
 // 2026-12-28: thêm ca quiz bị xóa trước khi câu hỏi tải xong
 // 2026-12-24: thêm ca cảnh báo câu bỏ trống biến mất khi có kết quả
 // 2026-12-23: trang Quản lý không còn tải danh sách người học
@@ -167,7 +168,7 @@ describe('Lesson quiz', () => {
       ],
     });
     expect(await screen.findByText('Đã hoàn thành bài học')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bài tiếp theo' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Bài sau/ })).toBeInTheDocument();
     expect(calls.filter((c) => c.path === `/api/courses/${slug()}`).length).toBeGreaterThan(coursesLoaded);
     expect(posts(calls)).toEqual([`/api/lessons/${lessonId()}/quiz/attempts`]);
   });
@@ -217,12 +218,11 @@ describe('Lesson quiz', () => {
   });
 
   it.each([
-    ['top button', {}, () => fireEvent.click(screen.getByRole('button', { name: 'Làm quiz để qua bài' }))],
-    ['bottom card', {}, () => fireEvent.click(screen.getByRole('button', { name: /Làm quiz để hoàn thành bài này/ }))],
+    ['main button', {}, () => fireEvent.click(screen.getByRole('button', { name: 'Làm quiz' }))],
     [
       'last lesson button',
       { nextLessonId: null, nextLessonTitle: null },
-      () => fireEvent.click(screen.getByRole('button', { name: /Làm quiz để hoàn thành bài cuối cùng/ })),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Làm quiz' })),
     ],
     ['Alt + →', {}, () => fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true })],
   ])('%s leads to the quiz instead of calling /complete', async (_, overrides, act) => {

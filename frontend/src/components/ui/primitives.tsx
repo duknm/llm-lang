@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: Modal có kiểu trượt từ dưới lên (isSheet); bẫy focus bỏ qua phần đang gập
 // 2026-12-25: tách buttonClass để link trông như nút; ClipboardButton đổi được chữ
 // 2026-12-24: màu theo vai trò; viền focus dùng quy tắc chung trong index.css; thanh tiến độ một màu
 // 2026-12-24: Modal không cao hơn phần còn lại của màn hình thấp
@@ -195,6 +196,7 @@ export function Modal({
   children,
   maxWidth = 'max-w-3xl',
   isBusy = false,
+  isSheet = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -203,6 +205,8 @@ export function Modal({
   maxWidth?: string;
   /** While something is being saved: the dialog cannot be closed and nothing in it can be changed. */
   isBusy?: boolean;
+  /** Slides up from the bottom of the screen, for something to pick on a phone. A click outside closes it. */
+  isSheet?: boolean;
 }) {
   const titleId = React.useId();
   const panelRef = React.useRef<HTMLDivElement>(null);
@@ -232,8 +236,14 @@ export function Modal({
       if (event.key !== 'Tab') return;
 
       const tabStops = Array.from(panel.querySelectorAll<HTMLElement>(
-        'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'
-      )).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
+        'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]'
+      )).filter(element =>
+        element.tabIndex >= 0 &&
+        !element.matches(':disabled') &&
+        element.getClientRects().length > 0 &&
+        // Browsers can give a size to what is inside a closed <details>.
+        !element.matches('details:not([open]) > :not(summary) *')
+      );
       const first = tabStops[0];
       const last = tabStops[tabStops.length - 1];
       const active = document.activeElement;
@@ -250,7 +260,15 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div
+      onClick={(event) => {
+        if (isSheet && event.target === event.currentTarget) onClose();
+      }}
+      className={cn(
+        'fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
+        isSheet && 'items-end p-0 pt-12'
+      )}
+    >
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -259,7 +277,8 @@ export function Modal({
         aria-labelledby={titleId}
         className={cn(
           'w-full rounded-2xl border border-line bg-surface shadow-2xl max-h-[min(90vh,100%)] flex flex-col',
-          maxWidth
+          maxWidth,
+          isSheet && 'max-h-full rounded-b-none pb-[env(safe-area-inset-bottom)] motion-safe:animate-sheet'
         )}
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line">
@@ -273,12 +292,15 @@ export function Modal({
             onClick={onClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại"
-            className="shrink-0 p-1.5 rounded-lg text-ink-muted hover:bg-raised disabled:opacity-50 disabled:pointer-events-none"
+            className={cn(
+              'shrink-0 p-1.5 rounded-lg text-ink-muted hover:bg-raised disabled:opacity-50 disabled:pointer-events-none',
+              isSheet && '-my-2 p-3.5'
+            )}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="scroll-box scroll-p-2 rounded-b-2xl p-5 overflow-y-auto">
+        <div className={cn('scroll-box scroll-p-2 rounded-b-2xl p-5 overflow-y-auto', isSheet && 'overscroll-contain rounded-b-none p-3')}>
           <fieldset disabled={isBusy} className="min-w-0">
             {children}
           </fieldset>

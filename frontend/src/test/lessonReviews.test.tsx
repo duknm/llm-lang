@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: API giả có khóa của bài học, vì mục lục báo lỗi khi không tải được
 // 2026-12-24: thêm test vào lại phiên ôn của khóa khi API chậm, câu báo thẻ không còn; bọc act khi đổi trang
 // 2026-12-24: tạo file, thêm từ của bài học vào Ôn tập và ôn theo khóa học
 
@@ -48,6 +49,7 @@ function openApp(path: string, { status, add, ...routes }: Answers = {}, languag
       id: `l-${testNumber}`, chapterId: 'ch-1', courseId: 'c-1', courseSlug: 'khoa', courseTitle: 'Khóa HSK', chapterTitle: 'Chương 1', title: 'Bài 1',
       contentMarkdown: 'Nội dung bài', orderIndex: 1, language, words: [word('学习')], isCompleted: false, quiz: null,
     },
+    'GET /api/courses/khoa': { id: 'c-1', slug: 'khoa', title: 'Khóa HSK', completedLessons: 0, lessonCount: 1, progressPercent: 0, chapters: [] },
     'GET /api/word-lists': [],
     [`GET /api${lessonPath()}/review-cards`]: status,
     [`POST /api${lessonPath()}/review-cards`]: add,

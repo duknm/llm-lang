@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm window.scrollTo giả
 // 2026-12-23: thêm ResizeObserver giả
 
 import '@testing-library/jest-dom/vitest';
@@ -33,6 +34,9 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom only prints an error. The router calls it on every page.
+window.scrollTo = () => {};
 
 const memStorage = new MemoryStorage();
 Object.defineProperty(globalThis, 'localStorage', {

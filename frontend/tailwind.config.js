@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm chuyển động của cửa sổ trượt từ dưới lên
 // 2026-12-24: bảng màu theo vai trò (chủ đề mèo mun) thay hẳn màu mặc định của Tailwind, mỗi màu có giá trị cho nền sáng và nền tối; chuyển động của mèo
 
 /**
@@ -79,10 +80,12 @@ export default {
       keyframes: {
         blink: { '0%, 94%, 100%': { transform: 'scaleY(1)' }, '97%': { transform: 'scaleY(0.1)' } },
         breathe: { '0%, 100%': { transform: 'scaleY(1)' }, '50%': { transform: 'scaleY(1.03)' } },
+        sheet: { from: { transform: 'translateY(100%)' } },
       },
       animation: {
         blink: 'blink 5s ease-in-out infinite',
         breathe: 'breathe 4s ease-in-out infinite',
+        sheet: 'sheet 0.2s ease-out',
       },
     },
   },

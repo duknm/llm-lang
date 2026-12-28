@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: mở hay đóng một lần làm thì trang giữ nguyên chỗ đang cuộn
 // 2026-12-24: màu theo vai trò, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: đóng lần làm mở từ trong trang thì lùi lại, để Back một lần là về trang lớp; chữ dài không tràn ngang
@@ -36,6 +37,7 @@ const attemptLink = (attemptId: string) => ({
   to: { search: `?attempt=${encodeURIComponent(attemptId)}` },
   // Tells that the previous history entry is this page without the attempt.
   state: { openedFromPage: true },
+  preventScrollReset: true,
 });
 
 function LessonRow({ lesson }: { lesson: LearnerLesson }) {
@@ -202,7 +204,7 @@ export function LearnerProgressPage() {
   // Closing leaves no trace in the history, so one Back is enough to return to the class.
   const closeAttempt = () => {
     if (!location.state?.openedFromPage) {
-      setSearchParams({}, { replace: true });
+      setSearchParams({}, { replace: true, preventScrollReset: true });
       return;
     }
     // Going back takes a moment: a second Escape or click must not go back twice.

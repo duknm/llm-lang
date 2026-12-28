@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: menu hiện thẳng trên header từ md; dưới md có thanh dưới màn hình (trong bài học thì không); thêm mục Trang chủ
 // 2026-12-25: đăng nhập hoặc đăng ký từ trang mã mời thì quay lại đúng trang đó
 // 2026-12-24: câu báo chưa kết nối được có icon
 // 2026-12-24: tên LLMoon, logo mèo mun, màu theo vai trò; footer bỏ dòng công nghệ
@@ -11,24 +12,27 @@
 /**
  * Khung bố cục chung toàn trang (Navbar + Nội dung chính + Footer):
  * - Tự động ẩn/hiện mục "Quản lý nội dung" (Author/Admin) và "Cấp quyền" (chỉ Admin) theo role.
- * - Hỗ trợ chuyển đổi giao diện Sáng/Tối (Light/Dark mode) và menu di động.
+ * - Hỗ trợ chuyển đổi giao diện Sáng/Tối (Light/Dark mode).
+ * - Dưới md: thanh dưới màn hình cho các trang chính, nút ☰ có đủ mọi mục (trang bài học không có thanh này).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  CircleUser,
   FolderKanban,
+  House,
   Layers,
   LogOut,
   Menu,
   Moon,
   ShieldCheck,
   Sun,
-  User as UserIcon,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { BottomBar } from '@/components/BottomBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, RoleBadge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
@@ -44,6 +48,20 @@ export function AppLayout() {
   const isAdmin = user?.role === 'Admin';
   // Someone whose session is still being checked is probably logged in.
   const isGuest = !user && !isLoading && !sessionError;
+  // A lesson has a bottom bar of its own.
+  const isLesson = location.pathname.startsWith('/lessons/');
+
+  useEffect(() => setMobileMenuOpen(false), [location]);
+
+  const navItems = [
+    { to: '/', label: 'Trang chủ', Icon: House, isShown: true, isInBottomBar: true },
+    { to: '/courses', label: 'Khóa học', Icon: BookOpen, isShown: true, isInBottomBar: true },
+    { to: '/review', label: 'Ôn tập', Icon: Layers, isShown: Boolean(user), isInBottomBar: true },
+    { to: '/manage', label: 'Quản lý nội dung', Icon: FolderKanban, isShown: canManage },
+    { to: '/admin/users', label: 'Cấp quyền', Icon: ShieldCheck, isShown: isAdmin },
+  ].filter((item) => item.isShown);
+  // In the header itself the name of the user leads there.
+  const profileItem = { to: '/profile', label: 'Hồ sơ', Icon: CircleUser };
 
   /** For the login and register links: where to go afterwards. */
   const returnState =
@@ -55,96 +73,93 @@ export function AppLayout() {
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
+      'inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors md:min-h-9',
       isActive
         ? 'bg-accent-soft text-accent-text'
         : 'text-ink-soft hover:bg-raised hover:text-ink'
     );
 
+  const iconButton =
+    'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-raised md:h-9 md:w-9';
+
   return (
-    <div className="min-h-screen flex flex-col bg-page">
+    <div className="min-h-dvh flex flex-col bg-page">
       <header className="sticky top-[var(--notice-height)] z-40 h-16 border-b border-line bg-page/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
+          <div className="flex items-center gap-2 lg:gap-6">
+            <Link to="/" className="flex min-h-11 items-center gap-2.5 font-bold text-lg tracking-tight">
               <img src="/favicon.svg" alt="" className="w-9 h-9" />
               <span className="text-ink">
                 LL<span className="text-accent-text">Moon</span>
               </span>
             </Link>
 
-            <nav className="hidden xl:flex items-center gap-1">
-              <NavLink to="/courses" className={navClass}>
-                <BookOpen className="w-4 h-4" />
-                Khóa học
-              </NavLink>
-              {user && (
-                <NavLink to="/review" className={navClass}>
-                  <Layers className="w-4 h-4" />
-                  Ôn tập
+            {/* Without icons on a tablet, or the five items of an Admin would not fit. */}
+            <nav aria-label="Menu chính" className="hidden items-center md:flex lg:gap-1">
+              {navItems.map(({ to, label, Icon }) => (
+                <NavLink key={to} to={to} end={to === '/'} className={navClass}>
+                  <Icon aria-hidden="true" className="hidden h-4 w-4 lg:block" />
+                  {to === '/manage' ? (
+                    <span>
+                      Quản lý<span className="hidden xl:inline"> nội dung</span>
+                    </span>
+                  ) : (
+                    label
+                  )}
                 </NavLink>
-              )}
-              {canManage && (
-                <NavLink to="/manage" className={navClass}>
-                  <FolderKanban className="w-4 h-4" />
-                  Quản lý nội dung
-                </NavLink>
-              )}
-              {isAdmin && (
-                <NavLink to="/admin/users" className={navClass}>
-                  <ShieldCheck className="w-4 h-4" />
-                  Cấp quyền
-                </NavLink>
-              )}
+              ))}
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 md:gap-2">
             <button
               onClick={toggleTheme}
               title={theme === 'light' ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
-              className="p-2 rounded-lg text-ink-soft hover:bg-raised"
+              className={iconButton}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
 
             {user ? (
-              <div className="flex items-center gap-2.5 pl-2 border-l border-line">
+              <div className="flex items-center gap-1 md:border-l md:border-line md:pl-2 lg:gap-2.5">
                 <Link
                   to="/profile"
-                  className="hidden sm:flex flex-col items-end leading-tight hover:opacity-80 transition-opacity"
+                  className="hidden md:flex md:h-9 md:min-w-9 md:items-center md:justify-center hover:opacity-80 transition-opacity"
                   title="Xem hồ sơ cá nhân"
                 >
-                  <span className="max-w-28 truncate text-xs font-semibold text-ink xl:max-w-40">
-                    {user.displayName}
+                  <CircleUser aria-hidden="true" className="h-5 w-5 text-ink-soft lg:hidden" />
+                  <span className="hidden flex-col items-end leading-tight lg:flex">
+                    <span className="max-w-28 truncate text-xs font-semibold text-ink xl:max-w-40">
+                      {user.displayName}
+                    </span>
+                    <RoleBadge role={user.role} />
                   </span>
-                  <RoleBadge role={user.role} />
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <button
                   onClick={() => {
+                    // Leaves first: a page that needs a login would send the next user back to it.
+                    navigate('/login', { state: returnState, flushSync: true });
                     logout();
-                    navigate('/login', { state: returnState });
                   }}
                   title="Đăng xuất"
+                  className={iconButton}
                 >
                   <LogOut className="w-4 h-4" />
-                </Button>
+                </button>
               </div>
             ) : isGuest && (
               <div className="flex items-center gap-2">
                 <Link
                   to="/login"
                   state={returnState}
-                  className="inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg text-ink-soft hover:bg-raised hover:text-ink transition-colors"
+                  className="inline-flex items-center justify-center h-11 whitespace-nowrap px-3 text-xs font-medium rounded-lg md:h-8 text-ink-soft hover:bg-raised hover:text-ink transition-colors"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
                   state={returnState}
-                  className="hidden sm:inline-flex items-center justify-center h-8 px-3 text-xs font-medium rounded-lg bg-accent text-on-accent hover:bg-accent-hover shadow-sm transition-colors"
+                  className="hidden sm:inline-flex items-center justify-center h-11 whitespace-nowrap md:h-8 px-3 text-xs font-medium rounded-lg bg-accent text-on-accent hover:bg-accent-hover shadow-sm transition-colors"
                 >
                   Đăng ký
                 </Link>
@@ -154,7 +169,7 @@ export function AppLayout() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileMenuOpen}
-              className="xl:hidden p-2 rounded-lg text-ink-soft hover:bg-raised"
+              className={cn(iconButton, 'md:hidden')}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -162,41 +177,21 @@ export function AppLayout() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="xl:hidden border-b border-line bg-surface px-4 py-3 space-y-1">
-            <NavLink to="/courses" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-              <BookOpen className="w-4 h-4" /> Khóa học
-            </NavLink>
-            {user && (
-              <NavLink to="/review" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-                <Layers className="w-4 h-4" /> Ôn tập
+          <nav
+            aria-label="Tất cả các mục"
+            className="flex flex-col items-stretch border-b border-line bg-surface px-4 py-3 md:hidden"
+          >
+            {[...navItems, ...(user ? [profileItem] : [])].map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} end={to === '/'} className={navClass}>
+                <Icon aria-hidden="true" className="w-4 h-4" /> {label}
               </NavLink>
-            )}
-            {user && (
-              <NavLink to="/profile" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-                <UserIcon className="w-4 h-4" /> Hồ sơ ({user.displayName})
-              </NavLink>
-            )}
-            {canManage && (
-              <NavLink to="/manage" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-                <FolderKanban className="w-4 h-4" /> Quản lý nội dung
-              </NavLink>
-            )}
-            {isAdmin && (
-              <NavLink to="/admin/users" className={navClass} onClick={() => setMobileMenuOpen(false)}>
-                <ShieldCheck className="w-4 h-4" /> Cấp quyền
-              </NavLink>
-            )}
+            ))}
             {isGuest && (
-              <NavLink
-                to="/register"
-                state={returnState}
-                className={(state) => cn(navClass(state), 'sm:hidden')}
-                onClick={() => setMobileMenuOpen(false)}
-              >
+              <NavLink to="/register" state={returnState} className={(state) => cn(navClass(state), 'sm:hidden')}>
                 Đăng ký
               </NavLink>
             )}
-          </div>
+          </nav>
         )}
       </header>
 
@@ -219,9 +214,33 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-line bg-surface py-5 text-xs text-ink-muted">
+      <footer className={cn('border-t border-line bg-surface py-5 text-xs text-ink-muted', isLesson && 'hidden lg:block')}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center sm:text-left">LLMoon — Last-minute Language Moon</div>
       </footer>
+
+      {user && !isLesson && (
+        <BottomBar className="md:hidden">
+          <nav aria-label="Các trang chính" className="flex">
+            {[...navItems.filter((item) => item.isInBottomBar), profileItem].map(({ to, label, Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium focus-visible:-outline-offset-2',
+                    // Not by color alone: the item of this page also has a line on top.
+                    isActive ? 'border-accent-text text-accent-text' : 'border-transparent text-ink-soft'
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="h-5 w-5" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </BottomBar>
+      )}
     </div>
   );
 }

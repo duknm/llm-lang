@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: chuyển sang createBrowserRouter để nhớ vị trí cuộn; thêm màn báo lỗi khi một trang hỏng
 // 2026-12-25: thêm route /join
 // 2026-12-24: trang 404 có mèo, màu theo vai trò
 // 2026-12-24: thao tác ghi khi mất mạng thì báo lỗi ngay (networkMode 'always')
@@ -8,7 +9,16 @@
 // 2026-12-23: thêm route /review
 // 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
 
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { useState } from 'react';
+import {
+  Link,
+  Outlet,
+  Route,
+  RouterProvider,
+  ScrollRestoration,
+  createBrowserRouter,
+  createRoutesFromElements,
+} from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, ConnectionError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -30,7 +40,7 @@ import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { ReviewPage } from '@/pages/ReviewPage';
-import { Button } from '@/components/ui/primitives';
+import { Button, buttonClass } from '@/components/ui/primitives';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,81 +74,116 @@ function NotFoundPage() {
   );
 }
 
+/** Without this the router shows its own error page, in English. */
+function CrashPage() {
+  return (
+    <div className="max-w-md mx-auto my-20 px-4 text-center space-y-4">
+      <Cat pose="confused" className="mx-auto h-40 w-40" />
+      <h1 className="text-xl font-bold text-ink">Trang này đang gặp lỗi</h1>
+      <p role="alert" className="text-sm text-ink-muted">
+        Bạn thử tải lại trang. Nếu vẫn lỗi thì về trang chủ rồi mở lại.
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="lg" onClick={() => window.location.reload()}>
+          Tải lại trang
+        </Button>
+        {/* Loads everything again, unlike a <Link>. */}
+        <a href="/" className={buttonClass('outline', 'lg')}>
+          Về trang chủ
+        </a>
+      </div>
+    </div>
+  );
+}
+
+const routes = createRoutesFromElements(
+  <Route
+    element={
+      <>
+        <Outlet />
+        {/* A new page starts at the top, Back returns to where it was. */}
+        <ScrollRestoration />
+      </>
+    }
+    errorElement={<CrashPage />}
+  >
+    <Route element={<AppLayout />}>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/join" element={<JoinPage />} />
+      <Route path="/courses" element={<CoursesPage />} />
+      <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      <Route
+        path="/lessons/:id"
+        element={
+          <ProtectedRoute>
+            <LessonPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/review"
+        element={
+          <ProtectedRoute>
+            <ReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/manage"
+        element={
+          <ProtectedRoute roles={['Author', 'Admin']}>
+            <ManagePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/manage/courses/:courseId/progress"
+        element={
+          <ProtectedRoute roles={['Author', 'Admin']}>
+            <ClassProgressPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/manage/courses/:courseId/learners/:userId"
+        element={
+          <ProtectedRoute roles={['Author', 'Admin']}>
+            <LearnerProgressPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute roles={['Admin']}>
+            <AdminUsersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<NotFoundPage />} />
+    </Route>
+  </Route>
+);
+
 export default function App() {
+  // Made here and not next to `routes`, because it reads the address right away.
+  const [router] = useState(() => createBrowserRouter(routes));
   return (
     <QueryClientProvider client={queryClient}>
       <SlowRequestNotice />
       <ThemeProvider>
         <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<AppLayout />}>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/join" element={<JoinPage />} />
-                <Route path="/courses" element={<CoursesPage />} />
-                <Route path="/courses/:slug" element={<CourseDetailPage />} />
-                <Route
-                  path="/lessons/:id"
-                  element={
-                    <ProtectedRoute>
-                      <LessonPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/review"
-                  element={
-                    <ProtectedRoute>
-                      <ReviewPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/profile"
-                  element={
-                    <ProtectedRoute>
-                      <ProfilePage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/manage"
-                  element={
-                    <ProtectedRoute roles={['Author', 'Admin']}>
-                      <ManagePage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/manage/courses/:courseId/progress"
-                  element={
-                    <ProtectedRoute roles={['Author', 'Admin']}>
-                      <ClassProgressPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/manage/courses/:courseId/learners/:userId"
-                  element={
-                    <ProtectedRoute roles={['Author', 'Admin']}>
-                      <LearnerProgressPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <ProtectedRoute roles={['Admin']}>
-                      <AdminUsersPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="*" element={<NotFoundPage />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

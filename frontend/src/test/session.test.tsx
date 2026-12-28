@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: khóa mẫu có isEnrolled, vì trang chủ của người đã đăng nhập chỉ hiện khóa của họ
 // 2026-12-24: tạo file, phiên đăng nhập khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +33,7 @@ const noNetwork = () => Promise.reject(new TypeError('Failed to fetch'));
 
 function course() {
   const name = owner()?.displayName ?? 'khách';
-  return { id: 'c-1', slug: 'khoa', title: `Khóa của ${name}`, description: '', level: 'Beginner', status: 'Draft', ownerName: name };
+  return { id: 'c-1', slug: 'khoa', title: `Khóa của ${name}`, description: '', level: 'Beginner', status: 'Draft', ownerName: name, isEnrolled: true };
 }
 
 /** An answer to GET /api/auth/me that the test gives when it wants to. */

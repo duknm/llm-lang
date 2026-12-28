@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-26: hiện dạng chữ người học chọn; dạng thứ hai có lang và font riêng
 // 2026-12-24: màu theo vai trò, cảnh báo có icon
 // 2026-12-23: tạo file
@@ -67,7 +68,7 @@ export function LessonWordTable({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-10 w-10 px-0"
+                      className="h-11 w-11 px-0"
                       aria-label={`Nghe ${forms[0].text}`}
                       disabled={!voice}
                       // Always this form, whichever one is shown: it is the one the voice is for.

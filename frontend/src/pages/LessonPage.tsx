@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: mục lục dưới lg mở bằng cửa sổ trượt; một cụm Trước / Mục lục / nút chính thay cho thanh đầu trang và hai thẻ cuối bài; nhớ khóa mở gần nhất
 // 2026-12-28: quiz nhận người dùng để lưu nháp bài làm tính giờ
 // 2026-12-26: bảng từ theo dạng chữ chọn trong hồ sơ
 // 2026-12-24: thêm khung đưa từ của bài vào Ôn tập
@@ -14,45 +15,41 @@
 /**
  * Trang học bài giảng chi tiết trong khóa học (F2, F7, F12):
  * - Hiển thị nội dung Markdown (hỗ trợ GFM + nút Copy code) và video bài giảng YouTube nhúng.
- * - Thanh điều hướng nhanh ở đầu trang + thẻ chuyển Bài trước / Bài tiếp theo ở cuối bài (hỗ trợ phím tắt Alt + ←/→).
- * - Tự động đánh dấu hoàn thành bài hiện tại khi người học bấm "Hoàn thành & Qua bài tiếp theo".
- * - Bài có quiz chỉ xong khi đạt quiz: các nút hoàn thành cuộn tới quiz thay vì gọi API.
+ * - Mục lục: cột trái từ lg, cửa sổ trượt từ dưới lên ở màn hình nhỏ hơn.
+ * - Cụm chuyển bài: dính đáy màn hình dưới lg, nằm cuối bài từ lg (hỗ trợ phím tắt Alt + ←/→).
+ * - Bài có quiz chỉ xong khi đạt quiz: nút chính cuộn tới quiz thay vì gọi API.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Lock,
-  Sparkles,
-} from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, List } from 'lucide-react';
 import { ApiError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
+import { BottomBar } from '@/components/BottomBar';
+import { CourseOutline } from '@/components/CourseOutline';
 import { LessonReviewPanel } from '@/components/LessonReviewPanel';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuizSection } from '@/components/QuizSection';
 import { StatusText } from '@/components/StatusText';
-import { Button, Card, ProgressBar } from '@/components/ui/primitives';
+import { Button, Card, Modal, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
+import { saveLastCourseId } from '@/lib/courseProgress';
 import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
 
+/** Every lesson starts afresh: no open outline, message or running request of the one before. */
 export function LessonPage() {
   const { id = '' } = useParams();
+  return <Lesson key={id} id={id} />;
+}
+
+function Lesson({ id }: { id: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const [completionNotice, setCompletionNotice] = useState<string | null>(null);
+  const [isOutlineOpen, setIsOutlineOpen] = useState(false);
   const quizHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    setCompletionNotice(null);
-  }, [id]);
+  const advanceErrorRef = useRef<HTMLDivElement>(null);
 
   const { data: lesson, isPending, error, refetch } = useQuery({
     queryKey: ['lesson', id],
@@ -60,11 +57,18 @@ export function LessonPage() {
     enabled: Boolean(id),
   });
 
-  const { data: course } = useQuery({
+  const courseQuery = useQuery({
     queryKey: ['course', lesson?.courseSlug],
     queryFn: () => apiClient.getCourseBySlug(lesson!.courseSlug),
     enabled: Boolean(lesson?.courseSlug),
   });
+  const course = shownData(courseQuery);
+
+  // For "Học tiếp" on the home page.
+  const openCourseId = isAccessLost(error) ? undefined : lesson?.courseId;
+  useEffect(() => {
+    if (user && openCourseId) saveLastCourseId(user.id, openCourseId);
+  }, [user, openCourseId]);
 
   const invalidateCourseProgress = () => {
     queryClient.invalidateQueries({ queryKey: ['lesson', id] });
@@ -79,36 +83,27 @@ export function LessonPage() {
     quizHeadingRef.current?.focus({ preventScroll: true });
   };
 
-  const showCompletionError = (err: unknown, fallback: string) => {
-    setCompletionNotice(err instanceof Error ? err.message : fallback);
-    // The author has just added a quiz to this lesson: load it.
-    if (err instanceof ApiError && err.status === 409) {
-      queryClient.invalidateQueries({ queryKey: ['lesson', id] });
-    }
-  };
-
-  const completeMutation = useMutation({
+  const completion = {
     mutationFn: () => apiClient.completeLesson(id),
-    onSuccess: () => {
-      invalidateCourseProgress();
-      setCompletionNotice(null);
-    },
-    onError: (err) => showCompletionError(err, 'Không thể cập nhật tiến độ bài học.'),
-  });
-
-  const completeAndAdvanceMutation = useMutation({
-    mutationFn: async (nextId: string): Promise<string> => {
-      if (!lesson?.isCompleted) {
-        await apiClient.completeLesson(id);
+    onSuccess: invalidateCourseProgress,
+    onError: (err: Error) => {
+      // The author has just added a quiz to this lesson: load it.
+      if (err instanceof ApiError && err.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ['lesson', id] });
       }
-      return nextId;
     },
-    onSuccess: (nextId) => {
-      invalidateCourseProgress();
-      navigate(`/lessons/${nextId}`);
-    },
-    onError: (err) => showCompletionError(err, 'Không thể chuyển sang bài tiếp theo.'),
-  });
+  };
+  /** Two of them, so that an error shows next to the button that was pressed. */
+  const completeMutation = useMutation(completion);
+  const completeAndLeaveMutation = useMutation(completion);
+  // Not called any more once the learner has gone somewhere else in the meantime.
+  const completeAndGoTo = (path: string) =>
+    completeAndLeaveMutation.mutate(undefined, { onSuccess: () => navigate(path) });
+
+  // Alt + → can be pressed far away from the button.
+  useEffect(() => {
+    if (completeAndLeaveMutation.isError) advanceErrorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [completeAndLeaveMutation.isError]);
 
   // Keyboard shortcuts: Alt + Left (Previous lesson) / Alt + Right (Next lesson)
   useEffect(() => {
@@ -122,7 +117,7 @@ export function LessonPage() {
         e.preventDefault();
         if (!lesson.isCompleted && course?.sequentialLock) {
           if (needsQuiz) goToQuiz();
-          else completeAndAdvanceMutation.mutate(lesson.nextLessonId);
+          else if (!completeAndLeaveMutation.isPending) completeAndGoTo(`/lessons/${lesson.nextLessonId}`);
         } else {
           navigate(`/lessons/${lesson.nextLessonId}`);
         }
@@ -130,7 +125,7 @@ export function LessonPage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [lesson, needsQuiz, course?.sequentialLock, navigate, completeAndAdvanceMutation]);
+  });
 
   if (isPending) {
     return <div className="py-16 text-center text-sm text-ink-muted">Đang tải nội dung bài học...</div>;
@@ -157,161 +152,70 @@ export function LessonPage() {
   }
 
   const embedUrl = getYoutubeEmbedUrl(lesson.videoUrl);
-  const handleGoNext = () => {
-    if (!lesson.nextLessonId) return;
-    if (needsQuiz) return goToQuiz();
-    if (!lesson.isCompleted) {
-      completeAndAdvanceMutation.mutate(lesson.nextLessonId);
-    } else {
-      navigate(`/lessons/${lesson.nextLessonId}`);
-    }
-  };
+  const coursePath = `/courses/${lesson.courseSlug}`;
+  const nextPath = lesson.nextLessonId ? `/lessons/${lesson.nextLessonId}` : coursePath;
+
+  const outline = (
+    <div className="space-y-3">
+      {course && (
+        <div className="space-y-1 px-3">
+          <div className="flex justify-between text-xs text-ink-muted">
+            <span>
+              Đã học {course.completedLessons}/{course.lessonCount} bài
+            </span>
+            <span className="font-semibold text-accent-text">{course.progressPercent}%</span>
+          </div>
+          <ProgressBar value={course.progressPercent} />
+        </div>
+      )}
+      <QueryStatus query={courseQuery} loading="Đang tải mục lục..." fallback="Không tải được mục lục." />
+      {course && (
+        <CourseOutline
+          chapters={course.chapters}
+          openLessonId={lesson.id}
+          onNavigate={() => setIsOutlineOpen(false)}
+        />
+      )}
+    </div>
+  );
+
+  // The titles only fit below the lesson, not in the bar at the bottom of a phone.
+  const barButton = 'h-auto min-h-11 min-w-0 px-3 py-1.5 lg:max-w-[50%] lg:px-5 lg:py-3';
+  const lessonTitle = (title: string | null | undefined) =>
+    title && <span className="hidden break-words text-xs font-normal lg:block">{title}</span>;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
-      {/* Top Course Context & Quick Prev/Next Strip */}
-      <Card className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-          <Link
-            to={`/courses/${lesson.courseSlug}`}
-            className="inline-flex items-center gap-1.5 font-semibold text-accent-text hover:underline"
-          >
-            <BookOpen className="w-4 h-4" />
-            {lesson.courseTitle}
-          </Link>
-          <span className="text-ink-muted">/</span>
-          <span className="text-ink-soft font-medium">{lesson.chapterTitle}</span>
-          {lesson.lessonPosition && lesson.totalCourseLessons && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-raised text-ink-soft">
-              Bài {lesson.lessonPosition}/{lesson.totalCourseLessons}
-            </span>
-          )}
-        </div>
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem-var(--notice-height))] max-w-7xl flex-col gap-2 px-4 pt-2 sm:px-6 lg:min-h-0 lg:gap-4 lg:py-6">
+      <nav aria-label="Vị trí bài học" className="flex min-w-0 items-center gap-2 text-sm">
+        <Link
+          to={coursePath}
+          className="flex min-h-11 min-w-0 items-center gap-1.5 font-semibold text-accent-text hover:underline"
+        >
+          <BookOpen aria-hidden="true" className="w-4 h-4 shrink-0" />
+          <span className="truncate">{lesson.courseTitle}</span>
+        </Link>
+        <span aria-hidden="true" className="hidden text-ink-muted sm:inline">/</span>
+        <span className="hidden min-w-0 truncate text-ink-soft sm:inline">{lesson.chapterTitle}</span>
+        {lesson.lessonPosition && lesson.totalCourseLessons && (
+          <span className="ml-auto shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-ink-soft">
+            Bài {lesson.lessonPosition}/{lesson.totalCourseLessons}
+          </span>
+        )}
+      </nav>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!lesson.prevLessonId}
-            title={
-              lesson.prevLessonTitle
-                ? `Bài trước: ${lesson.prevLessonTitle} (Alt + ←)`
-                : 'Đây là bài đầu tiên của khóa học'
-            }
-            onClick={() => lesson.prevLessonId && navigate(`/lessons/${lesson.prevLessonId}`)}
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Bài trước
-          </Button>
-
-          {lesson.nextLessonId ? (
-            <Button
-              variant={lesson.isCompleted ? 'primary' : 'success'}
-              size="sm"
-              disabled={completeAndAdvanceMutation.isPending}
-              title={
-                lesson.nextLessonTitle
-                  ? `Tiếp theo: ${lesson.nextLessonTitle} (Alt + →)`
-                  : 'Bài tiếp theo'
-              }
-              onClick={handleGoNext}
-            >
-              {lesson.isCompleted ? 'Bài tiếp theo' : needsQuiz ? 'Làm quiz để qua bài' : 'Hoàn thành & Qua bài tiếp'}
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          ) : (
-            <Link to={`/courses/${lesson.courseSlug}`}>
-              <Button variant="secondary" size="sm">
-                Tổng quan khóa
-              </Button>
-            </Link>
-          )}
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Sidebar Curriculum */}
-        <aside className="min-w-0 space-y-4 lg:col-span-4 xl:col-span-3">
-          <Card className="scroll-p-2 p-4 space-y-3 lg:sticky lg:top-[calc(5rem+var(--notice-height))] lg:max-h-[calc(100vh-6rem-var(--notice-height))] lg:overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Mục lục khóa học
-              </span>
-              <Link
-                to={`/courses/${lesson.courseSlug}`}
-                className="text-xs font-semibold text-accent-text hover:underline"
-              >
-                Chi tiết
-              </Link>
-            </div>
-
-            {course && (
-              <div className="space-y-1 pb-2 border-b border-line">
-                <div className="flex justify-between text-xs text-ink-muted">
-                  <span>
-                    Đã học {course.completedLessons}/{course.lessonCount} bài
-                  </span>
-                  <span className="font-semibold text-accent-text">
-                    {course.progressPercent}%
-                  </span>
-                </div>
-                <ProgressBar value={course.progressPercent} />
-              </div>
-            )}
-
-            <div className="space-y-3">
-              {course?.chapters.map((ch) => (
-                <div key={ch.id} className="space-y-1">
-                  <div className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2">
-                    {ch.title}
-                  </div>
-                  {ch.lessons.map((item) => {
-                    const active = item.id === lesson.id;
-                    if (item.isLocked && !active) {
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-ink-muted cursor-not-allowed"
-                          title="Hoàn thành bài trước để mở bài này"
-                        >
-                          <Lock className="w-3.5 h-3.5 shrink-0" />
-                          <span className="line-clamp-2">{item.title}</span>
-                        </div>
-                      );
-                    }
-                    return (
-                      <Link
-                        key={item.id}
-                        to={`/lessons/${item.id}`}
-                        className={cn(
-                          'flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors',
-                          active
-                            ? 'bg-accent-soft text-accent-text font-semibold'
-                            : 'text-ink-soft hover:bg-raised'
-                        )}
-                      >
-                        {item.isCompleted ? (
-                          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-ink-muted shrink-0" />
-                        )}
-                        <span className="line-clamp-2">{item.title}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+      <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
+        <aside aria-label="Mục lục khóa học" className="hidden min-w-0 lg:col-span-4 lg:block xl:col-span-3">
+          <Card className="scroll-box sticky top-[calc(5rem+var(--notice-height))] max-h-[calc(100dvh-6rem-var(--notice-height))] scroll-p-2 overflow-y-auto px-1 py-4">
+            {outline}
           </Card>
         </aside>
 
-        {/* Main Lesson Content */}
-        <div className="min-w-0 space-y-6 lg:col-span-8 xl:col-span-9">
-          <Card className="p-6 sm:p-8 space-y-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-8 xl:col-span-9">
+          <Card className="p-4 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
-              <div>
-                <div className="text-xs font-medium text-ink-muted">{lesson.chapterTitle}</div>
-                <h1 className="text-2xl font-bold text-ink mt-1">{lesson.title}</h1>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-ink-muted sm:hidden">{lesson.chapterTitle}</div>
+                <h1 className="break-words text-2xl font-bold text-ink">{lesson.title}</h1>
               </div>
 
               {lesson.isCompleted ? (
@@ -323,6 +227,7 @@ export function LessonPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-11 md:h-8"
                   disabled={completeMutation.isPending}
                   onClick={() => completeMutation.mutate()}
                 >
@@ -332,13 +237,13 @@ export function LessonPage() {
               )}
             </div>
 
-            {completionNotice && (
+            {completeMutation.error && (
               <StatusText
                 tone="warning"
                 role="status"
                 className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3"
               >
-                {completionNotice}
+                {completeMutation.error.message}
               </StatusText>
             )}
 
@@ -378,85 +283,87 @@ export function LessonPage() {
                 onLessonChanged={invalidateCourseProgress}
               />
             )}
-
-            {/* Rich Bottom Prev / Next Lesson Cards */}
-            <div className="pt-6 border-t border-line grid sm:grid-cols-2 gap-4">
-              {lesson.prevLessonId ? (
-                <button
-                  type="button"
-                  onClick={() => navigate(`/lessons/${lesson.prevLessonId}`)}
-                  className="text-left p-4 rounded-xl border border-line hover:border-accent-text bg-raised transition-colors group"
-                >
-                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted group-hover:text-accent-text">
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Quay về bài học trước
-                  </div>
-                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
-                    {lesson.prevLessonTitle || 'Bài học trước'}
-                  </div>
-                </button>
-              ) : (
-                <Link
-                  to={`/courses/${lesson.courseSlug}`}
-                  className="text-left p-4 rounded-xl border border-line hover:border-line-strong bg-raised transition-colors"
-                >
-                  <div className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Mục lục khóa học
-                  </div>
-                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
-                    {lesson.courseTitle}
-                  </div>
-                </Link>
-              )}
-
-              {lesson.nextLessonId ? (
-                <button
-                  type="button"
-                  disabled={completeAndAdvanceMutation.isPending}
-                  onClick={handleGoNext}
-                  className="text-right p-4 rounded-xl border-2 border-accent hover:border-accent-text bg-accent-soft transition-colors group"
-                >
-                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-accent-text">
-                    {lesson.isCompleted
-                      ? 'Tiếp tục bài học tiếp theo'
-                      : needsQuiz
-                      ? 'Làm quiz để hoàn thành bài này'
-                      : 'Hoàn thành bài này & Qua bài tiếp theo'}
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  <div className="mt-1 text-sm font-bold text-ink line-clamp-1">
-                    {lesson.nextLessonTitle || 'Bài học tiếp theo'}
-                  </div>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const goToCourse = () => navigate(`/courses/${lesson.courseSlug}`);
-                    if (lesson.isCompleted) goToCourse();
-                    else if (needsQuiz) goToQuiz();
-                    else completeMutation.mutate(undefined, { onSuccess: goToCourse });
-                  }}
-                  className="text-right p-4 rounded-xl border-2 border-success-line hover:border-success bg-success-soft transition-colors"
-                >
-                  <div className="inline-flex items-center justify-end gap-1 text-xs font-bold text-success">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {lesson.isCompleted
-                      ? 'Đã ở bài cuối khóa'
-                      : needsQuiz
-                      ? 'Làm quiz để hoàn thành bài cuối cùng'
-                      : 'Hoàn thành bài cuối cùng'}
-                  </div>
-                  <div className="mt-1 text-sm font-bold text-ink">
-                    Về trang tổng quan khóa học →
-                  </div>
-                </button>
-              )}
-            </div>
           </Card>
+
+          <BottomBar className="-mx-4 mt-auto px-3 pt-2 sm:-mx-6 lg:static lg:mx-0 lg:mt-0 lg:border-0 lg:bg-transparent lg:p-0">
+            {completeAndLeaveMutation.error && (
+              <div ref={advanceErrorRef} className="pb-2">
+                <StatusText tone="warning" role="status">
+                  {completeAndLeaveMutation.error.message}
+                </StatusText>
+              </div>
+            )}
+            <nav aria-label="Chuyển bài" className="flex gap-2 pb-2 lg:justify-between lg:gap-4 lg:pb-0">
+              {lesson.prevLessonId ? (
+                <Link
+                  to={`/lessons/${lesson.prevLessonId}`}
+                  title="Bài trước (Alt + ←)"
+                  className={buttonClass('outline', 'md', cn(barButton, 'lg:justify-start lg:text-left'))}
+                >
+                  <ChevronLeft aria-hidden="true" className="w-4 h-4 shrink-0" />
+                  <span className="min-w-0">
+                    Trước {lessonTitle(lesson.prevLessonTitle)}
+                  </span>
+                </Link>
+              ) : (
+                <Button variant="outline" disabled title="Đây là bài đầu tiên của khóa học" className={barButton}>
+                  <ChevronLeft aria-hidden="true" className="w-4 h-4 shrink-0" />
+                  Trước
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                aria-haspopup="dialog"
+                className={cn(barButton, 'lg:hidden')}
+                onClick={() => setIsOutlineOpen(true)}
+              >
+                <List aria-hidden="true" className="w-4 h-4 shrink-0" />
+                Mục lục
+              </Button>
+              {lesson.isCompleted ? (
+                <Link
+                  to={nextPath}
+                  title={lesson.nextLessonId ? 'Bài tiếp theo (Alt + →)' : undefined}
+                  className={buttonClass('primary', 'md', cn(barButton, 'flex-1 lg:flex-none lg:text-right'))}
+                >
+                  <span className="min-w-0">
+                    {lesson.nextLessonId ? 'Bài sau' : 'Về khóa học'} {lessonTitle(lesson.nextLessonTitle)}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="w-4 h-4 shrink-0" />
+                </Link>
+              ) : (
+                <Button
+                  className={cn(barButton, 'flex-1 lg:flex-none lg:text-right')}
+                  disabled={completeAndLeaveMutation.isPending}
+                  onClick={() => (needsQuiz ? goToQuiz() : completeAndGoTo(nextPath))}
+                >
+                  <span className="min-w-0">
+                    {needsQuiz
+                      ? 'Làm quiz'
+                      : completeAndLeaveMutation.isPending
+                        ? 'Đang lưu...'
+                        : lesson.nextLessonId
+                          ? 'Đã học, bài sau'
+                          : 'Hoàn thành khóa'}{' '}
+                    {!needsQuiz && lessonTitle(lesson.nextLessonTitle)}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="w-4 h-4 shrink-0" />
+                </Button>
+              )}
+            </nav>
+          </BottomBar>
         </div>
       </div>
+
+      <Modal
+        open={isOutlineOpen}
+        onClose={() => setIsOutlineOpen(false)}
+        title="Mục lục khóa học"
+        maxWidth="max-w-lg"
+        isSheet
+      >
+        {outline}
+      </Modal>
     </div>
   );
 }
