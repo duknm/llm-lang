@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca quá giới hạn thì không kiểm tra từng từ; đổi câu báo từ trùng
 // 2026-12-24: thêm ca hai dòng cùng Id
 // 2026-12-23: tạo file
 
@@ -24,6 +25,15 @@ public class LessonWordValidatorTests
         Assert.Empty(Errors());
         Assert.Empty(Errors(Many(200)));
         Assert.Equal(["Mỗi bài tối đa 200 từ."], Errors(Many(201)));
+    }
+
+    [Fact]
+    public void BeyondTheLimit_WordsAreNotChecked()
+    {
+        var empty = new UpsertLessonWordRequest(null!, null, null, null!, null);
+
+        Assert.Equal(400, Errors(Enumerable.Repeat(empty, 200).ToArray()).Length);
+        Assert.Equal(["Mỗi bài tối đa 200 từ."], Errors(Enumerable.Repeat(empty, 201).ToArray()));
     }
 
     [Fact]
@@ -72,8 +82,8 @@ public class LessonWordValidatorTests
         var other = Word with { MeaningVi = "chào" };
         var sameOnceStored = new UpsertLessonWordRequest(" 你好", "x", "ni\u030C ha\u030Co ", "xin chào ", "ví dụ");
 
-        Assert.Equal(["Dòng 3 trùng với dòng 1."], Errors(Word, other, sameOnceStored));
+        Assert.Equal(["Từ thứ 3 trùng với từ thứ 1."], Errors(Word, other, sameOnceStored));
         Assert.Empty(Errors(Word, other, Word with { Reading = null }, Word with { Text = "您好" }));
-        Assert.Equal(["Dòng 2 trùng với dòng 1."], Errors(Word with { Reading = null }, Word with { Reading = " " }));
+        Assert.Equal(["Từ thứ 2 trùng với từ thứ 1."], Errors(Word with { Reading = null }, Word with { Reading = " " }));
     }
 }

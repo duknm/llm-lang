@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm type nhập chương từ file
 // 2026-12-28: quiz có bài đọc dùng chung và giới hạn thời gian
 // 2026-12-26: thêm WordForm, User.wordForms, tên và font hai dạng chữ của Language, ReviewWord
 // 2026-12-25: ghi chú lỗi 429 của nhập mã mời
@@ -191,6 +192,50 @@ export interface UpsertLessonInput {
   contentMarkdown: string;
   videoUrl?: string | null;
   orderIndex: number;
+}
+
+/**
+ * Chapters with everything in them, in order. At most 20 chapters, 100 lessons in each and 200 in all, 5 MB. What is
+ * optional may be left out. How authors write it as a file: docs/CONTENT-FORMAT.md.
+ */
+export interface ImportChaptersInput {
+  chapters: {
+    title: string;
+    /** At least one. */
+    lessons: ImportLessonInput[];
+  }[];
+}
+
+export interface ImportLessonInput {
+  title: string;
+  contentMarkdown?: string;
+  videoUrl?: string;
+  words?: (Pick<LessonWord, 'text' | 'meaningVi'> & Partial<LessonWord>)[];
+  /** Like `UpsertQuizInput`, without ids and version: everything is new. */
+  quiz?: {
+    /** 80 when left out. */
+    passPercent?: number;
+    timeLimitMinutes?: number;
+    passages?: { title?: string; content: string; source?: string }[];
+    questions: {
+      type: QuizQuestionType;
+      prompt: string;
+      audioText?: string;
+      options?: string[];
+      answers: string[];
+      explanation?: string;
+      wordText?: string;
+      passageIndex?: number;
+    }[];
+  };
+}
+
+/** How many of each were created. */
+export interface ImportChaptersResult {
+  chapters: number;
+  lessons: number;
+  words: number;
+  questions: number;
 }
 
 export interface ManageDashboardStats {

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: chuyển phần làm sạch một từ sang cleanWord
 // 2026-12-28: itemErrorMessages nhận nhãn theo từng danh sách
 // 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; ô dạng thứ hai có lang và font riêng
 // 2026-12-24: gửi lại id của từ; hỏi trước khi lưu nếu có từ bị xóa, vì thẻ ôn của người học sẽ mất
@@ -15,7 +16,7 @@ import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client'
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal } from '@/components/ui/primitives';
 import { WordImportPanel } from '@/components/WordImportPanel';
-import { cleanText, matchSavedWords, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
+import { cleanWord, matchSavedWords, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
 import { textAltLanguage, wordFormNames } from '@/lib/wordForms';
 import type { Language, LessonWord, ManageLessonWord, ManageLessonWords } from '@/types/api';
@@ -52,14 +53,7 @@ const toRow = (word: ManageLessonWord, key: number): WordRow => ({
   example: word.example ?? '',
 });
 
-const toWord = (row: WordRow): ManageLessonWord => ({
-  id: row.id,
-  text: cleanText(row.text),
-  textAlt: cleanText(row.textAlt) || null,
-  reading: cleanText(row.reading) || null,
-  meaningVi: cleanText(row.meaningVi),
-  example: cleanText(row.example) || null,
-});
+const toWord = (row: WordRow): ManageLessonWord => ({ id: row.id, ...cleanWord(row) });
 
 function confirmRemoval(removed: LessonWord[]): boolean {
   const names = removed.slice(0, MAX_LISTED_WORDS).map((word) => word.text).join(', ');

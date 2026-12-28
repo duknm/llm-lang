@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: tách Apply để nhập chương từ file dùng chung
 // 2026-12-24: từ không có phiên âm không còn được ghép chỉ theo chữ
 // 2026-12-24: giữ Id của từ giữa các lần lưu, vì thẻ ôn trỏ tới nó
 // 2026-12-23: bài học bị xóa trong lúc lưu luôn trả 404
@@ -44,26 +45,7 @@ public class LessonWordManageService(IAppDbContext db, ICurrentUser user)
         if ((stored?.Version ?? 0) != request.Version)
             throw await db.ConflictUnlessDeletedAsync(lessonId, ErrorMessages.LessonWordsEditConflict, ct);
 
-        var kept = MatchStored(existing, request.Words);
-
-        var set = stored ?? new LessonWordSet { LessonId = lessonId };
-        if (stored is null)
-            db.LessonWordSets.Add(set);
-        set.Version++;
-
-        var words = new List<LessonWord>(request.Words.Count);
-        for (var i = 0; i < request.Words.Count; i++)
-        {
-            var word = kept[i];
-            if (word is null)
-            {
-                word = new LessonWord { LessonId = lessonId };
-                db.LessonWords.Add(word);
-            }
-            Fill(word, request.Words[i], i + 1);
-            words.Add(word);
-        }
-        db.LessonWords.RemoveRange(existing.Except(words));
+        var (set, words) = Apply(db, lessonId, stored, existing, request.Words);
 
         try
         {
@@ -82,6 +64,36 @@ public class LessonWordManageService(IAppDbContext db, ICurrentUser user)
             set.Version,
             words.Select(w => new ManageLessonWordResponse(w.Id, w.Text, w.TextAlt, w.Reading, w.MeaningVi, w.Example))
                 .ToList());
+    }
+
+    /// <summary>
+    /// Puts the rows into the list and raises its version. Does not save: importing chapters adds many lists at once.
+    /// existing are all stored words of the lesson.
+    /// </summary>
+    internal static (LessonWordSet Set, List<LessonWord> Words) Apply(
+        IAppDbContext db, Guid lessonId, LessonWordSet? stored, List<LessonWord> existing, IReadOnlyList<UpsertLessonWordRequest> rows)
+    {
+        var kept = MatchStored(existing, rows);
+
+        var set = stored ?? new LessonWordSet { LessonId = lessonId };
+        if (stored is null)
+            db.LessonWordSets.Add(set);
+        set.Version++;
+
+        var words = new List<LessonWord>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var word = kept[i];
+            if (word is null)
+            {
+                word = new LessonWord { LessonId = lessonId };
+                db.LessonWords.Add(word);
+            }
+            Fill(word, rows[i], i + 1);
+            words.Add(word);
+        }
+        db.LessonWords.RemoveRange(existing.Except(words));
+        return (set, words);
     }
 
     /// <summary>

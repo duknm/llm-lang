@@ -1,0 +1,102 @@
+{
+  "format": "llmoon-chapters",
+  "formatVersion": 1,
+  "chapters": [
+    {
+      "title": "Chương mẫu 1: Làm quen",
+      "lessons": [
+        {
+          "title": "Cách học chương này",
+          "contentMarkdown": "Bài này **chỉ có chữ**, không có từ vựng hay quiz. Người học tự bấm đánh dấu đã xong.\n\n1. Đọc nội dung bài.\n2. Xem bảng từ vựng, bấm nghe từng từ.\n3. Làm quiz ở cuối bài.\n\n| Ký hiệu | Nghĩa |\n| --- | --- |\n| **chữ đậm** | phần cần nhớ |"
+        },
+        {
+          "title": "Đồ vật trong lớp học",
+          "contentMarkdown": "Mẫu câu: **There is** + một vật, **There are** + nhiều vật.\n\n- There is a lamp on the desk.\n- There are two chairs near the window.",
+          "words": [
+            { "text": "desk", "reading": "/desk/", "meaningVi": "bàn học", "example": "My desk is next to the door." },
+            { "text": "chair", "reading": "/tʃeə/", "meaningVi": "cái ghế", "example": "This chair is too low for me." },
+            { "text": "window", "reading": "/ˈwɪndəʊ/", "meaningVi": "cửa sổ", "example": "Please open the window." },
+            { "text": "lamp", "reading": "/læmp/", "meaningVi": "đèn bàn", "example": "The lamp is still on." }
+          ],
+          "quiz": {
+            "passPercent": 70,
+            "questions": [
+              {
+                "type": "SingleChoice",
+                "prompt": "Nghe và chọn từ đúng.",
+                "audioText": "window",
+                "options": ["window", "chair", "lamp"],
+                "answers": ["window"],
+                "wordText": "window"
+              },
+              {
+                "type": "TypedAnswer",
+                "prompt": "Viết từ tiếng Anh có nghĩa là \"cái ghế\".",
+                "answers": ["chair", "a chair"],
+                "explanation": "Câu gõ nhận mọi đáp án trong danh sách, không phân biệt hoa thường.",
+                "wordText": "chair"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Chương mẫu 2: Đề luyện nhỏ",
+      "lessons": [
+        {
+          "title": "Đề luyện 5 phút",
+          "contentMarkdown": "Đề có 5 câu, làm trong 5 phút. Hết giờ thì bài tự nộp.",
+          "videoUrl": null,
+          "words": [],
+          "quiz": {
+            "passPercent": 60,
+            "timeLimitMinutes": 5,
+            "passages": [
+              {
+                "title": "The cat at the library",
+                "content": "A small black cat lives near our village library. Every morning it waits at the door until Mrs. Lan arrives with the keys.\n\nWhile people read, the cat sleeps on an old chair [b]beside[/b] the window. Children often come just to see it, and many of them go home with a new book.",
+                "source": "Đoạn văn tự viết cho file mẫu"
+              }
+            ],
+            "questions": [
+              {
+                "type": "SingleChoice",
+                "prompt": "Chọn từ có phần gạch chân phát âm khác các từ còn lại.",
+                "options": ["s[u]ea[/u]t", "br[u]ea[/u]d", "m[u]ea[/u]t", "t[u]ea[/u]ch"],
+                "answers": ["br[u]ea[/u]d"],
+                "explanation": "\"bread\" đọc là /e/, ba từ còn lại đọc là /iː/."
+              },
+              {
+                "type": "SingleChoice",
+                "prompt": "Who opens the library in the morning?",
+                "options": ["The cat", "Mrs. Lan", "The children"],
+                "answers": ["Mrs. Lan"],
+                "passageIndex": 0
+              },
+              {
+                "type": "SingleChoice",
+                "prompt": "The word \"[u]beside[/u]\" is closest in meaning to ______.",
+                "options": ["next to", "far from", "under"],
+                "answers": ["next to"],
+                "passageIndex": 0
+              },
+              {
+                "type": "TypedAnswer",
+                "prompt": "Where does the cat sleep? It sleeps on an old ______.",
+                "answers": ["chair"],
+                "passageIndex": 0
+              },
+              {
+                "type": "TypedAnswer",
+                "prompt": "Viết dạng đúng của động từ: She ______ (go) to school every day.",
+                "answers": ["goes"],
+                "explanation": "Chủ ngữ \"She\" nên động từ thêm \"es\"."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

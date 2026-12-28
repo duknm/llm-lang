@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nhớ khóa đang nhập từ file, để cửa sổ nhập không tự bật ở khóa khác
+// 2026-12-28: thêm nút "Nhập từ file" cho từng khóa
 // 2026-12-28: gợi ý nhãn kỳ thi có "Thi vào 10"
 // 2026-12-25: luôn hỏi trước khi gửi Công khai lúc sửa khóa; tạo khóa luôn gửi chế độ đã chọn; không báo đỏ nhầm với API cũ
 // 2026-12-25: chọn Công khai / Riêng tư cho khóa học và kiểm tra lại sau khi lưu; khung mã mời; nhãn Riêng tư
@@ -29,6 +31,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  FileUp,
   FolderPlus,
   Languages,
   ListChecks,
@@ -36,8 +39,9 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ConnectionError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
+import { ApiError, ConnectionError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { ChapterImportDialog } from '@/components/ChapterImportDialog';
 import { InviteCodePanel } from '@/components/InviteCodePanel';
 import { LessonWordsEditor } from '@/components/LessonWordsEditor';
 import { ManageStatsView } from '@/components/ManageStatsView';
@@ -144,6 +148,9 @@ export function ManagePage() {
 
   const [wordsLesson, setWordsLesson] = useState<{ id: string; title: string } | null>(null);
   const [quizLesson, setQuizLesson] = useState<{ id: string; title: string } | null>(null);
+
+  /** The course, not only whether: that course may become unavailable, and another one be selected. */
+  const [importCourseId, setImportCourseId] = useState<string | null>(null);
 
   const languagesQuery = useQuery({ queryKey: ['languages'], queryFn: () => apiClient.getLanguages() });
   const languages = shownData(languagesQuery) ?? [];
@@ -537,12 +544,17 @@ export function ManagePage() {
                       {selectedCourse.title}
                     </h2>
                   </div>
-                  <Link
-                    to={`/manage/courses/${selectedCourse.id}/progress`}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-medium text-ink-soft hover:bg-raised"
-                  >
-                    <Users className="w-4 h-4" /> Tiến độ lớp
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => setImportCourseId(selectedCourse.id)}>
+                      <FileUp className="w-4 h-4" /> Nhập từ file
+                    </Button>
+                    <Link
+                      to={`/manage/courses/${selectedCourse.id}/progress`}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm font-medium text-ink-soft hover:bg-raised"
+                    >
+                      <Users className="w-4 h-4" /> Tiến độ lớp
+                    </Link>
+                  </div>
                 </div>
 
                 {selectedCourse.visibility === 'Private' && (
@@ -996,6 +1008,25 @@ export function ManagePage() {
           </div>
         </form>
       </Modal>
+
+      {selectedCourse && selectedCourse.id === importCourseId && (
+        <ChapterImportDialog
+          course={selectedCourse}
+          courseQuery={selectedCourseQuery}
+          isUnconfirmed={isContentUnconfirmed}
+          onClose={() => setImportCourseId(null)}
+          onError={(error) => {
+            reloadIfUnconfirmed(error);
+            // It has chapters this page may not show yet.
+            if (error instanceof ApiError && error.status === 409) void refreshAll();
+          }}
+          onDone={(message) => {
+            setImportCourseId(null);
+            showSuccess(message);
+            void refreshAll();
+          }}
+        />
+      )}
 
       {wordsLesson && (
         <LessonWordsEditor

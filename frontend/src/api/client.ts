@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm importChapters; itemErrorMessages hiểu đường dẫn nhiều cấp (withItemPlace)
 // 2026-12-28: itemErrorMessages phân biệt câu hỏi và bài đọc; saveQuiz trả 409 cho trang soạn bản cũ
 // 2026-12-26: thêm API lưu lựa chọn dạng chữ
 // 2026-12-25: thêm API vào khóa bằng mã mời, xem và đổi mã, xóa người học khỏi khóa
@@ -27,6 +28,8 @@ import type {
   CourseSummary,
   CourseWeakWords,
   DueCards,
+  ImportChaptersInput,
+  ImportChaptersResult,
   Language,
   LearnerAttemptDetail,
   LearnerProgress,
@@ -109,15 +112,24 @@ export function getUserErrorMessage(
 }
 
 /**
- * Errors of a list come keyed like "questions[3].Options": say which item they are about, e.g. "Câu 4: ...".
- * `itemLabels` has the word for each list, e.g. { questions: 'Câu' }.
+ * Says which item an error is about: "chapters[0].Lessons[2].Title" becomes "Chương 1, bài 3: ...". The API does not
+ * always write the names of lists in the same case. `itemLabels` has the word for each list, e.g. { questions: 'Câu' };
+ * a list without one is left out.
  */
+export function withItemPlace(path: string, message: string, itemLabels: Record<string, string>): string {
+  const places = [...path.matchAll(/(\w+)\[(\d+)\]/g)].flatMap(([, list, index]) => {
+    const label = itemLabels[list.toLowerCase()];
+    return label ? `${label} ${Number(index) + 1}` : [];
+  });
+  return places.length > 0 ? `${places.join(', ')}: ${message}` : message;
+}
+
+/** The errors of a request, each with the item it is about (see `withItemPlace`). */
 export function itemErrorMessages(error: unknown, fallback: string, itemLabels: Record<string, string>): string[] {
   if (error instanceof ApiError && error.errors) {
-    return Object.entries(error.errors).flatMap(([field, messages]) => {
-      const [, list, index] = /^(\w+)\[(\d+)\]/.exec(field) ?? [];
-      return messages.map((message) => (list ? `${itemLabels[list]} ${Number(index) + 1}: ${message}` : message));
-    });
+    return Object.entries(error.errors).flatMap(([path, messages]) =>
+      messages.map((message) => withItemPlace(path, message, itemLabels))
+    );
   }
   return [getUserErrorMessage(error, fallback)];
 }
@@ -474,6 +486,17 @@ export const apiClient = {
 
   createChapter(input: UpsertChapterInput): Promise<void> {
     return requestJson<void>('/api/manage/chapters', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /**
+   * Adds chapters at the end of the course: all of them, or none when anything is wrong. 409 when the course already has
+   * a chapter with one of the titles. 404 also from an API older than this route.
+   */
+  importChapters(courseId: string, input: ImportChaptersInput): Promise<ImportChaptersResult> {
+    return requestJson<ImportChaptersResult>(`/api/manage/courses/${encodeURIComponent(courseId)}/chapters/import`, {
       method: 'POST',
       body: JSON.stringify(input),
     });

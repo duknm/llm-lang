@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: bỏ qua transaction của EF InMemory
 // 2026-12-25: dùng JWT, ValidationFilter và cách ghi enum như Program.cs; rate limiter đứng sau authentication; thêm SendAsync, SeedAsync
 // 2026-12-23: tạo file (chuyển từ AuthRateLimitingTests), thêm CORS và route báo lỗi 500
 
@@ -53,7 +54,7 @@ public static class TestApi
 
         var dbName = Guid.NewGuid().ToString();
         builder.Services.AddApplication(builder.Configuration);
-        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName).ConfigureWarnings(TestDb.IgnoreTransactions));
         builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentUser, CurrentUser>();

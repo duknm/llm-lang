@@ -1,5 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm MAX_QUESTIONS, MAX_PASSAGES (chuyển từ QuizEditor) để nhập chương từ file dùng chung
 // 2026-12-28: tạo file
+
+/** Same limits as UpsertQuizRequestValidator. */
+export const MAX_QUESTIONS = 100;
+export const MAX_PASSAGES = 20;
 
 export interface PassageGroup<T, P> {
   /** Null for questions on their own. */

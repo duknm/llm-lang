@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: quá giới hạn thì không kiểm tra từng câu, từng bài đọc
 // 2026-12-28: danh sách bài đọc đã sai thì không kiểm tra câu của từng bài
 // 2026-12-28: kiểm tra bài đọc và giới hạn thời gian
 // 2026-12-23: tạo file
@@ -22,7 +23,9 @@ public class UpsertQuizRequestValidator : AbstractValidator<UpsertQuizRequest>
             .Must(questions => questions.Count <= MaxQuestions).WithMessage($"Quiz tối đa {MaxQuestions} câu hỏi.")
             .Must(questions => questions.All(q => q is not null)).WithMessage("Câu hỏi không hợp lệ.")
             .Must(questions => AreDistinct(questions.Select(q => q.Id))).WithMessage("Một câu hỏi bị gửi lặp lại.");
-        RuleForEach(x => x.Questions).SetValidator(new UpsertQuizQuestionRequestValidator());
+        // Beyond a limit every item could add errors of its own.
+        When(x => x.Questions?.Count <= MaxQuestions, () =>
+            RuleForEach(x => x.Questions).SetValidator(new UpsertQuizQuestionRequestValidator()));
 
         RuleFor(x => x.TimeLimitMinutes).InclusiveBetween(1, MaxTimeLimitMinutes)
             .WithMessage($"Giới hạn thời gian phải từ 1 đến {MaxTimeLimitMinutes} phút, hoặc để trống.");
@@ -30,7 +33,8 @@ public class UpsertQuizRequestValidator : AbstractValidator<UpsertQuizRequest>
             .Must(passages => passages is null || passages.Count <= MaxPassages).WithMessage($"Quiz tối đa {MaxPassages} bài đọc.")
             .Must(passages => passages is null || passages.All(p => p is not null)).WithMessage("Bài đọc không hợp lệ.")
             .Must(passages => passages is null || AreDistinct(passages.Select(p => p.Id))).WithMessage("Một bài đọc bị gửi lặp lại.");
-        RuleForEach(x => x.Passages).SetValidator(new UpsertQuizPassageRequestValidator());
+        When(x => x.Passages?.Count <= MaxPassages, () =>
+            RuleForEach(x => x.Passages).SetValidator(new UpsertQuizPassageRequestValidator()));
         RuleFor(x => x).Custom(CheckPassageQuestions);
     }
 
@@ -43,9 +47,9 @@ public class UpsertQuizRequestValidator : AbstractValidator<UpsertQuizRequest>
     /// <summary>Every passage has questions, and they stand next to each other.</summary>
     private static void CheckPassageQuestions(UpsertQuizRequest request, ValidationContext<UpsertQuizRequest> context)
     {
-        if (request.Questions is null || request.Questions.Any(q => q is null))
-            return;
         // Those rules have failed already, and every item here would add an error of its own.
+        if (request.Questions is null || request.Questions.Count > MaxQuestions || request.Questions.Any(q => q is null))
+            return;
         if (request.Passages is { } passages && (passages.Count > MaxPassages || passages.Any(p => p is null)))
             return;
 

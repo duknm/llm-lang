@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: bỏ qua transaction của EF InMemory
 // 2026-12-26: AddLanguageAsync có tên hai dạng chữ
 // 2026-12-23: thêm SeededOptionsAsync (chuyển từ QuizManageServiceTests)
 // 2026-12-23: thêm AddLanguageAsync
@@ -19,10 +20,15 @@ namespace Llm.Application.Tests.TestSupport;
 
 public static class TestDb
 {
+    /// <summary>The in-memory database has no transactions, and by default fails when one is started.</summary>
+    public static void IgnoreTransactions(WarningsConfigurationBuilder warnings) =>
+        warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning);
+
     /// <summary>A fresh in-memory database without any rows.</summary>
     public static AppDbContext CreateEmpty(params IInterceptor[] interceptors) => new(
         new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(IgnoreTransactions)
             .AddInterceptors(interceptors)
             .Options,
         TimeProvider.System);

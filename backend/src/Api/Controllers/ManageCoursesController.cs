@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm API nhập chương từ file
 // 2026-12-25: thêm API xem và đổi mã mời, xóa người học khỏi khóa
 // 2026-12-23: thêm API tiến độ lớp: từ hay sai, chi tiết người học, chi tiết lần làm
 // 2026-12-23: thêm GET / PUT danh sách từ của bài học
@@ -84,6 +85,15 @@ public class ManageCoursesController(
     {
         await courses.DeleteCourseAsync(id, ct);
         return NoContent();
+    }
+
+    /// <summary>Adds the chapters of a file. The limit is the size of the file: the page sends it without extra spaces.</summary>
+    [HttpPost("courses/{id:guid}/chapters/import")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<IActionResult> ImportChapters(Guid id, ImportChaptersRequest request, CancellationToken ct)
+    {
+        var created = await courses.ImportChaptersAsync(id, request, ct);
+        return Created($"/api/manage/courses/{id}", created);
     }
 
     [HttpPost("chapters")]

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: tách Apply để nhập chương từ file dùng chung
 // 2026-12-28: lưu bài đọc và giới hạn thời gian; trang soạn bản cũ không xóa được chúng
 // 2026-12-23: bài học bị xóa trong lúc lưu hoặc xóa quiz trả 404 thay vì 500 / 409
 // 2026-12-23: lưu WordText; chuyển kiểm tra quyền và lưu lại khi deadlock sang LessonEditing
@@ -41,6 +42,34 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
         if (request.Passages is null && (oldPassages.Count > 0 || stored?.TimeLimitMinutes is not null))
             throw new ConflictException(ErrorMessages.QuizEditorOutdated);
 
+        var quiz = Apply(db, lessonId, stored, oldPassages, request);
+
+        try
+        {
+            await db.SaveLessonPartAsync(lessonId, ErrorMessages.QuizEditConflict, ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Another tab created the quiz first: unique (lesson_id). Or it deleted a passage that got a question here:
+            // the foreign key fails before the version is compared.
+            var current = await db.Quizzes.AsNoTracking().Where(q => q.LessonId == lessonId)
+                .Select(q => new { q.Id, q.Version }).FirstOrDefaultAsync(ct);
+            if (current?.Id != stored?.Id || current?.Version != request.Version)
+                throw new ConflictException(ErrorMessages.QuizEditConflict);
+            throw;
+        }
+
+        // Not read again: a later save by someone else would come back with their version.
+        return ToResponse(quiz);
+    }
+
+    /// <summary>
+    /// Puts the request into the quiz, or into a new one, and raises its version. Does not save: importing chapters adds
+    /// many quizzes at once. oldPassages are all those of the stored quiz.
+    /// </summary>
+    internal static Quiz Apply(
+        IAppDbContext db, Guid lessonId, Quiz? stored, List<QuizPassage> oldPassages, UpsertQuizRequest request)
+    {
         var quiz = stored ?? new Quiz { LessonId = lessonId };
         var existing = quiz.Questions.ToDictionary(q => q.Id);
         if (request.Questions.Any(q => q.Id is { } id && !existing.ContainsKey(id)))
@@ -97,24 +126,7 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
         }
         db.QuizQuestions.RemoveRange(existing.Values);
         db.QuizPassages.RemoveRange(oldPassages.Except(passages));
-
-        try
-        {
-            await db.SaveLessonPartAsync(lessonId, ErrorMessages.QuizEditConflict, ct);
-        }
-        catch (DbUpdateException)
-        {
-            // Another tab created the quiz first: unique (lesson_id). Or it deleted a passage that got a question here:
-            // the foreign key fails before the version is compared.
-            var current = await db.Quizzes.AsNoTracking().Where(q => q.LessonId == lessonId)
-                .Select(q => new { q.Id, q.Version }).FirstOrDefaultAsync(ct);
-            if (current?.Id != stored?.Id || current?.Version != request.Version)
-                throw new ConflictException(ErrorMessages.QuizEditConflict);
-            throw;
-        }
-
-        // Not read again: a later save by someone else would come back with their version.
-        return ToResponse(quiz);
+        return quiz;
     }
 
     /// <summary>Also deletes the attempts. Lessons already completed stay completed.</summary>
