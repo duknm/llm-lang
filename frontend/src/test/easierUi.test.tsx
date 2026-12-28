@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nút "Làm quiz" mở trang làm quiz
 // 2026-12-28: tạo file, mục lục, cụm chuyển bài, trang khóa học, trang chủ khi đăng nhập, menu, vị trí cuộn
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -193,8 +194,8 @@ describe('Buttons at the end of a lesson', () => {
     const quiz = { questionCount: 1, passPercent: 80, bestScorePercent: null };
     const { calls, actor } = openApp(lessonPath(1), { routes: { [`GET /api${lessonPath(1)}`]: lesson(1, { quiz }) } });
     await heading(1);
-    await actor.click(bar().getByRole('button', { name: 'Làm quiz' }));
-    expect(screen.getByRole('heading', { name: 'Quiz cuối bài' })).toHaveFocus();
+    await actor.click(bar().getByRole('link', { name: 'Làm quiz' }));
+    expect(window.location.pathname).toBe(`${lessonPath(1)}/quiz`);
     expect(posts(calls)).toEqual([]);
   });
 

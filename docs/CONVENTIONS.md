@@ -277,6 +277,8 @@ frontend/src/
 - **Không báo nghĩa chỉ bằng màu:** câu báo đúng, lỗi, cảnh báo dùng `StatusText` (có icon riêng). Nhãn tự viết thì phải có icon hoặc chữ nói rõ.
 - **Viền focus** có một quy tắc chung trong `index.css`. Không tự thêm `focus:outline-none` hay `focus:ring-*`. Trong khung cuộn thì chừa chỗ cho viền bằng `scroll-p-*`.
 - **Thanh dính đáy** chỉ làm bằng `BottomBar`, mỗi trang tối đa một thanh. Nó ghi chiều cao vào `--bottom-bar-height` để trang chừa chỗ, không để thanh che phần tử đang focus.
+- **Trang làm quiz là ngoại lệ:** cao đúng `100dvh - --notice-height`, chỉ các khung bên trong cuộn, nên thanh đầu và thanh dưới không cần dính. Đặt route ngoài `AppLayout` thì phải tự hiện `SessionErrorNotice`.
+- **Chặn rời trang** (`useBlocker`) chỉ chặn `POP` (Back, Forward). Chặn cả `PUSH`, `REPLACE` là giữ luôn những lần web tự chuyển trang.
 - **Đổi query mà vẫn ở nguyên trang** thì truyền `preventScrollReset`, nếu không trang nhảy lên đầu. Link `#...` tới một chỗ trong trang thì dùng `<Link>` của router, không dùng `<a>`: để trình duyệt tự đổi hash thì router trả trang về chỗ cũ.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.
 - **Biến môi trường:** chỉ `VITE_API_BASE_URL`. Không đưa bí mật nào vào frontend.

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: theo màn làm quiz riêng: mở từ bài học, trả lời từng câu, nộp trong bảng câu hỏi
 // 2026-12-28: theo tên nút mới của trang bài học (một cụm chuyển bài)
 // 2026-12-28: thêm ca quiz bị xóa trước khi câu hỏi tải xong
 // 2026-12-24: thêm ca cảnh báo câu bỏ trống biến mất khi có kết quả
@@ -127,6 +128,22 @@ async function openLesson(routes: Record<string, unknown> = {}) {
   return calls;
 }
 
+/** From the lesson to the page of its quiz. */
+async function openQuiz(routes?: Record<string, unknown>) {
+  const calls = await openLesson(routes);
+  fireEvent.click(screen.getAllByRole('link', { name: 'Làm quiz' })[0]);
+  return calls;
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const option = (name = 'A. 你好') => screen.findByRole('radio', { name });
+/** By way of the question grid, where the button to submit is. */
+const openGrid = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /^Đã làm/ }));
+  return within(screen.getByRole('dialog', { name: 'Bảng câu hỏi' }));
+};
+const submit = async (name = 'Nộp bài') => fireEvent.click((await openGrid()).getByRole('button', { name }));
+
 const posts = (calls: { method: string; path: string }[]) => calls.filter((c) => c.method === 'POST').map((c) => c.path);
 
 beforeEach(() => {
@@ -146,7 +163,7 @@ describe('Lesson quiz', () => {
   it('completes the lesson when the quiz is passed', async () => {
     const actor = userEvent.setup();
     let passed = false;
-    const calls = await openLesson({
+    const calls = await openQuiz({
       'GET /api/lessons/{id}': () => lesson({ isCompleted: passed }),
       'POST /api/lessons/{id}/quiz/attempts': () => {
         passed = true;
@@ -154,10 +171,11 @@ describe('Lesson quiz', () => {
       },
     });
 
-    await actor.click(await screen.findByRole('radio', { name: '你好' }));
+    await actor.click(await option());
+    await actor.click(button('Sau'));
     await actor.type(screen.getByRole('textbox', { name: 'Câu trả lời cho câu 2' }), 'nǐ');
     const coursesLoaded = calls.filter((c) => c.path === `/api/courses/${slug()}`).length;
-    await actor.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    await submit();
 
     const status = await screen.findByText(/Bạn đã đạt quiz! Đúng 2\/2 câu \(100%\)/);
     expect(status).toHaveFocus();
@@ -167,6 +185,7 @@ describe('Lesson quiz', () => {
         { questionId: 'q-2', answer: 'nǐ' },
       ],
     });
+    await actor.click(button('Về bài học'));
     expect(await screen.findByText('Đã hoàn thành bài học')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Bài sau/ })).toBeInTheDocument();
     expect(calls.filter((c) => c.path === `/api/courses/${slug()}`).length).toBeGreaterThan(coursesLoaded);
@@ -175,32 +194,33 @@ describe('Lesson quiz', () => {
 
   it('shows what was wrong after a failed attempt and lets the learner start over', async () => {
     const actor = userEvent.setup();
-    const calls = await openLesson({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false) });
+    const calls = await openQuiz({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false) });
 
-    await actor.click(await screen.findByRole('radio', { name: '你好' }));
-    await actor.click(screen.getByRole('button', { name: 'Nộp bài' }));
-    expect(screen.getByText(/Còn 1 câu chưa trả lời/)).toBeInTheDocument();
+    await actor.click(await option());
+    const grid = await openGrid();
+    expect(grid.getByText(/Còn 1 câu chưa trả lời/)).toBeInTheDocument();
     expect(posts(calls)).toEqual([]);
     await actor.click(screen.getByRole('button', { name: 'Vẫn nộp bài' }));
 
     expect(await screen.findByText(/Chưa đạt, cần 80%\. Đúng 1\/2 câu \(50%\)/)).toBeInTheDocument();
     expect(screen.getByText('nǐ')).toBeInTheDocument();
     expect(screen.getByText('Thanh 3')).toBeInTheDocument();
-    expect(screen.queryByText('Đã hoàn thành bài học')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Về khóa học' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bài tiếp theo' })).not.toBeInTheDocument();
 
     await actor.click(screen.getByRole('button', { name: 'Làm lại' }));
-    expect(screen.getByRole('radio', { name: '你好' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: '你好' })).toBeEnabled();
-    expect(await screen.findByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    expect(await option()).not.toBeChecked();
+    expect(await option()).toBeEnabled();
+    expect(button('Đã làm 0/2')).toBeEnabled();
     expect(posts(calls)).toHaveLength(1);
   });
 
   it('warns about blank answers only until there is a result, and again after starting over', async () => {
     const actor = userEvent.setup();
-    const calls = await openLesson({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false) });
+    const calls = await openQuiz({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false) });
     const answerOnlyTheFirst = async () => {
-      await actor.click(await screen.findByRole('radio', { name: '你好' }));
-      await actor.click(await screen.findByRole('button', { name: 'Nộp bài' }));
+      await actor.click(await option());
+      await openGrid();
     };
 
     await answerOnlyTheFirst();
@@ -210,20 +230,21 @@ describe('Lesson quiz', () => {
     expect(screen.queryByText(/câu chưa trả lời/)).not.toBeInTheDocument();
 
     await actor.click(screen.getByRole('button', { name: 'Làm lại' }));
-    expect(await screen.findByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    expect(await option()).not.toBeChecked();
     expect(screen.queryByText(/câu chưa trả lời/)).not.toBeInTheDocument();
     await answerOnlyTheFirst();
     expect(screen.getByText(/Còn 1 câu chưa trả lời/)).toBeInTheDocument();
     expect(posts(calls)).toHaveLength(1);
   });
 
+  const quizBox = () => screen.getByRole('region', { name: 'Quiz cuối bài' });
+  const mainButton = () =>
+    within(screen.getByRole('navigation', { name: 'Chuyển bài' })).getByRole('link', { name: 'Làm quiz' });
+
   it.each([
-    ['main button', {}, () => fireEvent.click(screen.getByRole('button', { name: 'Làm quiz' }))],
-    [
-      'last lesson button',
-      { nextLessonId: null, nextLessonTitle: null },
-      () => fireEvent.click(screen.getByRole('button', { name: 'Làm quiz' })),
-    ],
+    ['main button', {}, () => fireEvent.click(mainButton())],
+    ['last lesson button', { nextLessonId: null, nextLessonTitle: null }, () => fireEvent.click(mainButton())],
+    ['box below the lesson', {}, () => fireEvent.click(within(quizBox()).getByRole('link', { name: 'Làm quiz' }))],
     ['Alt + →', {}, () => fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true })],
   ])('%s leads to the quiz instead of calling /complete', async (_, overrides, act) => {
     const calls = await openLesson({ 'GET /api/lessons/{id}': lesson(overrides) });
@@ -232,10 +253,11 @@ describe('Lesson quiz', () => {
 
     act();
 
-    expect(screen.getByRole('heading', { name: 'Quiz cuối bài' })).toHaveFocus();
+    expect(await option()).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Câu 1' })).toHaveFocus();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(posts(calls)).toEqual([]);
-    expect(window.location.pathname).toBe(`/lessons/${lessonId()}`);
+    expect(window.location.pathname).toBe(`/lessons/${lessonId()}/quiz`);
   });
 
   it('keeps manual completion for a lesson without a quiz', async () => {
@@ -264,7 +286,7 @@ describe('Lesson quiz', () => {
   it('offers a reload when the quiz has changed, keeping answers that still apply', async () => {
     const actor = userEvent.setup();
     let changed = false;
-    await openLesson({
+    await openQuiz({
       'GET /api/lessons/{id}/quiz': () =>
         changed ? { ...quiz, questions: [quiz.questions[1], { ...quiz.questions[0], id: 'q-3' }] } : quiz,
       'POST /api/lessons/{id}/quiz/attempts': () => {
@@ -273,21 +295,23 @@ describe('Lesson quiz', () => {
       },
     });
 
-    await actor.click(await screen.findByRole('radio', { name: '你好' }));
+    await actor.click(await option());
+    await actor.click(button('Sau'));
     await actor.type(screen.getByRole('textbox', { name: 'Câu trả lời cho câu 2' }), 'nǐ');
-    await actor.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    await submit();
     expect(await screen.findByText('Quiz vừa được cập nhật.')).toBeInTheDocument();
     await actor.click(screen.getByRole('button', { name: 'Tải lại câu hỏi' }));
 
     expect(await screen.findByRole('textbox', { name: 'Câu trả lời cho câu 1' })).toHaveValue('nǐ');
-    expect(screen.getByRole('radio', { name: '你好' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    await actor.click(button('Sau'));
+    expect(await option()).not.toBeChecked();
+    expect(button('Nộp bài')).toBeInTheDocument();
   });
 
   it('shows an error with a retry when the quiz cannot be loaded', async () => {
     const actor = userEvent.setup();
     let broken = true;
-    await openLesson({
+    await openQuiz({
       'GET /api/lessons/{id}/quiz': () =>
         broken ? new Response(JSON.stringify({ detail: 'Không đọc được quiz.' }), { status: 403 }) : quiz,
     });
@@ -295,21 +319,23 @@ describe('Lesson quiz', () => {
     expect(await screen.findByText('Không đọc được quiz.')).toBeInTheDocument();
     broken = false;
     await actor.click(screen.getByRole('button', { name: 'Tải lại' }));
-    expect(await screen.findByRole('radio', { name: '你好' })).toBeInTheDocument();
+    expect(await option()).toBeInTheDocument();
   });
 
   it('lets the learner complete the lesson when the quiz was deleted before its questions came', async () => {
     let loads = 0;
-    await openLesson({
+    await openQuiz({
       'GET /api/lessons/{id}': () => (++loads === 1 ? lesson() : lesson({ quiz: null })),
       'GET /api/lessons/{id}/quiz': () => new Response(JSON.stringify({ detail: 'Không tìm thấy quiz.' }), { status: 404 }),
     });
+    expect(await screen.findByText('Bài này không có quiz, hoặc quiz đã bị xóa.')).toBeInTheDocument();
+    fireEvent.click(button('Về bài học'));
     expect(await screen.findByRole('button', { name: 'Đánh dấu đã học' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Quiz cuối bài' })).not.toBeInTheDocument();
   });
 
   it('does not keep loading the lesson when it still lists a quiz that is gone', async () => {
-    const calls = await openLesson({
+    const calls = await openQuiz({
       'GET /api/lessons/{id}/quiz': () => new Response(JSON.stringify({ detail: 'Không tìm thấy quiz.' }), { status: 404 }),
     });
     await screen.findByRole('button', { name: 'Tải lại' });
@@ -320,11 +346,9 @@ describe('Lesson quiz', () => {
   });
 
   it('uses the pass mark of the graded attempt, not the one loaded before', async () => {
-    const actor = userEvent.setup();
-    await openLesson({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false, 90) });
+    await openQuiz({ 'POST /api/lessons/{id}/quiz/attempts': attempt(false, 90) });
 
-    await actor.click(await screen.findByRole('button', { name: 'Nộp bài' }));
-    await actor.click(screen.getByRole('button', { name: 'Vẫn nộp bài' }));
+    await submit('Vẫn nộp bài');
 
     expect(await screen.findByText(/Chưa đạt, cần 90%/)).toBeInTheDocument();
   });
@@ -333,13 +357,14 @@ describe('Lesson quiz', () => {
   async function typeThenRefetchLesson(refetch: () => unknown) {
     const actor = userEvent.setup();
     let loaded = false;
-    const calls = await openLesson({
+    const calls = await openQuiz({
       'GET /api/lessons/{id}': () => {
         if (loaded) return refetch();
         loaded = true;
         return lesson();
       },
     });
+    await actor.click(await screen.findByRole('button', { name: 'Sau' }));
     await actor.type(await screen.findByRole('textbox', { name: 'Câu trả lời cho câu 2' }), 'nǐ');
     const later = Date.now() + 60_000;
     vi.spyOn(Date, 'now').mockImplementation(() => later);
@@ -371,37 +396,50 @@ describe('Lesson quiz', () => {
     const actor = userEvent.setup();
     let answerReload: (response: unknown) => void = () => {};
     let loads = 0;
-    const calls = await openLesson({
+    const calls = await openQuiz({
       'GET /api/lessons/{id}/quiz': () => (++loads === 1 ? quiz : new Promise((resolve) => { answerReload = resolve; })),
       'POST /api/lessons/{id}/quiz/attempts': () =>
         new Response(JSON.stringify({ detail: 'Quiz vừa được cập nhật.' }), { status: 409 }),
     });
+    const submitInVain = async () => {
+      const submitButton = (await openGrid()).getByRole('button', { name: 'Nộp bài' });
+      expect(submitButton).toBeDisabled();
+      fireEvent.click(submitButton);
+      await actor.keyboard('{Escape}');
+    };
     const typed = () => screen.getByRole('textbox', { name: 'Câu trả lời cho câu 2' });
 
-    await actor.click(await screen.findByRole('radio', { name: '你好' }));
+    await actor.click(await option());
+    await actor.click(button('Sau'));
+    // Enter on the last question leads to the grid. Only the button in there submits.
     await actor.type(typed(), 'nǐ{Enter}');
+    expect(posts(calls)).toEqual([]);
+    await actor.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' }));
     await actor.click(await screen.findByRole('button', { name: 'Tải lại câu hỏi' }));
 
     expect(await screen.findByRole('button', { name: 'Đang tải lại câu hỏi...' })).toBeDisabled();
-    fireEvent.submit(typed().closest('form')!);
+    await submitInVain();
     answerReload(new Response(JSON.stringify({ detail: 'Mất kết nối.' }), { status: 400 }));
 
     expect(await screen.findByText('Không tải lại được câu hỏi: Mất kết nối.')).toBeInTheDocument();
-    fireEvent.submit(typed().closest('form')!);
+    await submitInVain();
     expect(typed()).toHaveValue('nǐ');
-    expect(screen.getByRole('radio', { name: '你好' })).toBeChecked();
+    await actor.click(button('Trước'));
+    expect(await option()).toBeChecked();
+    await actor.click(button('Sau'));
     expect(posts(calls)).toHaveLength(1);
 
     await actor.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(loads).toBe(3));
     answerReload(quiz);
-    expect(await screen.findByRole('button', { name: 'Nộp bài' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Thử lại|Đang tải lại/ })).not.toBeInTheDocument());
+    expect((await openGrid()).getByRole('button', { name: 'Nộp bài' })).toBeEnabled();
     expect(typed()).toHaveValue('nǐ');
   });
 
   it('says so and can show the text when the device has no matching voice', async () => {
     const actor = userEvent.setup();
-    await openLesson();
+    await openQuiz();
 
     expect(await screen.findByText(/không có giọng đọc Tiếng Trung \(zh-CN\)/)).toBeInTheDocument();
     expect(screen.getAllByText('你好')).toHaveLength(1);
@@ -424,7 +462,7 @@ describe('Lesson quiz', () => {
       speak,
     });
     vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
-    await openLesson();
+    await openQuiz();
 
     await actor.click(await screen.findByRole('button', { name: 'Nghe' }));
 

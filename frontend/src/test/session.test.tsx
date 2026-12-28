@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca đăng xuất từ khung báo lỗi ở /join vẫn giữ mã
 // 2026-12-28: khóa mẫu có isEnrolled, vì trang chủ của người đã đăng nhập chỉ hiện khóa của họ
 // 2026-12-24: tạo file, phiên đăng nhập khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
 
@@ -229,6 +230,16 @@ describe('The token changes while it is being checked', () => {
     expect(getStoredToken()).toBe(BINH);
     expect(meCount()).toBe(2);
   });
+});
+
+it('keeps the invite link for the next login when logging out from that notice', async () => {
+  openApp('/join#CODE', problem(500, 'Đã có lỗi xảy ra.'));
+  await screen.findByText(/Chưa kết nối được/);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+  await waitFor(() => expect(window.location.pathname).toBe('/login'));
+  expect(window.history.state.usr).toEqual({ from: '/join#CODE' });
 });
 
 it('offers logging out when the session cannot be checked', async () => {

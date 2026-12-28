@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: giành bài khi còn giờ thì bỏ dấu "đã nộp", để hết giờ vẫn tự nộp
+// 2026-12-28: nháp nhớ thêm câu đang làm và câu đánh dấu; trang bài học biết nháp của tab khác và chỉ tự chuyển trang một lần mỗi lượt
 // 2026-12-28: nháp đã ghi được mà không còn thì coi là bài đã xong, không lấy lại bản trong bộ nhớ
 // 2026-12-28: tạo file
 
@@ -18,6 +20,10 @@ export interface QuizDraft {
   minutes: number;
   /** By question id. */
   answers: Record<string, string>;
+  /** The question shown last, if any. */
+  current: string | null;
+  /** Ids of the questions to look at again. */
+  flagged: string[];
   /** The tab that holds the attempt: only that one writes the draft and submits. */
   owner: string;
   /** Submitting after the deadline was tried, so it is never tried again without a click. */
@@ -46,6 +52,9 @@ export function parseQuizDraft(json: string | null): QuizDraft | null {
       deadline: Math.min(draft.deadline!, Date.now() + draft.minutes! * 60_000),
       minutes: draft.minutes!,
       answers: draft.answers,
+      // Missing in older drafts. Nothing the attempt depends on, so neither makes it unreadable.
+      current: typeof draft.current === 'string' ? draft.current : null,
+      flagged: Array.isArray(draft.flagged) ? draft.flagged.filter((id) => typeof id === 'string') : [],
       owner: draft.owner,
       sent: draft.sent === true,
     };
@@ -80,6 +89,33 @@ export function removeQuizDraft(key: string): void {
   }
 }
 
+/** Another tab has the attempt, or had it before it was closed or reloaded: the two look the same from here. */
+export const isHeldElsewhere = (draft: QuizDraft) => draft.owner !== TAB_ID;
+
+const LATE_VISITS_KEY = 'llm_quiz_late_visits';
+/** For when sessionStorage is blocked. */
+const lateVisits = new Set<string>();
+
+/** True once per attempt for as long as this tab is open, also across reloads. */
+export function isFirstLateVisit(key: string, deadline: number): boolean {
+  const visit = `${key}@${deadline}`;
+  let visits = [...lateVisits];
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(LATE_VISITS_KEY) ?? '[]');
+    if (Array.isArray(stored)) visits = [...visits, ...stored];
+  } catch {
+    // Blocked or broken: this page load still remembers.
+  }
+  if (visits.includes(visit)) return false;
+  lateVisits.add(visit);
+  try {
+    sessionStorage.setItem(LATE_VISITS_KEY, JSON.stringify([...visits, visit]));
+  } catch {
+    // As above.
+  }
+  return true;
+}
+
 /**
  * Keeps an attempt in step with its draft, also when another tab opens it. Without a draft (no time limit) nothing is
  * saved. `onClaim` gets the attempt as this tab takes it over: when it is shown, and by `claim`.
@@ -94,12 +130,15 @@ export function useQuizDraft(
   /** Never saved so far. Once it was, a missing draft means that the attempt is over. */
   const isNew = useRef(!isResumed);
   const isStored = useRef(false);
+  /** The last write went through. */
+  const isKept = useRef(false);
   /** Who has the attempt; null until this tab has taken it. */
   const [holder, setHolder] = useState<'here' | 'elsewhere' | 'ended' | null>(initial ? null : 'here');
 
   const store = (next: QuizDraft) => {
     draft.current = next;
     const isSaved = writeQuizDraft(key, next);
+    isKept.current = isSaved;
     if (isSaved) isNew.current = false;
     return isSaved;
   };
@@ -108,7 +147,8 @@ export function useQuizDraft(
     if (!draft.current) return;
     const current = readQuizDraft(key) ?? (isNew.current ? draft.current : null);
     if (!current) return setHolder('ended');
-    const claimed = { ...current, owner: TAB_ID };
+    // Submitted before a reload, but the learner goes on: the attempt must still be submitted when the time is over.
+    const claimed = { ...current, owner: TAB_ID, sent: current.sent && current.deadline <= Date.now() };
     isStored.current = store(claimed);
     setHolder('here');
     onClaim(claimed);
@@ -137,11 +177,13 @@ export function useQuizDraft(
     holder,
     claim,
     /** False, and nothing is saved, when another tab has the attempt or it is over. */
-    save: (changes: Partial<Pick<QuizDraft, 'answers' | 'sent'>>) => {
+    save: (changes: Partial<Pick<QuizDraft, 'answers' | 'current' | 'flagged' | 'sent'>>) => {
       if (!isMine()) return false;
       if (draft.current && store({ ...draft.current, ...changes })) isStored.current = true;
       return true;
     },
+    /** Whether the browser has the attempt as it is now. */
+    isKept: () => isKept.current,
     wasSent: () => draft.current?.sent === true,
     /** The attempt is over, in every tab. */
     finish: () => {

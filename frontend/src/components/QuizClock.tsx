@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thành nhãn nhỏ trên thanh đầu của trang làm quiz và trong khung quiz của bài học
 // 2026-12-28: tạo file
 
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ const ANNOUNCED = [300, 60];
 const secondsLeft = (deadline: number) => Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
 
 /**
- * Counts down to `deadline` and stays in sight below the header. Always worked out from the current time, because the
+ * Counts down to `deadline`. Always worked out from the current time, because the
  * timers of a tab in the background are slowed down or stopped.
  */
 export function QuizClock({
@@ -54,7 +55,7 @@ export function QuizClock({
   return (
     <div
       className={cn(
-        'sticky top-[calc(4rem+var(--notice-height))] z-30 flex items-center justify-center gap-2 rounded-b-xl border border-t-0 px-4 py-2 text-sm font-semibold shadow-sm',
+        'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-semibold',
         isShort ? 'border-warning-line bg-warning-soft text-warning' : 'border-line bg-raised text-ink'
       )}
     >

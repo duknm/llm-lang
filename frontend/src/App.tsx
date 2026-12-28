@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm route /lessons/:id/quiz, không có khung chung
 // 2026-12-28: chuyển sang createBrowserRouter để nhớ vị trí cuộn; thêm màn báo lỗi khi một trang hỏng
 // 2026-12-25: thêm route /join
 // 2026-12-24: trang 404 có mèo, màu theo vai trò
@@ -22,9 +23,10 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, ConnectionError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { SlowRequestNotice } from '@/components/SlowRequestNotice';
+import { SessionErrorNotice } from '@/components/SessionErrorNotice';
 import { Cat } from '@/components/Cat';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { HomePage } from '@/pages/HomePage';
@@ -39,6 +41,7 @@ import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { QuizPage } from '@/pages/QuizPage';
 import { ReviewPage } from '@/pages/ReviewPage';
 import { Button, buttonClass } from '@/components/ui/primitives';
 
@@ -93,6 +96,19 @@ function CrashPage() {
         </a>
       </div>
     </div>
+  );
+}
+
+/** Stands outside AppLayout, so it has to say itself why nothing can be shown. Never above an attempt under way. */
+function QuizRoute() {
+  const { user } = useAuth();
+  return (
+    <>
+      {!user && <SessionErrorNotice />}
+      <ProtectedRoute>
+        <QuizPage />
+      </ProtectedRoute>
+    </>
   );
 }
 
@@ -172,6 +188,7 @@ const routes = createRoutesFromElements(
       />
       <Route path="*" element={<NotFoundPage />} />
     </Route>
+    <Route path="/lessons/:id/quiz" element={<QuizRoute />} />
   </Route>
 );
 

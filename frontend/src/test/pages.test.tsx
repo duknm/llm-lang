@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: nộp quiz ở trang làm quiz riêng
 // 2026-12-24: câu nhắc thẻ ôn có điều kiện, và chỉ khi có bài học
 // 2026-12-24: test câu hỏi trước khi xóa có nói mất thẻ ôn
 // 2026-12-24: tạo file, tải lại nền bị lỗi, thao tác ghi khi offline hoặc mất phản hồi, khóa cửa sổ ở trang Quản lý
@@ -183,17 +184,21 @@ describe('The first load', () => {
 
 describe('Offline', () => {
   it('handing in a quiz fails at once and keeps the answers', async () => {
-    const { count } = openApp('/lessons/l-1', { 'POST /api/lessons/l-1/quiz/attempts': noNetwork });
+    const { count } = openApp('/lessons/l-1/quiz', { 'POST /api/lessons/l-1/quiz/attempts': noNetwork });
     const answer = await screen.findByRole('textbox');
     fireEvent.change(answer, { target: { value: '你好' } });
     onlineManager.setOnline(false);
 
-    fireEvent.click(button('Nộp bài'));
+    const submit = () => {
+      fireEvent.click(button('Đã làm 1/1'));
+      return within(screen.getByRole('dialog')).getByRole('button', { name: 'Nộp bài' });
+    };
+    fireEvent.click(submit());
 
     expect(await screen.findByText(new RegExp(UNSURE))).toBeInTheDocument();
     expect(answer).toHaveValue('你好');
     expect(answer).toBeEnabled();
-    expect(button('Nộp bài')).toBeEnabled();
+    expect(submit()).toBeEnabled();
     expect(count('POST /api/lessons/l-1/quiz/attempts')).toBe(1);
   });
 

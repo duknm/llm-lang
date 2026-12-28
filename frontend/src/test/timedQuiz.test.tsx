@@ -1,14 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: theo màn làm quiz riêng: tới từng câu qua bảng câu hỏi, nộp trong bảng câu hỏi
 // 2026-12-28: thêm ca nháp đã bị tab khác nộp, StrictMode khi localStorage bị chặn, quiz đã bị xóa, nộp trước hạn
 // 2026-12-28: tạo file
 
-import { createRef, StrictMode } from 'react';
+import { StrictMode } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QuizSection } from '@/components/QuizSection';
 import { quizDraftKey } from '@/lib/quizDraft';
 import type { QuizDraft } from '@/lib/quizDraft';
+import { QuizRunner } from '@/pages/QuizPage';
 import { fakeApi } from '@/test/fakeApi';
 import type { FakeRequest, FakeRoute } from '@/test/fakeApi';
 import type { Quiz, QuizAttemptResult, QuizQuestion } from '@/types/api';
@@ -60,6 +62,8 @@ const draftOf = (changes: Partial<QuizDraft> = {}): QuizDraft => ({
   deadline: START + 10 * MINUTE,
   minutes: 10,
   answers: { 'q-1': 'saved' },
+  current: null,
+  flagged: [],
   owner: 'earlier page',
   sent: false,
   ...changes,
@@ -82,15 +86,18 @@ function open({
   const calls = fakeApi({ [GET]: quiz(), [POST]: graded, ...routes });
   const onLessonChanged = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: 'always' } } });
+  const element = (
+    <QuizRunner
+      lesson={{ id: 'l-1', title: 'Bài 1', courseSlug: 'khoa', nextLessonId: null }}
+      userId={userId}
+      summary={{ questionCount: 2, passPercent: 80, bestScorePercent: null, ...(limit !== 'not sent' && { timeLimitMinutes: limit }) }}
+      onLeave={vi.fn()}
+      onLessonChanged={onLessonChanged}
+    />
+  );
   const view = render(
     <QueryClientProvider client={client}>
-      <QuizSection
-        lessonId="l-1"
-        userId={userId}
-        summary={{ questionCount: 2, passPercent: 80, bestScorePercent: null, ...(limit !== 'not sent' && { timeLimitMinutes: limit }) }}
-        headingRef={createRef()}
-        onLessonChanged={onLessonChanged}
-      />
+      <RouterProvider router={createMemoryRouter([{ path: '*', element }])} />
     </QueryClientProvider>,
     { wrapper: strict ? StrictMode : undefined }
   );
@@ -105,8 +112,22 @@ function open({
   };
 }
 
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const box = (number: number) => screen.findByRole('textbox', { name: `Câu trả lời cho câu ${number}` });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+/** Goes to the question first, if it is not the one shown. */
+const box = async (number: number) => {
+  const name = `Câu trả lời cho câu ${number}`;
+  await screen.findByRole('button', { name: /^Đã làm/ });
+  if (!screen.queryByRole('textbox', { name })) {
+    click(/^Đã làm/);
+    click(new RegExp(`^Câu ${number},`));
+  }
+  return screen.findByRole('textbox', { name });
+};
+/** By way of the question grid, where the button to submit is. */
+const submit = (name = 'Nộp bài') => {
+  click(/^Đã làm/);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Bảng câu hỏi' })).getByRole('button', { name }));
+};
 const answer = async (number: number, value: string) => fireEvent.change(await box(number), { target: { value } });
 const start = async () => {
   click('Bắt đầu làm bài');
@@ -160,7 +181,7 @@ describe('Timed quiz', () => {
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     expect(localStorage.length).toBe(0);
     await answer(2, 'b');
-    click('Nộp bài');
+    submit();
     await screen.findByText(/Chưa đạt/);
     expect(page.submitted()).toEqual([['q-1=a', 'q-2=b']]);
   });
@@ -249,8 +270,6 @@ describe('Timed quiz', () => {
     expect(await screen.findByText(BLANK_NOTICE)).toBeInTheDocument();
     expect(page.count('POST')).toBe(0);
     expect(stored()).toBeNull();
-    // The learner may be reading the lesson above.
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     await start();
     expect(await box(1)).toBeEnabled();
   });
@@ -298,7 +317,7 @@ describe('Timed quiz', () => {
     await answer(1, 'a');
     await answer(2, 'b');
     await pass(9 * MINUTE + 50_000);
-    click('Nộp bài');
+    submit();
     await pass(20_000);
     expect(page.count('POST')).toBe(1);
     sending.resolve(failure(500)());
@@ -317,7 +336,7 @@ describe('Timed quiz', () => {
     await answer(1, 'a');
     await answer(2, 'b');
     await pass(9 * MINUTE + 50_000);
-    click('Nộp bài');
+    submit();
     await pass(20_000);
     expect(screen.getByText('Đã hết giờ. Đang nộp bài...')).toBeInTheDocument();
     sending.resolve(graded);
@@ -390,7 +409,7 @@ describe('Timed quiz', () => {
     await start();
     await answer(1, 'a');
     await answer(2, 'b');
-    click('Nộp bài');
+    submit();
     await waitFor(() => expect(page.count('POST')).toBe(1));
     page.unmount();
     expect(stored()).not.toBeNull();
@@ -426,7 +445,7 @@ describe('Timed quiz', () => {
     });
     await answer(1, 'a');
     await answer(2, 'b');
-    click('Nộp bài');
+    submit();
     fireEvent.click(await screen.findByRole('button', { name: 'Tải lại câu hỏi' }));
     const again = await screen.findByRole('button', { name: 'Thử lại' });
     await settle();
@@ -447,11 +466,12 @@ describe('Timed quiz', () => {
       const { deadline } = stored()!;
       await answer(1, 'a');
       await answer(2, 'b');
-      click('Nộp bài');
+      submit();
       fireEvent.click(await screen.findByRole('button', { name: 'Tải lại câu hỏi' }));
-      await screen.findByText('Prompt q-3');
+      await waitFor(() => expect(screen.queryByText('Prompt q-2')).not.toBeInTheDocument());
       expect(await box(1)).toHaveValue('a');
       expect(await box(2)).toHaveValue('');
+      expect(screen.getByText('Prompt q-3')).toBeInTheDocument();
       expect(stored()!.deadline).toBe(deadline);
       expect(page.count('POST')).toBe(1);
     });
@@ -478,7 +498,7 @@ describe('Timed quiz', () => {
       await start();
       await answer(1, 'a');
       await answer(2, 'b');
-      click('Nộp bài');
+      submit();
       await screen.findByRole('button', { name: 'Tải lại câu hỏi' });
       await pass(10 * MINUTE + 1000);
       await screen.findByText(/Đã hết giờ\. Chưa đạt/);
@@ -503,8 +523,7 @@ describe('Timed quiz', () => {
     it('ends an attempt without answers right away, even when the new questions cannot be loaded', async () => {
       const page = open({ routes: { [GET]: inTurn(quiz(), failure(500)), [POST]: failure(409) } });
       await start();
-      click('Nộp bài');
-      click('Vẫn nộp bài');
+      submit('Vẫn nộp bài');
       await screen.findByRole('button', { name: 'Tải lại câu hỏi' });
       await pass(10 * MINUTE + 1000);
       expect(await screen.findByText(BLANK_NOTICE)).toBeInTheDocument();
@@ -552,7 +571,7 @@ describe('Timed quiz', () => {
       expect(stored()!.owner).not.toBe('other tab');
     });
 
-    it.each(['writes', 'submits', 'runs out of time'])(
+    it.each(['writes', 'goes to another question', 'submits', 'runs out of time'])(
       'looks again before it %s, because the news from the other tab can be late',
       async (action) => {
         const page = open();
@@ -561,8 +580,9 @@ describe('Timed quiz', () => {
         await answer(2, 'b');
         const taken = { ...stored()!, owner: 'other tab' };
         store(taken);
-        if (action === 'writes') await answer(1, 'overwritten');
-        else if (action === 'submits') click('Nộp bài');
+        if (action === 'writes') fireEvent.change(screen.getByRole('textbox'), { target: { value: 'overwritten' } });
+        else if (action === 'goes to another question') click('Trước');
+        else if (action === 'submits') submit();
         else await pass(10 * MINUTE + 1000);
         expect(await screen.findByText(ELSEWHERE)).toBeInTheDocument();
         await settle();
@@ -634,23 +654,30 @@ describe('Timed quiz', () => {
         },
       },
     });
+    fireEvent.click(await screen.findByRole('radio', { name: 'A. a' }));
+    expect(screen.getByText('ch').tagName).toBe('U');
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+
+    click('Sau');
     const first = await screen.findByRole('region', { name: 'Đoạn văn cho câu 2 đến 3' });
     expect(first).toHaveTextContent('Đọc đoạn văn và trả lời câu 2 đến 3');
     expect(within(first).getByText('title').tagName).toBe('STRONG');
     expect(within(first).getByText('2').tagName).toBe('U');
     expect(first).toHaveTextContent('Nguồn: My book');
     expect(first).toHaveAttribute('tabindex', '0');
+    click('Sau');
+    // The same element: it keeps its place while its questions change.
+    expect(screen.getByRole('region')).toBe(first);
+    click('Sau');
     expect(screen.getByRole('region', { name: 'Đoạn văn cho câu 4' })).toHaveTextContent('Second');
-    expect(screen.getByText('ch').tagName).toBe('U');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'a' }));
-    click('Nộp bài');
-    click('Vẫn nộp bài');
+    submit('Vẫn nộp bài');
     await screen.findByText(/Chưa đạt/);
     // The option as the API knows it, with its marks.
     expect(page.submitted()[0][0]).toBe('q-1=[u]a[/u]');
     expect(screen.getByText('this').tagName).toBe('STRONG');
     expect(screen.getByText('[u]typed[/u]')).toBeInTheDocument();
-    expect(screen.getAllByText('a').map((node) => node.tagName)).toEqual(['U', 'U']);
+    expect(screen.getAllByText('a').map((node) => node.tagName)).toEqual(['U']);
+    expect(screen.getByText('Bạn chọn, đúng').closest('li')).toHaveTextContent('A. a');
   });
 });

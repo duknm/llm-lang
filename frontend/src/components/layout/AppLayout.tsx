@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: khung báo chưa kết nối được tách ra SessionErrorNotice
 // 2026-12-28: menu hiện thẳng trên header từ md; dưới md có thanh dưới màn hình (trong bài học thì không); thêm mục Trang chủ
 // 2026-12-25: đăng nhập hoặc đăng ký từ trang mã mời thì quay lại đúng trang đó
 // 2026-12-24: câu báo chưa kết nối được có icon
@@ -33,12 +34,12 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { BottomBar } from '@/components/BottomBar';
-import { StatusText } from '@/components/StatusText';
-import { Button, RoleBadge } from '@/components/ui/primitives';
+import { SessionErrorNotice } from '@/components/SessionErrorNotice';
+import { RoleBadge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
 export function AppLayout() {
-  const { user, isLoading, sessionError, logout, refreshMe } = useAuth();
+  const { user, isLoading, sessionError, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -196,21 +197,7 @@ export function AppLayout() {
       </header>
 
       <main className="flex-1">
-        {sessionError && (
-          <div className="max-w-xl mx-auto mt-6 px-4">
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger-line bg-danger-soft p-4 text-sm">
-              <StatusText tone="danger" role="alert" className="min-w-0">
-                Chưa kết nối được để mở phiên đăng nhập của bạn. {sessionError}
-              </StatusText>
-              <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void refreshMe()}>
-                {isLoading ? 'Đang thử lại...' : 'Thử lại'}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={logout}>
-                Đăng xuất
-              </Button>
-            </div>
-          </div>
-        )}
+        <SessionErrorNotice returnState={returnState} />
         <Outlet />
       </main>
 

@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 28/12/2026, đang làm giai đoạn 10A (giao diện dễ dùng hơn): xong đợt 1, chưa làm đợt 2. Giai đoạn 9B đã merge vào `main`.
+Cập nhật: 28/12/2026, xong code giai đoạn 10A (giao diện dễ dùng hơn), cả hai đợt, trên nhánh `feat/easier-ui`, chưa merge. Giai đoạn 9B đã merge vào `main`.
 
 Web: https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com
 
@@ -144,13 +144,17 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 - Lưu dùng chung code với trình soạn: `QuizManageService.Apply`, `LessonWordManageService.Apply`.
 - Giao diện mới gặp API cũ thì báo máy chủ đang cập nhật. Khóa đang xuất bản thì chỉ cảnh báo, không chặn.
 
-**Giao diện dễ dùng hơn (giai đoạn 10A, đợt 1):**
+**Giao diện dễ dùng hơn (giai đoạn 10A):**
 - Mục lục (`CourseOutline`) dùng chung cho trang khóa học, cột trái của bài học (từ `lg`) và tấm trượt "Mục lục" (dưới `lg`). Chương gập được, chỉ mở sẵn chương đang học; bài khóa ghi rõ lý do.
 - Bài học chỉ còn một cụm nút chuyển bài: dính đáy màn hình dưới `lg`, nằm cuối bài từ `lg`. Bài chưa xong thì nút chính là "Làm quiz" hoặc "Đã học, bài sau".
 - Trang chủ khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách vẫn thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
 - Menu: từ `md` nằm ngang trên đầu trang; dưới `md` có thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài), nút ☰ luôn có đủ mọi mục.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Đổi query mà vẫn ở nguyên trang, hoặc link `#...`, thì có quy tắc riêng, xem `docs/CONVENTIONS.md` mục 4.2. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
-- Đợt 2 (chưa làm): trang làm quiz riêng. Hiện quiz vẫn nằm trong trang bài học.
+- Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`, `QuizAttempt`), không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
+- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) có bộ lọc và từng câu với đủ lựa chọn. Hai component này chỉ nhận props, để 10B dùng lại.
+- Cuối bài học chỉ còn khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
+- Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm.
+- Ô mật khẩu ở trang đăng nhập và đăng ký (`PasswordInput`) có nút hiện chữ; gửi form thì ẩn lại trước khi gửi, để trình duyệt lưu mật khẩu đúng cách.
 
 **Bảo mật (giai đoạn 5):**
 - `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
@@ -193,18 +197,20 @@ Repo: `duknm/llm-lang`. Commit gốc `eab0f9e` (import từ CodeForge). PR #5 (g
 
 **Chạy thử thật giai đoạn 10A đợt 1 (28/12/2026, Postgres tạm trống, dữ liệu mẫu tự tạo qua API: khóa 11 chương, 63 bài):** Chrome, vai Learner, Author, Admin và khách, 18 màn hình × 5 cỡ (360, 390, 768, 1024, 1366px) × hai nền: không tràn ngang, thanh đầu trang không xuống dòng. Học hai bài, đạt quiz, trang chủ chuyển đúng sang bài kế tiếp. Bấm Tab hết trang không có mục nào bị thanh dính che. Lần chạy này tìm ra lỗi bấm chú thích trong bài không cuộn, đã sửa.
 
-**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/CONTENT-FORMAT.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 10A đợt 1.
+**Chạy thử thật giai đoạn 10A đợt 2 (28/12/2026, Postgres tạm trống, dữ liệu tạo qua API):** Chrome, 10 màn hình × 5 cỡ × hai nền: không tràn ngang. Làm quiz bằng bàn phím; F5 giữa bài tính giờ; hết giờ khi đang đọc bài, khi mở lại sau, khi mở hai tab: server luôn nhận đúng một bài. Rời lúc đang gửi, 409 khi đề vừa sửa, đăng xuất ở tab khác, máy chủ chậm, màn hình cao 330–420px. Sau lượt sửa: hai tab, API chậm 15 giây, nộp khi còn 3 giây rồi về bài học: database có đúng một lần làm.
+
+**Tài liệu:** `AGENTS.md`, `CONTEXT.md`, `README.md`, `frontend/README.md`, `docs/CONVENTIONS.md`, `docs/CONTENT-FORMAT.md`, `docs/DEPLOY.md` và file này đã khớp với code sau giai đoạn 10A.
 
 **Build/test (23–28/12/2026, Windows):**
 
-| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 | Sau giai đoạn 8C | Sau giai đoạn 8D | Sau giai đoạn 9A | Sau giai đoạn 9B | Sau giai đoạn 10A đợt 1 |
+| Lệnh | Sau giai đoạn 6 | Sau khi vá package | Sau giai đoạn 7A | Sau giai đoạn 7B | Sau giai đoạn 7C | Sau giai đoạn 7D | Sau giai đoạn 8A | Sau giai đoạn 8B1 | Sau giai đoạn 8B2 | Sau giai đoạn 8C | Sau giai đoạn 8D | Sau giai đoạn 9A | Sau giai đoạn 9B | Sau giai đoạn 10A |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `dotnet build backend/App.sln` | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | 0 lỗi, 0 warning | Không chạy lại (không đổi backend) | 0 lỗi, 0 warning | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | 0 lỗi, 0 warning (`-warnaserror`) | Không chạy lại (không đổi backend) |
 | `dotnet test backend/App.sln` | 121 passed, 0 failed | 121 passed, 0 failed | 200 passed, 0 failed | 223 passed, 0 failed | 248 passed, 0 failed | 289 passed, 0 failed | Không chạy lại (không đổi backend) | 297 passed, 0 failed | 333 passed, 0 failed | 400 passed, 0 failed | 418 passed, 0 failed | 455 passed, 0 failed | 478 passed, 0 failed | Không chạy lại (không đổi backend) |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không chạy lại | Không có | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không đổi backend) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 | `node --test scripts/*.test.mjs` | 8 passed, 0 failed | Không chạy lại | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | Không chạy lại (không đổi `scripts/`) | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | 30 passed, 0 failed | Không chạy lại (không đổi `scripts/`) |
 | `npm run lint` (frontend) | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi | Không lỗi |
-| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed | 14 file, 370 passed, 0 failed | 15 file, 403 passed, 0 failed | 17 file, 478 passed, 0 failed | 18 file, 508 passed, 0 failed | 19 file, 554 passed, 0 failed |
+| `npm test` (frontend) | 3 file, 34 passed, 0 failed | 3 file, 34 passed, 0 failed | 4 file, 54 passed, 0 failed | 7 file, 134 passed, 0 failed | 8 file, 165 passed, 0 failed | 11 file, 244 passed, 0 failed | 12 file, 257 passed, 0 failed | 12 file, 260 passed, 0 failed | 13 file, 310 passed, 0 failed | 14 file, 370 passed, 0 failed | 15 file, 403 passed, 0 failed | 17 file, 478 passed, 0 failed | 18 file, 508 passed, 0 failed | 21 file, 621 passed, 0 failed |
 | `npm run build` (frontend) | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công | Thành công |
 | `npm audit` (frontend) | 14 (3 critical, 3 high, 4 moderate, 4 low) | 4 low | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) | Không chạy lại (không thêm package) |
 
@@ -234,7 +240,7 @@ Cách deploy, biến môi trường, kiểm tra số proxy, quay lại bản tr�
 | 9B (xong, đã merge 28/12/2026) | Nhập chương, bài, từ và đề từ file JSON |
 | 9C | Khóa ôn tiếng Anh thi vào 10 kèm đề thi thực tế do Sở GD&ĐT công bố, ghi nguồn |
 | 9 (các khóa còn lại) | Đủ 6 khóa: Trung (mới bắt đầu, HSK, TOCFL), Anh (mới bắt đầu, TOEIC, IELTS) |
-| 10A (đang làm: xong đợt 1) | Giao diện dễ dùng hơn. Đợt 1: mục lục, trang khóa học, trang chủ, menu. Đợt 2: trang làm quiz riêng |
+| 10A (xong code, chưa merge) | Giao diện dễ dùng hơn. Đợt 1: mục lục, trang khóa học, trang chủ, menu. Đợt 2: trang làm quiz riêng |
 | Sau 10A | Nhập câu hỏi và từ vựng từ Word, Excel |
 | 10B | Xem bài làm chi tiết, nhận xét của người dạy, thống kê từng câu, trang tiến độ của người học (từ đã thuộc, chuỗi ngày học, kết quả quiz) |
 | 10D | Admin quản lý tài khoản |
@@ -261,16 +267,16 @@ Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người 
 - **API ngủ:** đã dùng được trên web thật, chưa đo tab Network nên chưa biết Render giữ request hay trả 502/503.
 - **Chưa xem màu thanh trình duyệt (`theme-color`) trên điện thoại thật.**
 - Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức đăng ký (5 lần/giờ).
-- **Test frontend dùng `fetch` giả:** 19 file, 554 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi, khóa Riêng tư và mã mời, chọn dạng chữ, thi tính giờ, bài đọc, nhập chương từ file, mục lục, trang chủ, menu, vị trí cuộn). Trang quản lý đã có test luồng chạy đúng cho tạo và sửa khóa, chế độ Riêng tư, mã mời và xóa người học khỏi lớp; xuất bản, xóa, chương và bài thì mới có ca lỗi. Hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ) và cấp quyền cũng mới có ca lỗi.
+- **Test frontend dùng `fetch` giả:** 21 file, 621 ca (utils, nền sáng/tối và `localStorage` bị chặn, HTTP client, phiên giữa hai tab, mất kết nối và timeout, tải lại nền, luồng ôn tập, từ của bài trong Ôn tập, nút nghe, quiz, đọc CSV, sinh quiz, soạn từ, trang gia sư, trang quản lý khi lỗi, khóa Riêng tư và mã mời, chọn dạng chữ, thi tính giờ, bài đọc, nhập chương từ file, mục lục, trang chủ, menu, vị trí cuộn, trang làm quiz, nút hiện mật khẩu). Trang quản lý đã có test luồng chạy đúng cho tạo và sửa khóa, chế độ Riêng tư, mã mời và xóa người học khỏi lớp; xuất bản, xóa, chương và bài thì mới có ca lỗi. Hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ) và cấp quyền cũng mới có ca lỗi.
 - **Chưa có Content-Security-Policy** trong khi JWT nằm ở `localStorage`: script lạ chạy được trên trang là đọc được token.
 - **Chỉ đăng nhập, đăng ký và nhập mã mời có rate limit.** Các API còn lại chưa giới hạn số lần gọi.
-- **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại. Riêng nhập chương từ file thì không tạo trùng (409).
+- **Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng** chương, bài, lần làm quiz: API không nhận ra lần gửi lặp. Trang Quản lý chỉ giảm rủi ro bằng cách tải lại trước khi cho bấm lại. Riêng nhập chương từ file thì không tạo trùng (409). Nộp quiz tính giờ rồi tải lại trang khi còn giờ cũng có thể ra hai lần làm: server vẫn nhận bài đầu, rồi bài làm tiếp được tự nộp. Hướng sửa: mỗi lượt làm có một mã, server nhận mã đã có thì trả lại kết quả cũ. Dự kiến làm ở 10B.
 - **Đặt slug trùng khóa Riêng tư của người khác thì nhận 409**, nên Author đoán được slug đó đã có người dùng (khóa Nháp cũng vậy). Chấp nhận: slug phải là duy nhất, và lỗi không lộ tên khóa.
 - **Ai có mã cũng chuyển tiếp được cho người khác.** Muốn chặn thì đổi mã; người đã vào phải xóa từng người ở trang Tiến độ lớp.
 - **Ở `/join`, mã gõ tay bị mất nếu bấm Đăng nhập / Đăng ký trên thanh đầu trang**: thanh đó chỉ biết mã trong link. Hai nút trong khung nhập mã thì giữ.
 - **Đăng xuất ở `/join` vẫn giữ mã của link** cho người đăng nhập kế tiếp trên cùng tab. Cố ý, để đổi tài khoản rồi vào khóa.
 - Lớp nền của cửa sổ ở trang Quản lý hở 24px phía trên, do `space-y-6` của trang.
-- **`npm test` in ra lỗi `Cannot read properties of null (reading 'slice')` hai lần**, kèm vết lỗi React: đến từ ca thẻ hỏng cố ý trong `review.test.tsx`, không phải lỗi thật. Có cảnh báo `not wrapped in act(...)` hay lỗi khác là do thay đổi mới.
+- **`npm test` in ra lỗi `Cannot read properties of null (reading 'slice')` hai lần**, kèm vết lỗi React: đến từ ca thẻ hỏng cố ý trong `review.test.tsx`. Cũng cố ý: lỗi `Cannot read properties of null (reading 'flatMap')` hai lần (ca của `CrashPage` trong `easierUi.test.tsx`) và cảnh báo `... is not a decodable element ID` hai lần (link mời hỏng trong `privateCourses.test.tsx`; có khi chỉ hiện với `--reporter=verbose`). Có cảnh báo `not wrapped in act(...)` hay lỗi khác là do thay đổi mới.
 - **Nút nghe chỉ nhận giọng khớp đúng `ttsLocale`** của ngôn ngữ: máy chỉ có `en-GB` sẽ báo không có giọng `en-US`. Khi đó, trong quiz người học bấm "Hiện chữ" để làm câu nghe; bảng từ của bài và mặt sau thẻ ôn thì ẩn nút nghe và báo máy không có giọng.
 - **Author xóa câu đúng lúc người học nộp bài** có thể gây deadlock và trả 500. Người học nộp lại được.
 - **Ký tự `\0`** đã bị chặn (400) ở chương, bài học, từ và quiz. Tên, slug, mô tả khóa học và tên người dùng thì chưa xem lại.
@@ -282,7 +288,7 @@ Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người 
 - **`localStorage` đầy giữa bài thi** thì các câu trả lời sau đó không được lưu vào bản nháp, nên F5 sẽ mất chúng và bài có thể tự nộp thêm một lần. Rất hiếm vì web chỉ lưu vài KB.
 - **Trang gia sư chưa hiện bài đọc** khi xem lại một lần làm, và hiểu hai dấu ở mọi câu, kể cả câu gõ (API không trả loại câu).
 - **Trình đọc màn hình thường không đọc phần gạch chân**, nên câu phát âm khó làm với người dùng nó.
-- **Bảng từ nằm ngay trên quiz**, nên người học kéo lên là thấy đáp án của câu sinh từ danh sách từ.
+- **Bảng từ nằm trong trang bài học**, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.
 - **Tự sinh quiz chỉ so chữ của nghĩa:** "đi" và "di chuyển" được coi là hai nghĩa khác nhau, nên Author vẫn cần đọc lại câu hỏi trước khi lưu.
 - **Bị 409 khi lưu từ hoặc quiz** thì bản nháp còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp hay tải lại giữ nháp.
 - **Phiên âm nên nhập cách từng âm tiết** ("bù kè qi"): "bù kèqi" không tự tách được thành "bù kè qi", nên câu gõ phiên âm sẽ không nhận cách viết đó.
@@ -310,10 +316,11 @@ Nội dung các khóa ở giai đoạn 9: Claude soạn, Gemini soát, người 
 - **DB dev `llm`** có thêm 2 tài khoản thử `gd6-learner-a@example.com`, `gd6-learner-b@example.com` cùng thẻ của chúng.
 - **`npm audit` còn 4 mức low**, cùng một gốc `katex` 0.16 (GHSA-238p-pmpm-9mq7): `katex`, `rehype-katex`, `remark-math`, `micromark-extension-math`. Chỉ khai thác được khi trang đã bị prototype pollution từ lỗi khác. Bản vá là `katex` >= 0.18.2, nhưng `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16`. Nâng khi hai gói này hỗ trợ bản mới; không chạy `npm audit fix --force`.
 - **CI chưa chạy test của `scripts/`**, nên sửa `.tsv` mà quên chạy script thì chỉ phát hiện khi chạy `node --test scripts/*.test.mjs` ở máy.
-- **7 chỗ đặt `Button` bên trong `Link`** (có từ trước 8A): hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage`, `LessonPage`, `ProfilePage`.
+- **6 chỗ đặt `Button` bên trong `Link`** (có từ trước 8A): hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage`, `ProfilePage`.
 - **Ca test sinh quiz "for every seed"** mất khoảng 6 giây khi chạy riêng, giới hạn là 15 giây. Máy bận (chạy build hoặc nhiều lượt test cùng lúc) thì ca này có thể đỏ vì quá giờ; chạy lại một mình bằng `npm test`.
 - **Tải lại trang (F5) giữa bài học thì về đầu trang**, giống trước 10A.
-- **Chưa xem thanh đáy trên điện thoại thật** (vùng an toàn của iPhone, bàn phím ảo).
+- **Chưa xem thanh đáy và trang làm quiz trên điện thoại thật** (vùng an toàn của iPhone, bàn phím ảo che ô trả lời).
+- **Tab nền bị trình duyệt cho ngủ thì đồng hồ quiz của nó chạy trễ.** Người học đang mở bài học đó ở tab khác thì tab này nộp thay sau 5 giây; không có tab nào khác thì bài được nộp khi họ quay lại. Vẫn chỉ nộp một lần.
 - **Trang Quản lý có thể hiện hai hộp thoại cùng lúc** (có từ trước 8A): bấm "Sửa" bài học khi mạng chậm rồi mở hộp thoại khác, thì hộp thoại bài học vẫn mở ra khi tải xong (`openEditLessonModal` trong `ManagePage.tsx`).
 
 ## 6. Lưu ý quan trọng

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: quiz chuyển sang trang riêng, cuối bài chỉ còn khung giới thiệu; "Làm quiz" mở trang đó
 // 2026-12-28: mục lục dưới lg mở bằng cửa sổ trượt; một cụm Trước / Mục lục / nút chính thay cho thanh đầu trang và hai thẻ cuối bài; nhớ khóa mở gần nhất
 // 2026-12-28: quiz nhận người dùng để lưu nháp bài làm tính giờ
 // 2026-12-26: bảng từ theo dạng chữ chọn trong hồ sơ
@@ -17,24 +18,26 @@
  * - Hiển thị nội dung Markdown (hỗ trợ GFM + nút Copy code) và video bài giảng YouTube nhúng.
  * - Mục lục: cột trái từ lg, cửa sổ trượt từ dưới lên ở màn hình nhỏ hơn.
  * - Cụm chuyển bài: dính đáy màn hình dưới lg, nằm cuối bài từ lg (hỗ trợ phím tắt Alt + ←/→).
- * - Bài có quiz chỉ xong khi đạt quiz: nút chính cuộn tới quiz thay vì gọi API.
+ * - Bài có quiz chỉ xong khi đạt quiz: nút chính mở trang làm quiz thay vì gọi API.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, List } from 'lucide-react';
-import { ApiError, apiClient, getUserErrorMessage, isAccessLost } from '@/api/client';
+import { ApiError, apiClient, isAccessLost } from '@/api/client';
 import { BottomBar } from '@/components/BottomBar';
 import { CourseOutline } from '@/components/CourseOutline';
+import { LessonLoadError } from '@/components/LessonLoadError';
 import { LessonReviewPanel } from '@/components/LessonReviewPanel';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { QuizSection } from '@/components/QuizSection';
+import { QuizIntro } from '@/components/QuizIntro';
 import { StatusText } from '@/components/StatusText';
 import { Button, Card, Modal, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { saveLastCourseId } from '@/lib/courseProgress';
+import { quizLink, useLessonRefresh } from '@/lib/lessonQuiz';
 import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
 
 /** Every lesson starts afresh: no open outline, message or running request of the one before. */
@@ -48,7 +51,6 @@ function Lesson({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [isOutlineOpen, setIsOutlineOpen] = useState(false);
-  const quizHeadingRef = useRef<HTMLHeadingElement>(null);
   const advanceErrorRef = useRef<HTMLDivElement>(null);
 
   const { data: lesson, isPending, error, refetch } = useQuery({
@@ -70,18 +72,10 @@ function Lesson({ id }: { id: string }) {
     if (user && openCourseId) saveLastCourseId(user.id, openCourseId);
   }, [user, openCourseId]);
 
-  const invalidateCourseProgress = () => {
-    queryClient.invalidateQueries({ queryKey: ['lesson', id] });
-    queryClient.invalidateQueries({ queryKey: ['course'] });
-    queryClient.invalidateQueries({ queryKey: ['courses'] });
-    queryClient.invalidateQueries({ queryKey: ['my-profile'] });
-  };
+  const invalidateCourseProgress = useLessonRefresh(id);
 
   const needsQuiz = Boolean(lesson?.quiz && !lesson.isCompleted);
-  const goToQuiz = () => {
-    quizHeadingRef.current?.scrollIntoView({ block: 'start' });
-    quizHeadingRef.current?.focus({ preventScroll: true });
-  };
+  const { to: quizPath, state: quizState } = quizLink(id);
 
   const completion = {
     mutationFn: () => apiClient.completeLesson(id),
@@ -116,7 +110,7 @@ function Lesson({ id }: { id: string }) {
       } else if (e.key === 'ArrowRight' && lesson.nextLessonId) {
         e.preventDefault();
         if (!lesson.isCompleted && course?.sequentialLock) {
-          if (needsQuiz) goToQuiz();
+          if (needsQuiz) navigate(quizPath, { state: quizState });
           else if (!completeAndLeaveMutation.isPending) completeAndGoTo(`/lessons/${lesson.nextLessonId}`);
         } else {
           navigate(`/lessons/${lesson.nextLessonId}`);
@@ -131,24 +125,9 @@ function Lesson({ id }: { id: string }) {
     return <div className="py-16 text-center text-sm text-ink-muted">Đang tải nội dung bài học...</div>;
   }
 
-  // A failed background reload keeps the page and the answers being typed, unless the lesson is no longer accessible.
+  // A failed background reload keeps the page, unless the lesson is no longer accessible.
   if (!lesson || isAccessLost(error)) {
-    return (
-      <div className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
-        <h2 className="text-xl font-bold text-ink">Không thể mở bài học</h2>
-        <p role="alert" className="text-sm text-ink-muted">
-          {getUserErrorMessage(error, 'Không tải được bài học.')}
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
-          {!isAccessLost(error) && (
-            <Button onClick={() => void refetch()}>Tải lại</Button>
-          )}
-          <Link to="/courses">
-            <Button variant="outline">Quay lại khóa học</Button>
-          </Link>
-        </div>
-      </div>
-    );
+    return <LessonLoadError error={error} onRetry={() => void refetch()} />;
   }
 
   const embedUrl = getYoutubeEmbedUrl(lesson.videoUrl);
@@ -274,12 +253,10 @@ function Lesson({ id }: { id: string }) {
             )}
 
             {lesson.quiz && (
-              <QuizSection
-                key={lesson.id}
+              <QuizIntro
                 lessonId={lesson.id}
                 userId={user?.id ?? ''}
                 summary={lesson.quiz}
-                headingRef={quizHeadingRef}
                 onLessonChanged={invalidateCourseProgress}
               />
             )}
@@ -331,21 +308,28 @@ function Lesson({ id }: { id: string }) {
                   </span>
                   <ChevronRight aria-hidden="true" className="w-4 h-4 shrink-0" />
                 </Link>
+              ) : needsQuiz ? (
+                <Link
+                  to={quizPath}
+                  state={quizState}
+                  className={buttonClass('primary', 'md', cn(barButton, 'flex-1 lg:flex-none'))}
+                >
+                  Làm quiz
+                  <ChevronRight aria-hidden="true" className="w-4 h-4 shrink-0" />
+                </Link>
               ) : (
                 <Button
                   className={cn(barButton, 'flex-1 lg:flex-none lg:text-right')}
                   disabled={completeAndLeaveMutation.isPending}
-                  onClick={() => (needsQuiz ? goToQuiz() : completeAndGoTo(nextPath))}
+                  onClick={() => completeAndGoTo(nextPath)}
                 >
                   <span className="min-w-0">
-                    {needsQuiz
-                      ? 'Làm quiz'
-                      : completeAndLeaveMutation.isPending
-                        ? 'Đang lưu...'
-                        : lesson.nextLessonId
-                          ? 'Đã học, bài sau'
-                          : 'Hoàn thành khóa'}{' '}
-                    {!needsQuiz && lessonTitle(lesson.nextLessonTitle)}
+                    {completeAndLeaveMutation.isPending
+                      ? 'Đang lưu...'
+                      : lesson.nextLessonId
+                        ? 'Đã học, bài sau'
+                        : 'Hoàn thành khóa'}{' '}
+                    {lessonTitle(lesson.nextLessonTitle)}
                   </span>
                   <ChevronRight aria-hidden="true" className="w-4 h-4 shrink-0" />
                 </Button>
