@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: câu gõ bỏ qua dấu kết thúc câu ở cuối
 // 2026-12-24: tách CleanLine để ghép từ của bài dùng chung
 // 2026-12-23: câu gõ bỏ qua ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF)
 // 2026-12-23: thêm CleanOptional (chuyển từ QuizManageService)
@@ -47,9 +48,16 @@ public static class QuizGrading
     /// <summary>For display, rounded down.</summary>
     public static int ScorePercent(int correct, int total) => correct * 100 / total;
 
-    /// <summary>Ignores case, the apostrophe style and what CleanLine removes. Tone marks count: "ni" is not "nǐ".</summary>
-    private static string NormalizeTyped(string text) =>
-        CleanLine(text)
+    /// <summary>
+    /// Ignores case, the apostrophe style, the marks that end a sentence and what CleanLine removes.
+    /// Tone marks count: "ni" is not "nǐ". A text of nothing but end marks is kept, so that "?" is not "!".
+    /// </summary>
+    private static string NormalizeTyped(string text)
+    {
+        var line = CleanLine(text)
             .Replace('‘', '\'').Replace('’', '\'').Replace('＇', '\'')
             .ToLowerInvariant();
+        var withoutEnd = line.TrimEnd('.', '!', '?', '。', '！', '？', ' ');
+        return withoutEnd.Length == 0 ? line : withoutEnd;
+    }
 }

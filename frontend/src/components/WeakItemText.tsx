@@ -1,7 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: đề bài hiện chữ gạch chân, in đậm
 // 2026-12-24: màu theo vai trò
 // 2026-12-23: tạo file
 
+import { MarkedText } from '@/components/MarkedText';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, WeakItem } from '@/types/api';
 
@@ -19,7 +21,7 @@ export function WeakItemText({ item, language }: { item: WeakItem; language: Lan
           {...languageTextProps(language)}
           className={item.isQuestion ? 'text-ink' : 'text-lg font-medium text-ink'}
         >
-          {item.text}
+          {item.isQuestion ? <MarkedText text={item.text} /> : item.text}
         </span>
       </p>
       <p className="text-xs text-ink-muted break-words">

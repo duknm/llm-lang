@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: tóm tắt quiz có giới hạn thời gian
 // 2026-12-26: dùng LanguageResponse.From
 // 2026-12-25: bài của khóa Private trả 404 cho người chưa ghi danh
 // 2026-12-23: GetAsync trả thêm ngôn ngữ và từ của bài
@@ -44,7 +45,8 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
                     l.Quiz.PassPercent,
                     // Integer division: rounded down, like QuizGrading.ScorePercent.
                     db.QuizAttempts.Where(a => a.QuizId == l.Quiz.Id && a.UserId == access.UserId)
-                        .Max(a => (int?)(a.CorrectCount * 100 / a.TotalCount))),
+                        .Max(a => (int?)(a.CorrectCount * 100 / a.TotalCount)),
+                    l.Quiz.TimeLimitMinutes),
                 Language = l.Chapter.Course.Language == null ? null : LanguageResponse.From(l.Chapter.Course.Language),
                 Words = l.Words.OrderBy(w => w.OrderIndex)
                     .Select(w => new LessonWordResponse(w.Text, w.TextAlt, w.Reading, w.MeaningVi, w.Example))

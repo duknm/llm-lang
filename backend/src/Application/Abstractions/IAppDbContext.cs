@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm DbSet bài đọc của quiz
 // 2026-12-26: thêm DbSet UserWordForms
 // 2026-12-23: thêm DbSet từ của bài học
 // 2026-12-23: thêm DbSet quiz
@@ -29,6 +30,7 @@ public interface IAppDbContext
     DbSet<ReviewLog> ReviewLogs { get; }
     DbSet<Quiz> Quizzes { get; }
     DbSet<QuizQuestion> QuizQuestions { get; }
+    DbSet<QuizPassage> QuizPassages { get; }
     DbSet<QuizAttempt> QuizAttempts { get; }
     DbSet<QuizAttemptAnswer> QuizAttemptAnswers { get; }
     DbSet<UserWordForm> UserWordForms { get; }

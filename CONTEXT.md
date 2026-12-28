@@ -19,6 +19,9 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Chương | `Chapter` | có | Nhóm bài học trong một khóa, có thứ tự (`OrderIndex`). |
 | Bài học | `Lesson` | có | Nội dung Markdown, có thể kèm video, kèm tối đa một `Quiz`. |
 | Bài kiểm tra | `Quiz`, `QuizQuestion` | có | Bộ câu hỏi cuối một bài học, có ngưỡng đạt (`PassPercent`). Câu có hai loại: `SingleChoice` và `TypedAnswer`; câu có `AudioText` thì có nút nghe. Đạt quiz thì bài học tính là xong. |
+| Bài đọc | `QuizPassage` | có | Đoạn văn dùng chung cho nhiều câu **liền nhau** của một quiz. Không có thứ tự riêng: đứng ở câu đầu tiên của nó. Bài đọc không còn câu nào thì không trả ra, lần lưu sau xóa luôn. |
+| Giới hạn thời gian | `Quiz.TimeLimitMinutes` | có | Số phút làm bài, `null` là không giới hạn. Trình duyệt giữ đồng hồ, backend không kiểm tra. |
+| Hai dấu | `MarkedText` | có | `[u]...[/u]` gạch chân, `[b]...[/b]` in đậm trong chữ của quiz. Lưu nguyên dấu trong DB, thiếu cặp thì hiện nguyên chữ. |
 | Lần làm quiz | `QuizAttempt`, `QuizAttemptAnswer` | có | Mỗi lần nộp một dòng, kèm từng câu trả lời và **bản chụp** đề bài lúc nộp. Xóa câu hỏi thì `QuestionId` thành `null`, lịch sử còn; xóa cả quiz thì mất hết lần làm. |
 | Từ của bài | `LessonWord` | có | Từ Author soạn riêng cho một `Lesson`: `Text`, `TextAlt`, `Reading`, `MeaningVi`, `Example`, có thứ tự. **Khác `Word`**: thuộc một bài, Author sửa được, không liên kết với `Word` dù trùng chữ. Người học tự thêm vào Ôn tập theo từng bài. `Id` **ổn định** qua các lần lưu, vì thẻ ôn trỏ vào nó. |
 | Phiên bản danh sách từ | `LessonWordSet` | có | Một dòng cho mỗi bài đã từng lưu danh sách từ, chỉ giữ `Version`. |
@@ -63,11 +66,15 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Dữ liệu đổi khi người học vào hay rời khóa thì làm mới qua `refreshCourseData`** (`frontend/src/lib/courseCache.ts`). Thêm query mới phụ thuộc vào khóa học thì thêm key vào đó.
 - **Author chỉ sửa nội dung có `OwnerId` là mình.** Kiểm tra trong service, không chỉ ẩn nút ở giao diện.
 - **Bài có quiz chỉ ghi tiến độ khi đạt quiz**, chấm ở backend. Gọi `/complete` cho bài đó trả 409.
-- **Mọi lần lưu quiz đều tăng `Quiz.Version`** (concurrency token), kể cả khi chỉ câu hỏi thay đổi. Bỏ bước này thì hai tab cùng sửa sẽ ghi đè lên nhau.
+- **Mọi lần lưu quiz đều tăng `Quiz.Version`** (concurrency token), kể cả khi chỉ câu hỏi hay bài đọc thay đổi. Bỏ bước này thì hai tab cùng sửa sẽ ghi đè lên nhau.
 - **Mọi lần lưu danh sách từ đều tăng `LessonWordSet.Version`** (concurrency token). Không chuyển nó sang `Lesson`: khi đó lưu hoặc xóa bài học bình thường sẽ lỗi nếu có người vừa lưu từ.
+- **`PUT` quiz không có `passages` nghĩa là giao diện cũ, không phải "xóa hết".** Quiz đang có bài đọc hoặc giới hạn thì trả 409. Giao diện mới luôn gửi `passages`, trừ khi API cũ không trả trường này.
+- **Khi lưu quiz, đọc bài đọc trước rồi mới đọc quiz.** Đọc ngược lại thì người khác lưu xen vào giữa, và lỗi hiện ra là 400 "bài đọc lạ" thay vì 409. Test với EF InMemory không bắt được.
+- **Hết giờ thì trình duyệt tự nộp đúng một lần, và không nộp bài chưa trả lời câu nào.** Bản nháp ghi "đã nộp" **trước khi** gửi: F5 sau đó chỉ hiện nút "Nộp lại", vì server có thể đã lưu mà mất phản hồi. Trước mỗi lần ghi hoặc nộp phải đọc lại nháp (`useQuizDraft`), vì tab khác có thể đang giữ bài.
+- **Lựa chọn gửi đi nguyên chuỗi có dấu `[u]`, `[b]`**, vì backend so chính xác. Không dùng `MarkedText` cho `WordText`, từ của bài và chữ để đọc thành tiếng.
 - **Sửa danh sách từ không đổi quiz đã tạo.** Câu sinh ra là câu hỏi độc lập, `WordText` là chữ chép lại, không phải khóa ngoại. Muốn quiz theo từ mới thì sinh lại hoặc sửa tay.
 - **Không trả đáp án trước khi nộp.** `GET /api/lessons/{id}/quiz` không có `answers`, `explanation` và `wordText` (từ được kiểm tra thường chính là đáp án). `audioText` buộc phải có vì trình duyệt tự đọc.
-- **Hai loại câu so khớp khác nhau** (`QuizGrading`): `SingleChoice` so chính xác, phân biệt hoa thường; `TypedAnswer` bỏ qua hoa thường, khoảng trắng thừa, kiểu dấu nháy (`‘` `’` `＇` như `'`) và ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF; **giữ** U+200C, U+200D vì có ngôn ngữ cần), nhưng **vẫn tính dấu thanh** (`ni hao` khác `nǐ hǎo`).
+- **Hai loại câu so khớp khác nhau** (`QuizGrading`): `SingleChoice` so chính xác, phân biệt hoa thường; `TypedAnswer` bỏ qua hoa thường, khoảng trắng thừa, kiểu dấu nháy (`‘` `’` `＇` như `'`), dấu `. ! ? 。 ！ ？` ở cuối và ký tự ẩn khi copy từ web (U+200B, U+2060, U+FEFF; **giữ** U+200C, U+200D vì có ngôn ngữ cần), nhưng **vẫn tính dấu thanh** (`ni hao` khác `nǐ hǎo`).
 - **Mọi số liệu quiz của một lớp phải bắt đầu từ `CourseProgressService.ClassAttempts`** (đúng khóa, đã ghi danh, không phải chủ khóa). Truy vấn thẳng `QuizAttempts` sẽ lẫn lần làm thử của Author/Admin.
 - **Chọn hay sắp "lần làm gần nhất" trong DB**, theo `created_at DESC, id DESC`, không sắp lại ở C# hay frontend.
 - **Không gọi đáp án của câu hỏi hiện tại là "đáp án đúng" của một lần làm cũ** khi chưa xét `QuestionState`: lần làm chỉ chụp lại đề bài và từ, không chụp đáp án.

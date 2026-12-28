@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: câu hỏi có thể thuộc một bài đọc
 // 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
@@ -21,5 +22,6 @@ public class QuizQuestionConfiguration : IEntityTypeConfiguration<QuizQuestion>
         builder.HasIndex(q => new { q.QuizId, q.OrderIndex });
 
         builder.HasOne(q => q.Quiz).WithMany(q => q.Questions).HasForeignKey(q => q.QuizId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(q => q.Passage).WithMany().HasForeignKey(q => q.PassageId).OnDelete(DeleteBehavior.SetNull);
     }
 }

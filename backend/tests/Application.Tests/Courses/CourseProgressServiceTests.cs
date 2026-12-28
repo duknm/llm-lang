@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca câu gõ từng bị tính sai vì dấu chấm cuối
 // 2026-12-23: thêm ca đáp án bị sửa lúc đang nộp bài, sửa cùng thời điểm nộp, và lượt sai cũ của người đã làm đúng
 // 2026-12-23: đổi tên từ CourseLearnersTests; thêm từ còn yếu, hoạt động gần nhất, chi tiết người học và lần làm
 // 2026-12-18: đổi namespace sang Llm.*, email mẫu sang @example.com
@@ -9,6 +10,7 @@ using Llm.Application.Courses;
 using Llm.Application.Courses.Dtos;
 using Llm.Application.Tests.TestSupport;
 using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Llm.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -565,6 +567,27 @@ public class CourseProgressServiceTests
 
         Assert.Equal((wasCorrect, QuestionState.Edited), (answer.IsCorrect, answer.QuestionState));
         Assert.Equal("new answer", Assert.Single(answer.CurrentAnswers));
+    }
+
+    /// <summary>Graded before end marks were ignored: the grade stays, and only the label of the answer changes.</summary>
+    [Fact]
+    public async Task Attempt_FailedForAFullStop_KeepsItsGrade()
+    {
+        await using var db = await ClassAsync();
+        var quiz = await QuizAsync(db, SeedIds.CppLesson1, "你");
+        quiz.Questions[0].Type = QuizQuestionType.TypedAnswer;
+        await db.SaveChangesAsync();
+        var afterEdit = (int)(DateTime.UtcNow.AddDays(1) - T0).TotalMinutes;
+        var attempt = await AttemptAsync(db, Learner, quiz, afterEdit, [0]);
+        attempt.Answers[0].GivenAnswer = $"{quiz.Questions[0].Answers[0]}.";
+        await db.SaveChangesAsync();
+
+        var response = await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct);
+
+        var answer = Assert.Single(response.Answers);
+        Assert.Equal((false, QuestionState.Edited), (answer.IsCorrect, answer.QuestionState));
+        Assert.Equal(0, response.Attempt.CorrectCount);
+        Assert.Equal(["你"], await WeakTextsAsync(db));
     }
 
     [Fact]
