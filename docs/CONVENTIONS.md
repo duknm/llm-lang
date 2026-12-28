@@ -45,6 +45,7 @@ Những chỗ cố ý **làm khác** dự án cũ được ghi rõ ở từng m�
 └── docs/
     ├── CONVENTIONS.md
     ├── DEPLOY.md              # cách deploy, biến môi trường, sao lưu
+    ├── FEATURES.md            # từng tính năng: cách hoạt động, quy tắc, nợ riêng
     └── HANDOFF.md
 ```
 

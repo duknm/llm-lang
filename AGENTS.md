@@ -11,7 +11,8 @@ Dự án: **LLMoon (Last-minute Language Moon)**, web học ngoại ngữ. Một
 2. `CONTEXT.md`: thuật ngữ và các bẫy đã biết. Đọc trước khi đụng tới tiến độ, phân quyền hoặc dữ liệu.
 3. `docs/CONVENTIONS.md`: cấu trúc thư mục, đặt tên, API, xử lý lỗi, phân quyền. **Bắt buộc.**
    Chỗ nào mâu thuẫn với `docs/HANDOFF.md` hoặc `CONTEXT.md` thì theo hai file đó.
-4. Mô tả task: phạm vi, tiêu chí xong.
+4. `docs/FEATURES.md`: chỉ đọc mục của tính năng sắp sửa.
+5. Mô tả task: phạm vi, tiêu chí xong.
 
 ## Nguyên tắc code
 

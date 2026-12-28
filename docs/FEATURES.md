@@ -1,0 +1,276 @@
+# Tính năng
+
+**Chỉ cần đọc mục của tính năng sắp sửa**, không cần đọc cả file. Mỗi mục ghi cách hoạt động, quy tắc, trường hợp đặc biệt và nợ riêng.
+
+Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin) nằm ở [CONTEXT.md](../CONTEXT.md), phần "Bẫy và quy tắc bất biến". Quyết định D1, D2... nằm ở [HANDOFF.md](HANDOFF.md) mục 7. Nợ chung của dự án: HANDOFF mục 9.
+
+1. [Khóa học, bài học và tiến độ](#1-khóa-học-bài-học-và-tiến-độ)
+2. [Khóa Riêng tư và mã mời](#2-khóa-riêng-tư-và-mã-mời)
+3. [Quiz: soạn, chấm, nộp](#3-quiz-soạn-chấm-nộp)
+4. [Bài đọc và hai dấu trong quiz](#4-bài-đọc-và-hai-dấu-trong-quiz)
+5. [Trang làm quiz](#5-trang-làm-quiz)
+6. [Thi tính giờ](#6-thi-tính-giờ)
+7. [Từ của bài](#7-từ-của-bài)
+8. [Tự sinh quiz từ danh sách từ](#8-tự-sinh-quiz-từ-danh-sách-từ)
+9. [Nhập chương từ file](#9-nhập-chương-từ-file)
+10. [Kho từ HSK và nghĩa tiếng Việt](#10-kho-từ-hsk-và-nghĩa-tiếng-việt)
+11. [Ôn tập (FSRS)](#11-ôn-tập-fsrs)
+12. [Nút nghe](#12-nút-nghe)
+13. [Chọn dạng chữ](#13-chọn-dạng-chữ)
+14. [Trang gia sư](#14-trang-gia-sư)
+15. [Trang Quản lý](#15-trang-quản-lý)
+16. [Giao diện chung](#16-giao-diện-chung)
+17. [Đăng nhập và phiên](#17-đăng-nhập-và-phiên)
+18. [Mất kết nối và máy chủ ngủ](#18-mất-kết-nối-và-máy-chủ-ngủ)
+19. [Khởi động API và database](#19-khởi-động-api-và-database)
+
+## 1. Khóa học, bài học và tiến độ
+
+- Khóa học → chương → bài học Markdown (có thể kèm video). Khóa có ngôn ngữ, nhãn kỳ thi, và tùy chọn khóa tuần tự (học xong bài trước mới mở bài sau).
+- Khóa cũ chưa có ngôn ngữ vẫn chạy; lần sửa kế tiếp bắt buộc chọn ngôn ngữ.
+- Bài có quiz: xong khi đạt quiz. Bài không có quiz: người học tự đánh dấu. `POST /api/lessons/{id}/complete` trả 409 khi bài có quiz chưa đạt.
+- Bài học chỉ chuyển được giữa các chương trong cùng khóa (khác khóa: 400). Giao diện quản lý không có chỗ đổi chương của bài.
+- Xóa khóa, chương, bài học tự lưu lại một lần khi deadlock với nơi đang lưu từ của bài.
+- **Mục lục** (`CourseOutline`) dùng chung cho trang khóa học, cột trái của bài học (từ `lg`) và tấm trượt "Mục lục" (dưới `lg`). Chương gập được, chỉ mở sẵn chương đang học; bài khóa ghi rõ lý do.
+- Bài học có đúng một cụm nút chuyển bài: dính đáy màn hình dưới `lg`, nằm cuối bài từ `lg`. Bài chưa xong thì nút chính là "Làm quiz" hoặc "Đã học, bài sau".
+
+**Nợ**
+- Tải lại trang (F5) giữa bài học thì về đầu trang.
+
+## 2. Khóa Riêng tư và mã mời
+
+- Quyết định D24. Form khóa học chọn Công khai hoặc Riêng tư. Khóa Riêng tư có khung mã mời ở trang Quản lý (chép mã, chép link, đổi mã) và nút "Xóa khỏi lớp" ở trang Tiến độ lớp.
+- Người học vào bằng `/join`; link mời để mã sau dấu `#` nên mã không tới server và không vào log.
+- API: `POST /api/courses/join`; `GET / POST /api/manage/courses/{id}/invite-code` (xem / đổi, khóa Công khai trả 409); `DELETE /api/manage/courses/{id}/learners/{userId}`. `visibility` có trong mọi API trả khóa học, mã thì **không**.
+- Mã sai, mã cũ, khóa Nháp, khóa đã về Công khai: cùng một câu 404. Giới hạn 10 lần / 10 phút theo tài khoản, đếm cả lần đúng.
+- `PUT` khóa học không có `visibility` thì giữ nguyên. Khi sửa, giao diện chỉ gửi trường này nếu người dùng đổi nó hoặc lần lưu trước mất phản hồi, và luôn hỏi trước khi gửi Công khai. Khi tạo thì luôn gửi. Lưu xong giao diện so lại với phản hồi.
+- Đăng xuất ở `/join` vẫn giữ mã của link cho người đăng nhập kế tiếp trên cùng tab. Cố ý, để đổi tài khoản rồi vào khóa.
+- **Giao diện mới gặp API cũ** thì ẩn lựa chọn, nhãn và khung mã; `/join` báo máy chủ đang cập nhật. Ngoại lệ: chưa có khóa nào (hoặc danh sách chưa tải xong) thì chưa biết API cũ hay mới, nên form tạo khóa vẫn hiện lựa chọn; chọn Riêng tư mà API cũ bỏ qua thì lưu xong báo lỗi đỏ, khóa vẫn ở Nháp. Giao diện cũ gặp API mới vẫn chạy, sửa khóa Riêng tư vẫn là Riêng tư.
+- **Lùi API về bản trước 8C là lộ khóa Riêng tư**: làm theo [DEPLOY.md](DEPLOY.md) mục 9 trước khi lùi.
+
+**Nợ**
+- Ai có mã cũng chuyển tiếp được cho người khác. Muốn chặn thì đổi mã; người đã vào phải xóa từng người ở trang Tiến độ lớp.
+- Mã gõ tay ở `/join` bị mất nếu bấm Đăng nhập / Đăng ký trên thanh đầu trang: thanh đó chỉ biết mã trong link. Hai nút trong khung nhập mã thì giữ.
+- Đặt slug trùng khóa Riêng tư (hoặc khóa Nháp) của người khác thì nhận 409, nên Author đoán được slug đó đã có người dùng. Chấp nhận: slug phải là duy nhất, và lỗi không lộ tên khóa.
+
+## 3. Quiz: soạn, chấm, nộp
+
+- Mỗi bài tối đa một quiz, tối đa 100 câu. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở trang Quản lý, nút "Quiz" của từng bài.
+- API người học: `GET /api/lessons/{id}/quiz` (không có đáp án), `POST /api/lessons/{id}/quiz/attempts`. API quản lý: `GET / PUT / DELETE /api/manage/lessons/{id}/quiz`.
+- Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
+- Cách so đáp án của hai loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
+- Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409, người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
+- Trình soạn gửi lại `version` đã tải (`null` khi tạo mới). Quiz đã được sửa, tạo hoặc xóa ở nơi khác thì `PUT` trả 409, bản đang soạn vẫn còn trên màn hình. Hai thao tác lưu/xóa khóa chéo nhau (deadlock) thì backend tự lưu lại một lần rồi mới trả 409. Bài học bị xóa đúng lúc đang lưu hoặc xóa quiz thì trả 404 (`SaveLessonPartAsync`).
+- `QuizQuestion.WordText` là từ mà câu hỏi kiểm tra; `QuizAttemptAnswer.WordText` là bản chụp lúc nộp, để trang gia sư biết người học sai từ nào.
+- Xóa quiz thì xóa luôn các lần làm; tiến độ đã có thì giữ. Author và Admin cũng làm được quiz và lần làm được lưu, nhưng trang gia sư chỉ tính người đã ghi danh, trừ chủ khóa.
+
+**Nợ**
+- **Nộp có thể ra hai lần làm:** API không nhận ra lần gửi lặp. Gặp khi bấm lại sau khi mất phản hồi, hoặc nộp quiz tính giờ rồi tải lại trang khi còn giờ (server vẫn nhận bài đầu, rồi bài làm tiếp được tự nộp). Hướng sửa: mỗi lượt làm có một mã, server nhận mã đã có thì trả lại kết quả cũ. Dự kiến làm ở 10B.
+- Author xóa câu đúng lúc người học nộp bài có thể gây deadlock và trả 500. Người học nộp lại được.
+- Quiz bị xóa rồi tạo lại đếm `version` lại từ 1. Tab còn mở bản cũ có thể trùng số: có câu cũ thì nhận 400, chỉ toàn câu mới thì lưu đè được.
+- Bị 409 khi lưu quiz (hoặc lưu từ của bài) thì bản nháp còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp hay tải lại giữ nháp.
+- Bảng từ nằm trong trang bài học, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.
+
+## 4. Bài đọc và hai dấu trong quiz
+
+- Quiz có tối đa 20 **bài đọc** (`quiz_passages`), mỗi bài dùng cho một đoạn câu **liền nhau**. Không có cột thứ tự: bài đọc đứng ở câu đầu tiên của nó. Xóa bài đọc thì câu vẫn còn.
+- Hai dấu `[u]...[/u]` và `[b]...[/b]` dùng trong bài đọc, câu hỏi, lựa chọn và giải thích (`MarkedText`). Trình soạn có bản xem trước ngay dưới ô có dấu.
+- API: đề và trình soạn trả thêm `timeLimitMinutes`, `passages`, `passageId` ở mỗi câu; tóm tắt quiz trong bài học có `timeLimitMinutes`. `PUT` gửi `passages` và `passageIndex` (vị trí trong danh sách). `PUT` **không có** `passages` là giao diện cũ: 409 nếu quiz đang có bài đọc hoặc giới hạn, còn lại lưu như trước.
+- Lùi về bản trước 9A: [DEPLOY.md](DEPLOY.md) mục 9.
+
+**Nợ**
+- Trang gia sư chưa hiện bài đọc khi xem lại một lần làm, và hiểu hai dấu ở mọi câu, kể cả câu gõ (API không trả loại câu).
+- Trình đọc màn hình thường không đọc phần gạch chân, nên câu phát âm khó làm với người dùng nó.
+
+## 5. Trang làm quiz
+
+- Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`, `QuizAttempt`), không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
+- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) có bộ lọc và từng câu với đủ lựa chọn. Hai component này chỉ nhận props, để 10B dùng lại.
+- Cuối bài học chỉ có khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
+- Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
+
+**Nợ**
+- Bài **không giới hạn giờ** không có bản nháp: rời trang lúc đang gửi mà nộp lỗi thì mất câu trả lời (hộp hỏi có báo trước).
+- Chưa thử trên điện thoại thật: bàn phím ảo có che ô trả lời không, vùng an toàn của iPhone.
+
+## 6. Thi tính giờ
+
+- `Quiz.TimeLimitMinutes` từ 1 đến 300, để trống là không giới hạn. **Đồng hồ do trình duyệt giữ**: backend không kiểm tra giờ và không từ chối bài nộp trễ.
+- Người học bấm "Bắt đầu làm bài", mốc kết thúc tính từ lúc câu hỏi tải xong. Bài đang làm lưu trong `localStorage` theo người dùng và bài học (`lib/quizDraft.ts`), nên F5 hay đóng tab vẫn làm tiếp với mốc cũ.
+- Hết giờ thì khóa câu trả lời và tự nộp đúng một lần; lỗi thì giữ câu trả lời, có nút "Nộp lại". **Chưa trả lời câu nào thì không nộp**: xóa bản nháp, báo, cho làm lại. Đề vừa bị sửa (409) thì có nút "Tải lại đề và nộp".
+- Hai tab cùng một đề: tab mở sau giữ bài, tab trước khóa lại và có nút "Làm tiếp ở đây".
+- Khi nào đánh dấu và bỏ dấu "đã nộp" (`sent`): `CONTEXT.md`. Đọc trước khi sửa phần này.
+
+**Nợ**
+- Không chống gian lận: chỉnh đồng hồ máy, xóa `localStorage` hoặc gọi thẳng API là có thêm giờ.
+- Tab nền bị trình duyệt làm chậm hoặc cho ngủ thì đồng hồ chạy trễ (tự nộp trễ tới khoảng một phút, hoặc tới khi quay lại). Đang mở bài học đó ở tab khác thì tab ấy nộp thay sau 5 giây. Vẫn chỉ nộp một lần.
+- Mở lại **bài học** sau khi đóng tab hoặc F5 thì bài đã hết giờ phải đợi 5 giây mới tự nộp: trang không phân biệt được tab đã đóng với tab đang mở.
+- Bản nháp không mất khi đăng xuất, để làm tiếp được. Giao diện không hiện nháp của người khác, nhưng ai mở công cụ lập trình trên máy đó vẫn đọc được.
+- `localStorage` đầy giữa bài thi thì các câu trả lời sau đó không vào bản nháp, nên F5 sẽ mất chúng và bài có thể tự nộp thêm một lần. Rất hiếm vì web chỉ lưu vài KB.
+
+## 7. Từ của bài
+
+- Author soạn ở trang Quản lý, nút "Từ vựng" của từng bài: tối đa 200 từ, sửa trên bảng, nhập từ file CSV (UTF-8, tối đa 1 MB) hoặc dán từ Excel / Google Sheets.
+- Nhập chỉ đổ vào bảng, bấm "Lưu từ vựng" mới ghi vào DB. Đọc CSV ở frontend (`lib/wordCsv.ts`). Dấu phân cách và dòng tiêu đề được tự nhận, Author chỉnh lại được và xem trước ngay. Khung "Nhập nhanh" còn nội dung thì không cho lưu, để không mất từ chưa đưa vào bảng.
+- API: `GET /api/lessons/{id}` trả `words` và `language`; `GET / PUT /api/manage/lessons/{id}/words` đọc và thay cả danh sách. `version` là 0 khi chưa lưu lần nào; danh sách đã đổi ở nơi khác thì `PUT` trả 409. Bài học bị xóa đúng lúc đang lưu thì 404.
+- Lưu danh sách **giữ `LessonWord.Id`**: API trả và nhận `id` của từng từ. Dòng không có id (nhập CSV, tab cũ) được ghép với từ cũ, thứ tự ghép ở `CONTEXT.md`. Từ cũ không còn dòng nào nhận thì bị xóa cùng thẻ ôn; trình soạn hỏi trước khi lưu. Id lạ hoặc của bài khác: 400.
+- Giao diện cũ gặp API mới vẫn lưu từ được, id được ghép lại. **Chiều ngược lại thì mất thẻ ôn**: xem [DEPLOY.md](DEPLOY.md) mục 9, phần 8B2.
+
+**Nợ**
+- Nhập lại CSV mà sửa chữ, hoặc sửa cả phiên âm lẫn nghĩa thì từ đó thành từ mới và thẻ ôn cũ mất. Từ **không có phiên âm** thì chỉ sửa nghĩa cũng vậy. Trình soạn hỏi trước. Sửa thẳng trên bảng thì giữ thẻ, **nhưng chỉ ở giao diện mới**: tab còn mở bản cũ không gửi id nên theo cùng quy tắc như CSV, và không hỏi trước.
+- Phiên âm nên nhập cách từng âm tiết ("bù kè qi"): "bù kèqi" không tự tách được, nên câu gõ phiên âm sẽ không nhận cách viết đó.
+- Chưa thử file do chính Excel lưu, và dán thật từ Excel / Google Sheets.
+
+## 8. Tự sinh quiz từ danh sách từ
+
+- Nút "Tạo câu hỏi từ danh sách từ" trong trình soạn quiz sinh 5 dạng câu ở frontend (`lib/quizGenerator.ts`) và thêm vào bản nháp.
+- Từ nào có thể đúng thì không làm lựa chọn sai và không bị chấm sai. Từ thiếu phiên âm bị bỏ qua ở dạng nghe; nếu cả danh sách không có phiên âm thì vẫn sinh câu nghe, kèm cảnh báo không loại được từ đồng âm.
+- Câu nghe loại cả dạng chữ khi chỉ một dòng của nó đồng âm với đáp án (行 có cách đọc háng nên không đi cùng 航). So phiên âm bỏ qua `/ [ ] ˈ ˌ` và dấu chấm; ô ghi nhiều cách đọc tách bằng `/` hoặc `;`.
+- Câu gõ phiên âm nhận mọi cách ghép của từ 2 đến 4 âm tiết (dài hơn chỉ nhận dạng cách và dạng liền), tối đa 10 đáp án: vượt thì bớt các cách ghép một phần trước, vẫn vượt mới bỏ qua từ.
+
+**Nợ**
+- Chỉ so chữ của nghĩa: "đi" và "di chuyển" được coi là hai nghĩa khác nhau, nên Author vẫn cần đọc lại câu hỏi trước khi lưu.
+
+## 9. Nhập chương từ file
+
+- Nút "Nhập từ file" của từng khóa ở trang Quản lý: chọn file JSON, xem tóm tắt, bấm nhập. Chương mới luôn nằm **cuối khóa**; chương đã có không bị đụng tới. Cách viết file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md); file mẫu `frontend/public/chuong-mau.json` tải được ngay trong cửa sổ nhập.
+- API: `POST /api/manage/courses/{id}/chapters/import`, trả 201 `{ chapters, lessons, words, questions }`. **Lưu hết hoặc không lưu gì.** Mỗi lần tối đa 5 MB (quá thì 413), 20 chương, 100 bài mỗi chương, 200 bài.
+- Khóa đã có chương trùng tên (bỏ qua hoa thường, khoảng trắng thừa) thì trả 409. Nhờ vậy nhập lại sau khi mất phản hồi, hoặc hai người nhập cùng một file, không tạo trùng. Trùng tên ngay trong file thì 400.
+- Giao diện kiểm tra **cấu trúc** (`lib/chapterFile.ts`: trường lạ, thiếu, sai kiểu, số ngoài `Int32`, danh sách quá dài), vì API bỏ qua trường lạ và báo sai kiểu bằng tiếng Anh. Danh sách từ, câu hỏi, bài đọc vượt giới hạn thì cả giao diện lẫn validator chỉ báo một lỗi, không kiểm tra từng phần tử. Quy tắc nội dung còn lại chỉ nằm ở backend, dùng lại validator của ba trình soạn. Lỗi ghi rõ chỗ: "Chương 2, bài 1, câu 3: ...".
+- Lưu dùng chung code với trình soạn: `QuizManageService.Apply`, `LessonWordManageService.Apply`.
+- Giao diện mới gặp API cũ thì báo máy chủ đang cập nhật. Khóa đang xuất bản thì chỉ cảnh báo, không chặn.
+- Đã đo (28/12/2026): 200 bài, 4.000 từ, 4.000 câu (2,3 MB) mất 0,8–1,4 giây, bộ nhớ API cao nhất 320 MB (từ 170 MB).
+
+**Nợ**
+- Chỉ thêm chương mới, không cập nhật chương đã có và không xuất ra file. Muốn nhập lại thì xóa chương cũ trước; việc đó xóa cả tiến độ, lần làm quiz và thẻ ôn của người học với chương ấy.
+- Đổi tên chương rồi nhập lại cùng file thì tạo thêm một bản: chỉ nhận ra trùng qua tên chương. Người khác thêm tay một chương cùng tên đúng lúc đang nhập thì cũng có thể trùng, vì trình soạn cho phép tên trùng.
+
+## 10. Kho từ HSK và nghĩa tiếng Việt
+
+- Dữ liệu tham chiếu nạp mỗi lần khởi động, ở mọi môi trường: 2 ngôn ngữ (`zh`, `en`), bộ HSK 3.0 cấp 1 (294 từ, đều có nghĩa tiếng Việt). Cách thêm bộ từ và quy tắc ghi đè: [CONVENTIONS.md](CONVENTIONS.md) mục 3.9.1. Nguồn, giấy phép, cách chọn âm: `backend/src/Infrastructure/Persistence/ReferenceData/ATTRIBUTION.md`.
+- Sửa nghĩa: sửa `scripts/hsk3-2026-1.vi.tsv`, chạy `node scripts/build-hsk-word-list.mjs` (cần mạng), rồi deploy; API ghi nghĩa mới vào DB lúc khởi động. Script dừng và liệt kê mọi lỗi khi thiếu, thừa, trùng dòng, sai pinyin, nghĩa rỗng, quá 80 ký tự, có khoảng trắng thừa ở đầu, cuối cột hoặc có ký tự điều khiển.
+- API: `GET /api/languages`, `GET /api/word-lists`, `POST /api/word-lists/{id}/start`.
+
+**Nợ**
+- Nghĩa tiếng Việt do AI hỗ trợ soạn, chưa được người biết tiếng Trung đọc lại. Thấy sai thì sửa trong file `.tsv`.
+- Nguồn có 294 mục, đề cương thường được nhắc với 300 từ. Chưa đối chiếu với văn bản chính thức.
+- `addMeanings` tra nghĩa theo chữ. Thêm bộ từ có một chữ hai âm (vd 还 `hái` / `huán`) thì phải đổi sang tra theo chữ + pinyin.
+- CI không chạy test của `scripts/`: sửa `.tsv` mà quên chạy script thì chỉ phát hiện khi chạy `node --test scripts/*.test.mjs` ở máy.
+
+## 11. Ôn tập (FSRS)
+
+- Trang `/review`: ôn theo bộ từ (HSK) hoặc theo từng khóa (mục "Từ trong khóa học"). Hiện nghĩa Việt, từ nào thiếu thì hiện nghĩa tiếng Anh từ CC-CEDICT. Mặt sau thẻ có ví dụ và nút nghe.
+- Trang bài học có khung "Thêm vào Ôn tập" dưới bảng từ: số từ đã thêm, số từ mới còn thêm được hôm nay. Khóa chưa có ngôn ngữ thì chưa thêm được.
+- API: `GET /api/review-cards/due` (lọc được theo bộ từ hoặc `courseId`), `GET /api/review-cards/courses`, `POST /api/review-cards/{id}/reviews`, `GET / POST /api/lessons/{id}/review-cards` (quyền như mở bài học). Thẻ có `courseId`, `courseTitle`; từ có `ttsLocale`, `example`.
+- Thẻ của người khác luôn trả 404, kể cả với Admin; gửi lại một lần ôn đã lưu trả 409. Thẻ đang ẩn hoặc đã mất thì chấm trả 404, giao diện tự tải lại.
+- Thẻ đang học (1, 10 phút) hiện khi tới giờ hoặc còn dưới 20 phút; thẻ ôn hiện bất cứ lúc nào trong ngày đến hạn.
+- Mỗi lần vào phiên ôn đều chờ danh sách thẻ mới từ API, không dùng lại danh sách của lần trước. Mất mạng thì báo lỗi, có nút "Tải lại".
+- Giao diện mới gặp API cũ thì các phần về từ của bài tự ẩn.
+- Đã đo (24/12/2026): một người có 5.000 thẻ, bảng 100.000 thẻ, truy vấn đến hạn khoảng 5 ms, không cần thêm index.
+
+**Nợ**
+- Từ của bài trùng với từ HSK (hoặc từ của bài khác) là các thẻ riêng, người học có thể ôn cùng một chữ hai lần. Chưa gộp.
+- FSRS-6 đếm số ngày theo ngày UTC (cách của `ts-fsrs`), tức đổi ngày lúc 7 giờ sáng giờ Việt Nam. Chỉ ảnh hưởng nhẹ tới độ dài khoảng ôn, không ảnh hưởng danh sách "hôm nay".
+- Giới hạn 10 thẻ mới/ngày là hằng số trong `ReviewService`, chưa cho người học tự chỉnh; thêm từ hai bộ hoặc hai bài khác nhau đúng cùng lúc có thể vượt giới hạn.
+- Giới hạn đó và kiểm tra trạng thái FSRS chỉ chặn lỗi, không chặn gian lận: người gọi API trực tiếp vẫn tự gửi được `dayStart` hay trạng thái thẻ lạ cho chính mình. Không ảnh hưởng người khác.
+
+## 12. Nút nghe
+
+- Dùng giọng của trình duyệt (`lib/speech.ts`), có ở quiz, bảng từ của bài và mặt sau thẻ ôn. Không tự phát; đổi thẻ, đổi câu hoặc rời trang thì dừng.
+- Luôn đọc `Text`, dù đang hiện dạng chữ nào.
+- **Chỉ nhận giọng khớp đúng `ttsLocale`** của ngôn ngữ (`zh-CN`, `en-US`): máy chỉ có `en-GB` sẽ báo không có giọng `en-US`. Khi đó, trong quiz người học bấm "Hiện chữ" để làm câu nghe; bảng từ và thẻ ôn thì ẩn nút nghe và báo máy không có giọng.
+
+**Nợ**
+- **Chưa ai nghe thử giọng tiếng Trung**: máy dev không có giọng `zh-CN`. Việc luôn đọc giản thể mới chỉ kiểm tra bằng test tự động.
+- Giọng máy có thể đọc sai âm của chữ nhiều âm (还, 行): trình duyệt chỉ nhận chữ, không nhận phiên âm.
+
+## 13. Chọn dạng chữ
+
+- Quyết định D7. Trang Hồ sơ có khung "Dạng chữ" cho mỗi ngôn ngữ có hai dạng (hiện chỉ có tiếng Trung): Cả hai, Giản thể, Phồn thể. Chọn là lưu ngay, theo tài khoản nên máy khác cũng thấy. Áp dụng cho thẻ ôn và bảng từ của bài; từ chỉ có một dạng thì vẫn hiện dạng đó.
+- Dạng thứ hai có `lang` và font riêng (`zh-Hant`, Noto Sans TC), không tải font từ mạng.
+- Tên hai dạng, `lang` và font là dữ liệu trong `languages.json`. Ngôn ngữ nào có đủ hai tên thì mới có lựa chọn. Trình soạn từ dùng hai tên này làm nhãn cột và luôn hiện cả hai cột.
+- API: `PUT /api/users/me/word-forms/{mã ngôn ngữ}` với `{ "form": "Both" | "Text" | "TextAlt" }`, trả về người dùng. `wordForms` có trong đăng ký, đăng nhập, `/api/auth/me` và hồ sơ; API Admin trả `null`, vì đây là lựa chọn riêng của từng người.
+- Bấm nhanh nhiều lần thì gửi lần lượt, lần cuối thắng. Mất phản hồi thì giao diện hỏi lại `/api/auth/me` rồi hiện đúng lựa chọn server đang giữ; `/api/auth/me` cũng lỗi thì giữ lựa chọn đã biết và báo lỗi.
+- Giao diện mới gặp API cũ thì khung tự ẩn, mọi nơi hiện cả hai dạng. Giao diện cũ gặp API mới cũng hiện cả hai dạng (suy từ code, chưa chạy thử cặp này).
+
+**Nợ**
+- Người chọn Phồn thể vẫn gặp chữ giản thể ở câu ví dụ, quiz và nội dung bài: các phần này chỉ lưu đúng chữ người soạn đã viết. Từ của bài mà Author bỏ trống ô Phồn thể cũng chỉ hiện dạng giản thể.
+- Author nhập ngược hai cột chữ (phồn thể ở cột "Từ") thì người học thấy ngược theo. Từ đã nhập ngược phải tự sửa.
+- Hai tab cùng mở: đổi dạng chữ ở tab này thì tab kia chỉ thấy sau khi tải lại trang.
+
+## 14. Trang gia sư
+
+- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Vào từ nút "Tiến độ lớp" của khóa ở trang Quản lý. Trang: `/manage/courses/{id}/progress` (người học, từ lớp hay sai) và `/manage/courses/{id}/learners/{userId}` (các bài, mục còn yếu, lần làm; `?attempt=` mở một lần làm).
+- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`. Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
+- Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
+- Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 5. Thêm tính năng thì giữ như vậy.
+- Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
+- Đóng một lần làm mở từ trong trang thì lùi lịch sử, nên chỉ cần bấm Back một lần là về Tiến độ lớp. Mở thẳng bằng `?attempt=` thì đóng lại vẫn ở trang đó.
+
+**Nợ**
+- Câu không có `WordText` gom theo đề bài: nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
+- Từ đồng tự khác âm bị gộp (行 xíng / háng), vì `WordText` chỉ lưu chữ.
+- Từ còn yếu có thể ở lại mãi: người đã đạt quiz thường không làm lại, nên từ sai ở lần gần nhất vẫn tính là yếu, kể cả khi Author đã xóa câu đó.
+- Đổi thứ tự câu, hoặc chuyển câu sang bài đọc khác, cũng bị coi là đã sửa (theo `QuizQuestion.UpdatedAt`): đáp án vẫn hiện, kèm cảnh báo. Thứ tự câu lúc làm bài cũng không được lưu.
+- Vẫn có thể ghi nhầm "Đáp án đúng" khi Author sửa đáp án đúng lúc hệ thống đang chấm bài, mà câu trả lời đúng (hoặc sai) với cả đáp án cũ lẫn mới. Rất hiếm.
+- Hai nợ trên chỉ hết khi chụp lại đáp án lúc nộp: cần migration, và chỉ có tác dụng với lần làm mới.
+
+## 15. Trang Quản lý
+
+- Cho Author (khóa của mình) và Admin (mọi khóa): khóa, chương, bài, từ của bài, quiz, nhập từ file, mã mời, thống kê. Trang Cấp quyền chỉ cho Admin.
+- Đang lưu từ, lưu quiz hay xóa quiz thì cả cửa sổ bị khóa (`Modal isBusy`): không sửa, không đóng được. Lỗi thì mở khóa và giữ bản nháp.
+- Mất phản hồi khi ghi: trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
+
+**Nợ**
+- Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng chương, bài: API không nhận ra lần gửi lặp, việc tải lại chỉ giảm rủi ro.
+- Ký tự `\0` đã bị chặn (400) ở chương, bài học, từ và quiz. Tên, slug, mô tả khóa học và tên người dùng thì chưa xem lại.
+- Có thể hiện hai hộp thoại cùng lúc: bấm "Sửa" bài học khi mạng chậm rồi mở hộp thoại khác, thì hộp thoại bài học vẫn mở ra khi tải xong (`openEditLessonModal` trong `ManagePage.tsx`).
+- Lớp nền của cửa sổ hở 24px phía trên, do `space-y-6` của trang.
+
+## 16. Giao diện chung
+
+- Quyết định D20, D21; quy tắc màu, viền focus, thanh dính đáy, cuộn trang: [CONVENTIONS.md](CONVENTIONS.md) mục 4.2.
+- `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
+- `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
+- **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
+- **Menu:** từ `md` nằm ngang trên đầu trang; dưới `md` có thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài), nút ☰ luôn có đủ mọi mục.
+- `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
+
+**Nợ**
+- 6 chỗ đặt `Button` bên trong `Link`: hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage`, `ProfilePage`. Cách đúng: `<Link className={buttonClass(...)}>`.
+- Chưa xem trên điện thoại thật: thanh đáy (vùng an toàn của iPhone), màu thanh trình duyệt (`theme-color`).
+
+## 17. Đăng nhập và phiên
+
+- Rate limit theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ, đếm cả lần thành công. IPv6 gom theo /64; không có IP thì gom chung một nhóm `unknown`. Cần `Proxy__ForwardLimit` đúng, xem [DEPLOY.md](DEPLOY.md) mục 6.
+- Chỉ 401 mới đăng xuất. Lỗi khác khi kiểm tra phiên thì giữ token, hiện khung báo có nút "Thử lại", "Đăng xuất" (`SessionErrorNotice`, `sessionError` trong `AuthContext`), không chuyển về `/login`.
+- Phiên theo kịp tab khác (sự kiện `storage`): tab kia đăng xuất thì tab này cũng ra; cùng người đăng nhập lại thì trang và nháp giữ nguyên; người khác thì gỡ trang, xóa cache rồi mới hiện người mới.
+- Bấm "Đăng xuất" thì sang `/login` trước rồi mới xóa phiên, để người đăng nhập kế tiếp không bị đưa về trang của người trước.
+- `localStorage` bị chặn hoặc đầy thì token nằm trong bộ nhớ của tab (`getStoredToken` / `setStoredToken`), F5 là phải đăng nhập lại. Token đó được dùng tới khi đăng xuất, gặp 401, hoặc tới lần ghi thành công kế tiếp; ghi được rồi thì trong tab không còn token.
+- Ô mật khẩu (`PasswordInput`) có nút hiện chữ; gửi form thì ẩn lại **trước khi** gửi, để trình duyệt lưu mật khẩu đúng cách.
+
+**Nợ**
+- Rate limit chỉ đếm trong RAM: mất khi API khởi động lại, và không chung giữa nhiều instance. Người dùng chung một mạng cũng chung hạn mức.
+- Chưa thử trên điện thoại thật: bấm hiện mật khẩu thì bàn phím có đứng yên không.
+
+## 18. Mất kết nối và máy chủ ngủ
+
+- Mọi request ở frontend có timeout 120 giây (cả lúc đọc body). Lỗi mạng và timeout là `ConnectionError`, tách khỏi `ApiError`; với request ghi, câu báo nói chưa chắc đã lưu. Timeout không tự gửi lại; lỗi mạng khi đọc vẫn thử lại một lần.
+- Tải lại nền bị lỗi thì giữ dữ liệu đang xem, kèm khung báo có nút "Tải lại" (`QueryStatus`, `shownData`). Riêng 403 và 404 thì bỏ dữ liệu cũ.
+- Request chờ quá 5 giây thì hiện dòng "Máy chủ đang khởi động..." (`SlowRequestNotice`), nằm trên cả cửa sổ soạn. Header, `Modal`, mục lục bài học và trang làm quiz né dòng này bằng biến CSS `--notice-height` (đo bằng `useHeightVariable`).
+
+**Nợ**
+- Chưa đo tab Network khi API ngủ, nên chưa biết Render giữ request hay trả 502/503. Cách đo: [DEPLOY.md](DEPLOY.md) mục 5, bước 7.
+
+## 19. Khởi động API và database
+
+- `DbInitializer` chạy lúc khởi động: migration khi Development hoặc `Database__AutoMigrate=true`; dữ liệu mẫu **chỉ** ở Development và chỉ khi DB trống; sau đó `AdminBootstrapper` tạo Admin đầu tiên từ `Bootstrap__*` nếu DB chưa có Admin.
+- DB còn migration chưa áp thì bỏ qua cả dữ liệu tham chiếu lẫn tạo Admin, và log cảnh báo `Database has pending migrations`: bật `Database__AutoMigrate` hoặc chạy migration rồi khởi động lại.
+- Email bootstrap đã thuộc tài khoản thường thì bỏ qua và log cảnh báo, không nâng quyền: đăng ký đang mở nên tài khoản đó có thể của người khác.
+- CORS (`Api/Cors/FrontendCors.cs`): origin lấy từ `Cors__AllowedOrigins`, khớp chính xác; trống là tắt, sai là API dừng lúc khởi động. Mọi response lỗi đều có header CORS, preflight không tính vào rate limit.
+- Pool Npgsql bỏ kết nối rảnh sớm (`Connection Idle Lifetime` mặc định 60) để không giữ kết nối tới lúc Neon ngủ; số đo ở [DEPLOY.md](DEPLOY.md) mục 7. Không bật `EnableRetryOnFailure`.
+- Image chạy bằng user thường; Production chỉ log ra console. Dừng container khi còn request đang chạy thì request đó vẫn được trả lời.
+
+**Nợ**
+- Bài học mẫu của môi trường Development vẫn có nội dung lập trình (C++, Python) của dự án cũ.
+- DB bị cắt kết nối đột ngột (Neon bảo trì, hoặc cắt sớm hơn lúc pool bỏ kết nối rảnh) thì request kế tiếp lỗi 500 một lần, nhiều request cùng lúc thì lỗi nhiều cái. Sau đó tự hồi phục.
