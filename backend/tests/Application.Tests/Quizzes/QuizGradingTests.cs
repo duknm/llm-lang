@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca dấu kết thúc câu ở cuối câu gõ
 // 2026-12-23: thêm ca ký tự ẩn
 // 2026-12-23: thêm ca các kiểu dấu '
 // 2026-12-23: tạo file
@@ -35,6 +36,37 @@ public class QuizGradingTests
     [InlineData("nǐ", "   ", false)]
     public void TypedAnswer_IsNormalized_ButKeepsToneMarks(string answer, string given, bool correct) =>
         Assert.Equal(correct, QuizGrading.IsCorrect(Typed(answer), given));
+
+    [Theory]
+    [InlineData("I like it.", "i like it", true)]
+    [InlineData("I like it", "I like it .", true)]
+    [InlineData("Really?", "really?!", true)]
+    [InlineData("你好。", "你好", true)]
+    [InlineData("你好", "你好！", true)]
+    [InlineData("你好？", "你好...", true)]
+    [InlineData("a.b", "ab", false)] // only at the end
+    [InlineData("Yes, I do", "Yes I do", false)]
+    [InlineData("do not", "don't", false)]
+    [InlineData("?", "?", true)]
+    [InlineData("?", "!", false)]
+    [InlineData("?", ".", false)]
+    [InlineData("yes", ".", false)]
+    [InlineData(".", "yes", false)]
+    public void TypedAnswer_IgnoresTheMarksThatEndASentence(string answer, string given, bool correct) =>
+        Assert.Equal(correct, QuizGrading.IsCorrect(Typed(answer), given));
+
+    [Fact]
+    public void SingleChoice_KeepsEndMarksAndMarkup()
+    {
+        var question = new QuizQuestion
+        {
+            Type = QuizQuestionType.SingleChoice, Options = ["[u]ch[/u]air.", "chair", "[u]ch[/u]air"], Answers = ["[u]ch[/u]air."],
+        };
+
+        Assert.True(QuizGrading.IsCorrect(question, "[u]ch[/u]air."));
+        Assert.False(QuizGrading.IsCorrect(question, "[u]ch[/u]air"));
+        Assert.False(QuizGrading.IsCorrect(question, "chair"));
+    }
 
     [Fact]
     public void TypedAnswer_AcceptsAnyListedAnswer() =>

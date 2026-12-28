@@ -485,6 +485,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pass_percent");
 
+                    b.Property<int?>("TimeLimitMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("time_limit_minutes");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -607,6 +611,50 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("quiz_attempt_answers", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.QuizPassage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("QuizId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quiz_id");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_passages");
+
+                    b.HasIndex("QuizId")
+                        .HasDatabaseName("ix_quiz_passages_quiz_id");
+
+                    b.ToTable("quiz_passages", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.QuizQuestion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -642,6 +690,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("order_index");
 
+                    b.Property<Guid?>("PassageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("passage_id");
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -669,6 +721,9 @@ namespace Llm.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_quiz_questions");
+
+                    b.HasIndex("PassageId")
+                        .HasDatabaseName("ix_quiz_questions_passage_id");
 
                     b.HasIndex("QuizId", "OrderIndex")
                         .HasDatabaseName("ix_quiz_questions_quiz_id_order_index");
@@ -1266,14 +1321,34 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.QuizPassage", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Quiz", "Quiz")
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_passages_quizzes_quiz_id");
+
+                    b.Navigation("Quiz");
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.QuizQuestion", b =>
                 {
+                    b.HasOne("Llm.Domain.Entities.QuizPassage", "Passage")
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_quiz_questions_quiz_passages_passage_id");
+
                     b.HasOne("Llm.Domain.Entities.Quiz", "Quiz")
                         .WithMany("Questions")
                         .HasForeignKey("QuizId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_quiz_questions_quizzes_quiz_id");
+
+                    b.Navigation("Passage");
 
                     b.Navigation("Quiz");
                 });

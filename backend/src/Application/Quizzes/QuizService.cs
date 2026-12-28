@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: đề trả thêm bài đọc và giới hạn thời gian
 // 2026-12-26: dùng LanguageResponse.From
 // 2026-12-23: chụp lại WordText khi nộp bài
 // 2026-12-23: kết quả chấm trả thêm PassPercent
@@ -22,15 +23,32 @@ public class QuizService(IAppDbContext db, LessonService lessons)
     public async Task<QuizResponse> GetAsync(Guid lessonId, CancellationToken ct)
     {
         await lessons.RequireAccessAsync(lessonId, ct);
-        return await db.Quizzes.AsNoTracking()
+        // Passages are read through the questions: a second list in this query would multiply the rows, and a second
+        // query could see a newer version of the quiz.
+        var quiz = await db.Quizzes.AsNoTracking()
             .Where(q => q.LessonId == lessonId)
-            .Select(q => new QuizResponse(
+            .Select(q => new
+            {
                 q.PassPercent,
-                q.Lesson.Chapter.Course.Language == null ? null : LanguageResponse.From(q.Lesson.Chapter.Course.Language),
-                q.Questions.OrderBy(x => x.OrderIndex)
-                    .Select(x => new QuizQuestionResponse(x.Id, x.Type, x.Prompt, x.AudioText, x.Options))
-                    .ToList()))
+                q.TimeLimitMinutes,
+                Language = q.Lesson.Chapter.Course.Language == null ? null : LanguageResponse.From(q.Lesson.Chapter.Course.Language),
+                Questions = q.Questions.OrderBy(x => x.OrderIndex)
+                    .Select(x => new
+                    {
+                        Shown = new QuizQuestionResponse(x.Id, x.Type, x.Prompt, x.AudioText, x.Options, x.PassageId),
+                        Passage = x.Passage == null
+                            ? null
+                            : new QuizPassageResponse(x.Passage.Id, x.Passage.Title, x.Passage.Content, x.Passage.Source),
+                    })
+                    .ToList(),
+            })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException(ErrorMessages.QuizNotFound);
+        return new QuizResponse(
+            quiz.PassPercent,
+            quiz.TimeLimitMinutes,
+            quiz.Language,
+            quiz.Questions.Select(q => q.Passage).OfType<QuizPassageResponse>().DistinctBy(p => p.Id).ToList(),
+            quiz.Questions.Select(q => q.Shown).ToList());
     }
 
     /// <summary>Grades and stores one attempt. Passing also completes the lesson, in the same save.</summary>

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm DbSet bài đọc của quiz
 // 2026-12-26: thêm DbSet UserWordForms, lưu WordForm dạng chuỗi
 // 2026-12-25: lưu CourseVisibility dạng chuỗi
 // 2026-12-23: thêm DbSet từ của bài học
@@ -33,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<Quiz> Quizzes => Set<Quiz>();
     public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
+    public DbSet<QuizPassage> QuizPassages => Set<QuizPassage>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<QuizAttemptAnswer> QuizAttemptAnswers => Set<QuizAttemptAnswer>();
     public DbSet<UserWordForm> UserWordForms => Set<UserWordForm>();

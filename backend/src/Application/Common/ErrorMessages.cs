@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm thông báo bài đọc của quiz, trang soạn quiz bản cũ
 // 2026-12-26: thêm thông báo chọn dạng chữ
 // 2026-12-25: thêm thông báo mã mời
 // 2026-12-24: thêm thông báo không tìm thấy chương, chuyển bài sang khóa khác
@@ -52,6 +53,9 @@ public static class ErrorMessages
     public const string QuizNotFound = "Bài học này chưa có quiz.";
     public const string QuizChanged = "Quiz vừa được cập nhật. Vui lòng tải lại câu hỏi rồi nộp lại.";
     public const string QuizEditConflict = "Quiz vừa được sửa ở nơi khác. Vui lòng mở lại rồi lưu.";
+    public const string QuizEditorOutdated =
+        "Quiz này có bài đọc hoặc giới hạn thời gian mà trang đang mở chưa biết. Vui lòng tải lại trang rồi sửa.";
+    public const string QuizPassageUnknown = "Có bài đọc không thuộc quiz này. Vui lòng mở lại quiz.";
     public const string QuizQuestionUnknown = "Có câu hỏi không thuộc quiz này. Vui lòng mở lại quiz.";
 
     public const string WordListNotFound = "Không tìm thấy bộ từ.";

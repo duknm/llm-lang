@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: gợi ý nhãn kỳ thi có "Thi vào 10"
 // 2026-12-25: luôn hỏi trước khi gửi Công khai lúc sửa khóa; tạo khóa luôn gửi chế độ đã chọn; không báo đỏ nhầm với API cũ
 // 2026-12-25: chọn Công khai / Riêng tư cho khóa học và kiểm tra lại sau khi lưu; khung mã mời; nhãn Riêng tư
 // 2026-12-24: chỉ nhắc mất thẻ ôn khi có bài học, và nói có điều kiện
@@ -66,7 +67,7 @@ import type {
 } from '@/types/api';
 
 /** Suggestions only: any text is allowed. */
-const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS'];
+const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS', 'Thi vào 10'];
 
 const CARDS_LOST = ' Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.';
 

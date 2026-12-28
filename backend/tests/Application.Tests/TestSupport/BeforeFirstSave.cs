@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: xóa bài thì xóa cả bài đọc của quiz
 // 2026-12-23: thêm DeleteLessonAsync
 // 2026-12-23: tạo file (chuyển từ QuizManageServiceTests)
 
@@ -22,6 +23,7 @@ public class BeforeFirstSave(Func<Task> action) : SaveChangesInterceptor
     {
         db.LessonWords.RemoveRange(await db.LessonWords.Where(w => w.LessonId == lessonId).ToListAsync());
         db.LessonWordSets.RemoveRange(await db.LessonWordSets.Where(s => s.LessonId == lessonId).ToListAsync());
+        db.QuizPassages.RemoveRange(await db.QuizPassages.Where(p => p.Quiz.LessonId == lessonId).ToListAsync());
         db.Quizzes.RemoveRange(await db.Quizzes.Include(q => q.Questions).Where(q => q.LessonId == lessonId).ToListAsync());
         db.Lessons.Remove(await db.Lessons.SingleAsync(l => l.Id == lessonId));
         await db.SaveChangesAsync();

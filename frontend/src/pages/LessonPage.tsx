@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: quiz nhận người dùng để lưu nháp bài làm tính giờ
 // 2026-12-26: bảng từ theo dạng chữ chọn trong hồ sơ
 // 2026-12-24: thêm khung đưa từ của bài vào Ôn tập
 // 2026-12-24: khung mục lục chừa chỗ cho viền focus
@@ -371,6 +372,7 @@ export function LessonPage() {
               <QuizSection
                 key={lesson.id}
                 lessonId={lesson.id}
+                userId={user?.id ?? ''}
                 summary={lesson.quiz}
                 headingRef={quizHeadingRef}
                 onLessonChanged={invalidateCourseProgress}

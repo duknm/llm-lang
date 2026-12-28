@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: itemErrorMessages phân biệt câu hỏi và bài đọc; saveQuiz trả 409 cho trang soạn bản cũ
 // 2026-12-26: thêm API lưu lựa chọn dạng chữ
 // 2026-12-25: thêm API vào khóa bằng mã mời, xem và đổi mã, xóa người học khỏi khóa
 // 2026-12-24: thêm API từ của bài trong Ôn tập; getDueCards lọc theo bộ từ hoặc khóa
@@ -107,12 +108,15 @@ export function getUserErrorMessage(
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-/** Errors of a list come keyed like "questions[3].Options": say which item they are about, e.g. "Câu 4: ...". */
-export function itemErrorMessages(error: unknown, fallback: string, itemLabel: string): string[] {
+/**
+ * Errors of a list come keyed like "questions[3].Options": say which item they are about, e.g. "Câu 4: ...".
+ * `itemLabels` has the word for each list, e.g. { questions: 'Câu' }.
+ */
+export function itemErrorMessages(error: unknown, fallback: string, itemLabels: Record<string, string>): string[] {
   if (error instanceof ApiError && error.errors) {
     return Object.entries(error.errors).flatMap(([field, messages]) => {
-      const index = /^\w+\[(\d+)\]/.exec(field)?.[1];
-      return messages.map((message) => (index === undefined ? message : `${itemLabel} ${Number(index) + 1}: ${message}`));
+      const [, list, index] = /^(\w+)\[(\d+)\]/.exec(field) ?? [];
+      return messages.map((message) => (list ? `${itemLabels[list]} ${Number(index) + 1}: ${message}` : message));
     });
   }
   return [getUserErrorMessage(error, fallback)];
@@ -524,7 +528,10 @@ export const apiClient = {
     }
   },
 
-  /** 409 when the quiz was created, changed or deleted by someone else after it was loaded. */
+  /**
+   * 409 when the quiz was created, changed or deleted by someone else after it was loaded, or has passages or a time
+   * limit that the input does not mention.
+   */
   saveQuiz(lessonId: string, input: UpsertQuizInput): Promise<ManageQuiz> {
     return requestJson<ManageQuiz>(`/api/manage/lessons/${encodeURIComponent(lessonId)}/quiz`, {
       method: 'PUT',

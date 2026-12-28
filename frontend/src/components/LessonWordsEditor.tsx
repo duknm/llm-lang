@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: itemErrorMessages nhận nhãn theo từng danh sách
 // 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; ô dạng thứ hai có lang và font riêng
 // 2026-12-24: gửi lại id của từ; hỏi trước khi lưu nếu có từ bị xóa, vì thẻ ôn của người học sẽ mất
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
@@ -265,7 +266,7 @@ function WordsForm({
         {save.error && (
           <StatusText tone="danger" role="alert">
             <ul className="space-y-1">
-              {itemErrorMessages(save.error, 'Không lưu được từ vựng. Vui lòng thử lại.', 'Dòng').map((message) => (
+              {itemErrorMessages(save.error, 'Không lưu được từ vựng. Vui lòng thử lại.', { words: 'Dòng' }).map((message) => (
                 <li key={message}>{message}</li>
               ))}
             </ul>

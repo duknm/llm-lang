@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm PassageId
 // 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
 
@@ -14,4 +15,5 @@ public record ManageQuizQuestionResponse(
     IReadOnlyList<string> Options,
     IReadOnlyList<string> Answers,
     string? Explanation,
-    string? WordText);
+    string? WordText,
+    Guid? PassageId);

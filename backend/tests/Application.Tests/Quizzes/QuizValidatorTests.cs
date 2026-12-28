@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca danh sách bài đọc đã sai thì chỉ có một lỗi
+// 2026-12-28: thêm giới hạn thời gian, giới hạn của bài đọc, câu liền nhau
 // 2026-12-23: thêm giới hạn của WordText
 // 2026-12-23: tạo file
 
@@ -100,6 +102,64 @@ public class QuizValidatorTests
         Assert.True(IsValid(Typed with { WordText = new string('a', 200) }));
         Assert.False(IsValid(Typed with { WordText = new string('a', 201) }));
         Assert.False(IsValid(Typed with { WordText = "a\0" }));
+    }
+
+    private static string[] Errors(UpsertQuizRequest request) =>
+        new UpsertQuizRequestValidator().Validate(request).Errors.Select(e => e.PropertyName).ToArray();
+
+    private static UpsertQuizRequest WithPassages(int passageCount, params int?[] passageOfQuestion) => new(
+        passageOfQuestion.Select(index => Typed with { PassageIndex = index }).ToList(), 80, null,
+        Enumerable.Range(0, passageCount).Select(i => new UpsertQuizPassageRequest(null, null, $"Text {i}", null)).ToList());
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(300, true)]
+    [InlineData(301, false)]
+    public void LimitsTimeLimit(int? minutes, bool valid) =>
+        Assert.Equal(valid ? [] : ["TimeLimitMinutes"], Errors(new([Typed], 80, null, [], minutes)));
+
+    [Fact]
+    public void PassageQuestions_MustExist_AndStandTogether()
+    {
+        Assert.Empty(Errors(WithPassages(0, null, null)));
+        Assert.Empty(Errors(WithPassages(2, null, 1, 1, null, 0)));
+        Assert.Equal(["passages[1]"], Errors(WithPassages(2, 0, null)));
+        Assert.Equal(["passages[0]"], Errors(WithPassages(1, 0, null, 0)));
+        Assert.Equal(["passages[0]"], Errors(WithPassages(2, 0, 1, 0)));
+        Assert.Equal(["questions[1].PassageIndex"], Errors(WithPassages(1, 0, 1)));
+        Assert.Equal(["questions[0].PassageIndex"], Errors(WithPassages(0, -1)));
+        Assert.Equal(["questions[0].PassageIndex"], Errors(new([Typed with { PassageIndex = 0 }])));
+    }
+
+    [Fact]
+    public void LimitsPassages()
+    {
+        int?[] OneEach(int count) => Enumerable.Range(0, count).Select(i => (int?)i).ToArray();
+        string[] Text(string? title, string content, string? source, Guid? id = null) =>
+            Errors(new([Typed with { PassageIndex = 0 }], 80, null, [new(id, title, content, source)]));
+
+        Assert.Empty(Errors(WithPassages(20, OneEach(20))));
+        Assert.Equal(["Passages"], Errors(WithPassages(21, OneEach(21))));
+        Assert.Empty(Text(new string('a', 200), new string('a', 10_000), new string('a', 300)));
+        Assert.Equal(["Passages[0].Title"], Text(new string('a', 201), "x", null));
+        Assert.Equal(["Passages[0].Content"], Text(null, new string('a', 10_001), null));
+        Assert.Equal(["Passages[0].Content"], Text(null, " ", null));
+        Assert.Equal(["Passages[0].Content"], Text(null, null!, null));
+        Assert.Equal(["Passages[0].Source"], Text(null, "x", new string('a', 301)));
+        Assert.Equal(["Passages[0].Title"], Text("\0", "x", null));
+        Assert.Equal(["Passages[0].Content"], Text(null, "x\0", null));
+        Assert.Equal(["Passages[0].Source"], Text(null, "x", "\0"));
+        Assert.Equal(["Passages"], Errors(new([Typed with { PassageIndex = 0 }], 80, null, [null!])));
+
+        // The list itself is wrong, so its passages are not checked for questions.
+        Assert.Equal(["Passages"], Errors(new([Typed], 80, null, [null!])));
+        Assert.Equal(["Passages"], Errors(WithPassages(21, null, null)));
+
+        var same = new UpsertQuizPassageRequest(Guid.NewGuid(), null, "x", null);
+        Assert.Equal(["Passages"], Errors(
+            new([Typed with { PassageIndex = 0 }, Typed with { PassageIndex = 1 }], 80, null, [same, same])));
     }
 
     [Fact]

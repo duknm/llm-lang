@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: soạn bài đọc dùng chung, giới hạn thời gian, xem trước chữ gạch chân và in đậm
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
 // 2026-12-24: màu theo vai trò, câu báo lỗi có icon
 // 2026-12-24: networkMode đặt chung trong App
@@ -7,13 +8,17 @@
 // 2026-12-23: gửi version đã tải khi lưu
 // 2026-12-23: tạo file
 
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
+import { MarkPreview } from '@/components/MarkPreview';
 import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
+import { QuizPassageEditor } from '@/components/QuizPassageEditor';
+import type { PassageDraft } from '@/components/QuizPassageEditor';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
+import { assignPassage, gatherPassages, groupByPassage, insertQuestion, movePassage, moveQuestion, questionRange } from '@/lib/quizPassages';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/types/api';
 
@@ -22,6 +27,8 @@ const changeKey = (lessonId: string) => ['change-quiz', lessonId];
 
 const DEFAULT_PASS_PERCENT = 80;
 const MAX_QUESTIONS = 100;
+const MAX_PASSAGES = 20;
+const MAX_TIME_LIMIT = 300;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 
@@ -39,9 +46,14 @@ interface QuestionDraft {
   typedAnswers: string;
   explanation: string;
   wordText: string;
+  /** `key` of its passage draft. */
+  passageKey: number | null;
 }
 
-function toDraft(q: UpsertQuizInput['questions'][number], key: number): QuestionDraft {
+/** A card that jumps past others takes the control that moved it along, so the keyboard does not lose its place. */
+const focusAfterMove = (control: HTMLElement) => requestAnimationFrame(() => control.focus());
+
+function toDraft(q: UpsertQuizInput['questions'][number], key: number, passageKey: number | null = null): QuestionDraft {
   return {
     key,
     id: q.id,
@@ -53,10 +65,11 @@ function toDraft(q: UpsertQuizInput['questions'][number], key: number): Question
     typedAnswers: q.type === 'TypedAnswer' ? q.answers.join('\n') : '',
     explanation: q.explanation ?? '',
     wordText: q.wordText ?? '',
+    passageKey,
   };
 }
 
-function emptyDraft(key: number): QuestionDraft {
+function emptyDraft(key: number, passageKey: number | null = null): QuestionDraft {
   return {
     key,
     type: 'SingleChoice',
@@ -67,53 +80,59 @@ function emptyDraft(key: number): QuestionDraft {
     typedAnswers: '',
     explanation: '',
     wordText: '',
+    passageKey,
   };
 }
 
-/** A new question in which nothing was typed yet. */
+/** A new question on its own in which nothing was typed yet. */
 function isBlank(d: QuestionDraft): boolean {
-  return !d.id && ![d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
+  return !d.id && d.passageKey === null && ![d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
 }
 
-function toInput(version: number | null, passPercent: number, drafts: QuestionDraft[]): UpsertQuizInput {
-  return {
-    version,
-    passPercent,
-    questions: drafts.map((d) => {
-      const isChoice = d.type === 'SingleChoice';
-      return {
-        id: d.id,
-        type: d.type,
-        prompt: d.prompt,
-        audioText: d.audioText || null,
-        options: isChoice ? d.options : [],
-        answers: isChoice
-          ? d.options.filter((_, index) => index === d.correctOption)
-          : d.typedAnswers.split('\n').filter((line) => line.trim()),
-        explanation: d.explanation || null,
-        wordText: d.wordText || null,
-      };
-    }),
-  };
+/** `passageKeys`: the passages in the order they are sent, or null for an API that does not know them. */
+function toQuestions(drafts: QuestionDraft[], passageKeys: number[] | null): UpsertQuizInput['questions'] {
+  return drafts.map((d) => {
+    const isChoice = d.type === 'SingleChoice';
+    return {
+      id: d.id,
+      type: d.type,
+      prompt: d.prompt,
+      audioText: d.audioText || null,
+      options: isChoice ? d.options : [],
+      answers: isChoice
+        ? d.options.filter((_, index) => index === d.correctOption)
+        : d.typedAnswers.split('\n').filter((line) => line.trim()),
+      explanation: d.explanation || null,
+      wordText: d.wordText || null,
+      ...(passageKeys && { passageIndex: d.passageKey === null ? null : passageKeys.indexOf(d.passageKey) }),
+    };
+  });
 }
 
 function QuestionEditor({
   draft,
   number,
-  isLast,
+  passages,
+  canMoveUp,
+  canMoveDown,
   canDelete,
   language,
   onChange,
+  onAssign,
   onMove,
   onDelete,
 }: {
   draft: QuestionDraft;
   number: number;
-  isLast: boolean;
+  /** Those it can belong to, in the order shown. */
+  passages: PassageDraft[];
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   canDelete: boolean;
   language: Language | undefined;
   onChange: (changes: Partial<QuestionDraft>) => void;
-  onMove: (offset: 1 | -1) => void;
+  onAssign: (passageKey: number | null, select: HTMLElement) => void;
+  onMove: (offset: 1 | -1, button: HTMLElement) => void;
   onDelete: () => void;
 }) {
   const textProps = languageTextProps(language);
@@ -137,8 +156,8 @@ function QuestionEditor({
             variant="ghost"
             size="sm"
             aria-label={`Đưa câu ${number} lên`}
-            disabled={number === 1}
-            onClick={() => onMove(-1)}
+            disabled={!canMoveUp}
+            onClick={(e) => onMove(-1, e.currentTarget)}
           >
             <ArrowUp className="w-4 h-4" />
           </Button>
@@ -147,8 +166,8 @@ function QuestionEditor({
             variant="ghost"
             size="sm"
             aria-label={`Đưa câu ${number} xuống`}
-            disabled={isLast}
-            onClick={() => onMove(1)}
+            disabled={!canMoveDown}
+            onClick={(e) => onMove(1, e.currentTarget)}
           >
             <ArrowDown className="w-4 h-4" />
           </Button>
@@ -166,6 +185,24 @@ function QuestionEditor({
         </div>
       </div>
 
+      {passages.length > 0 && (
+        <label className="block space-y-1 text-xs font-semibold">
+          <span>Thuộc bài đọc</span>
+          <Select
+            className="font-normal"
+            value={draft.passageKey ?? ''}
+            onChange={(e) => onAssign(e.target.value === '' ? null : Number(e.target.value), e.currentTarget)}
+          >
+            <option value="">Không thuộc bài đọc nào</option>
+            {passages.map((passage, index) => (
+              <option key={passage.key} value={passage.key}>
+                Bài đọc {index + 1}
+                {passage.title && `: ${passage.title}`}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
       <label className="block space-y-1 text-xs font-semibold">
         <span>Câu hỏi</span>
         <Textarea
@@ -177,6 +214,7 @@ function QuestionEditor({
           value={draft.prompt}
           onChange={(e) => onChange({ prompt: e.target.value })}
         />
+        <MarkPreview text={draft.prompt} />
       </label>
       <label className="block space-y-1 text-xs font-semibold">
         <span>Chữ để đọc thành tiếng (tùy chọn, dùng cho câu nghe)</span>
@@ -193,41 +231,44 @@ function QuestionEditor({
         <div className="space-y-2">
           <p className="text-xs font-semibold">Lựa chọn (đánh dấu đáp án đúng)</p>
           {draft.options.map((option, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name={`correct-${draft.key}`}
-                aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
-                checked={draft.correctOption === index}
-                onChange={() => onChange({ correctOption: index })}
-              />
-              <Input
-                {...textProps}
-                required
-                aria-label={`Câu ${number}: lựa chọn ${index + 1}`}
-                maxLength={300}
-                value={option}
-                onChange={(e) => onChange({ options: draft.options.map((o, i) => (i === index ? e.target.value : o)) })}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Câu ${number}: xóa lựa chọn ${index + 1}`}
-                disabled={draft.options.length <= MIN_OPTIONS}
-                onClick={() =>
-                  onChange({
-                    options: draft.options.filter((_, i) => i !== index),
-                    correctOption:
-                      draft.correctOption === index
-                        ? -1
-                        : draft.correctOption - (draft.correctOption > index ? 1 : 0),
-                  })
-                }
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </div>
+            <Fragment key={index}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name={`correct-${draft.key}`}
+                  aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
+                  checked={draft.correctOption === index}
+                  onChange={() => onChange({ correctOption: index })}
+                />
+                <Input
+                  {...textProps}
+                  required
+                  aria-label={`Câu ${number}: lựa chọn ${index + 1}`}
+                  maxLength={300}
+                  value={option}
+                  onChange={(e) => onChange({ options: draft.options.map((o, i) => (i === index ? e.target.value : o)) })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Câu ${number}: xóa lựa chọn ${index + 1}`}
+                  disabled={draft.options.length <= MIN_OPTIONS}
+                  onClick={() =>
+                    onChange({
+                      options: draft.options.filter((_, i) => i !== index),
+                      correctOption:
+                        draft.correctOption === index
+                          ? -1
+                          : draft.correctOption - (draft.correctOption > index ? 1 : 0),
+                    })
+                  }
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+              <MarkPreview text={option} />
+            </Fragment>
           ))}
           <Button
             type="button"
@@ -251,7 +292,7 @@ function QuestionEditor({
             onChange={(e) => onChange({ typedAnswers: e.target.value })}
           />
           <span className="block font-normal text-ink-muted">
-            Không phân biệt hoa thường và khoảng trắng thừa, nhưng phân biệt dấu thanh.
+            Không phân biệt hoa thường, khoảng trắng thừa và dấu . ! ? ở cuối, nhưng phân biệt dấu thanh.
           </span>
         </label>
       )}
@@ -265,6 +306,7 @@ function QuestionEditor({
           value={draft.explanation}
           onChange={(e) => onChange({ explanation: e.target.value })}
         />
+        <MarkPreview text={draft.explanation} />
       </label>
       <label className="block space-y-1 text-xs font-semibold">
         <span>Từ được kiểm tra (tùy chọn, người học không thấy)</span>
@@ -294,14 +336,45 @@ function QuizEditorForm({
   onDone: (message: string) => void;
 }) {
   const [passPercent, setPassPercent] = useState(quiz?.passPercent ?? DEFAULT_PASS_PERCENT);
-  const [drafts, setDrafts] = useState(() => quiz?.questions.map(toDraft) ?? [emptyDraft(0)]);
-  const nextKey = useRef(drafts.length);
+  const [timeLimit, setTimeLimit] = useState(quiz?.timeLimitMinutes ?? null);
+  // A new quiz: the API has not said anything yet, `isIncomplete` finds out after saving.
+  const knowsPassages = !quiz || quiz.passages !== undefined;
+  const [passages, setPassages] = useState<PassageDraft[]>(
+    () => quiz?.passages?.map((p, key) => ({ key, id: p.id, title: p.title ?? '', content: p.content, source: p.source ?? '' })) ?? []
+  );
+  const [drafts, setDrafts] = useState(() => {
+    const passageKeyOf = (id?: string | null) => passages.find((p) => p.id === id)?.key ?? null;
+    return gatherPassages(quiz?.questions.map((q, key) => toDraft(q, key, passageKeyOf(q.passageId))) ?? [emptyDraft(0)]);
+  });
+  /** Changes when the quiz is saved without closing this form. */
+  const [version, setVersion] = useState(quiz?.version ?? null);
+  /** For questions and passages. */
+  const nextKey = useRef(Math.max(drafts.length, passages.length));
+
+  const groups = groupByPassage(drafts, (d) => passages.find((p) => p.key === d.passageKey) ?? null);
+  const usedPassages = groups.flatMap(({ passage }) => passage ?? []);
+  const shownPassages = [...usedPassages, ...passages.filter((p) => !usedPassages.includes(p))];
 
   const save = useMutation({
     mutationKey: changeKey(lessonId),
-    mutationFn: () => apiClient.saveQuiz(lessonId, toInput(quiz?.version ?? null, passPercent, drafts)),
-    onSuccess: () => onDone('Đã lưu quiz.'),
+    mutationFn: () =>
+      apiClient.saveQuiz(lessonId, {
+        version,
+        passPercent,
+        ...(knowsPassages && {
+          timeLimitMinutes: timeLimit,
+          passages: shownPassages.map((p) => ({ id: p.id, title: p.title || null, content: p.content, source: p.source || null })),
+        }),
+        questions: toQuestions(drafts, knowsPassages ? shownPassages.map((p) => p.key) : null),
+      }),
+    onSuccess: (saved) => {
+      if (saved.passages !== undefined || (passages.length === 0 && timeLimit === null)) return onDone('Đã lưu quiz.');
+      // An older API has left out the passages and the limit. Closing now would lose them.
+      setVersion(saved.version);
+      setDrafts((prev) => prev.map((d, index) => ({ ...d, id: saved.questions[index]?.id })));
+    },
   });
+  const isIncomplete = save.isSuccess;
   const remove = useMutation({
     mutationKey: changeKey(lessonId),
     mutationFn: () => apiClient.deleteQuiz(lessonId),
@@ -317,12 +390,45 @@ function QuizEditorForm({
 
   const written = drafts.filter((d) => !isBlank(d));
 
+  const passageCard = (passage: PassageDraft, range: string | null) => (
+    <QuizPassageEditor
+      key={`passage-${passage.key}`}
+      passage={passage}
+      number={shownPassages.indexOf(passage) + 1}
+      range={range}
+      canMoveUp={movePassage(drafts, passage.key, -1) !== drafts}
+      canMoveDown={movePassage(drafts, passage.key, 1) !== drafts}
+      canAddQuestion={drafts.length < MAX_QUESTIONS}
+      language={language}
+      onChange={(changes) => {
+        onDirty();
+        setPassages((prev) => prev.map((p) => (p.key === passage.key ? { ...p, ...changes } : p)));
+      }}
+      onMove={(offset, button) => {
+        update((prev) => movePassage(prev, passage.key, offset));
+        focusAfterMove(button);
+      }}
+      onDelete={() => {
+        const question = range
+          ? `Xóa bài đọc này? Các câu hỏi của nó (${range}) vẫn được giữ.`
+          : passage.content.trim() && 'Xóa bài đọc này?';
+        if (question && !window.confirm(question)) return;
+        update((prev) => prev.map((d) => (d.passageKey === passage.key ? { ...d, passageKey: null } : d)));
+        setPassages((prev) => prev.filter((p) => p.key !== passage.key));
+      }}
+      onAddQuestion={() => {
+        const key = nextKey.current++;
+        update((prev) => insertQuestion(prev, emptyDraft(key, passage.key)));
+      }}
+    />
+  );
+
   return (
     <div className="space-y-4">
       {/* Outside the form: Enter in this panel must not save the quiz. */}
       <QuizGeneratorPanel
         lessonId={lessonId}
-        existing={toInput(null, passPercent, written).questions}
+        existing={toQuestions(written, null)}
         room={MAX_QUESTIONS - written.length}
         onGenerate={(questions) => {
           const added = questions.map((q) => toDraft(q, nextKey.current++));
@@ -338,58 +444,113 @@ function QuizEditorForm({
           save.mutate();
         }}
       >
-        <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <span>Ngưỡng đạt (%)</span>
-          <Input
-            required
-            type="number"
-            min={1}
-            max={100}
-            className="w-24"
-            value={passPercent || ''}
-            onChange={(e) => {
-              onDirty();
-              setPassPercent(Number(e.target.value));
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <span>Ngưỡng đạt (%)</span>
+            <Input
+              required
+              type="number"
+              min={1}
+              max={100}
+              className="w-24"
+              value={passPercent || ''}
+              onChange={(e) => {
+                onDirty();
+                setPassPercent(Number(e.target.value));
+              }}
+            />
+          </label>
+          {knowsPassages && (
+            <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <span>Giới hạn thời gian (phút)</span>
+              <Input
+                type="number"
+                min={1}
+                max={MAX_TIME_LIMIT}
+                className="w-40"
+                placeholder="Không giới hạn"
+                value={timeLimit ?? ''}
+                onChange={(e) => {
+                  onDirty();
+                  setTimeLimit(e.target.value === '' ? null : Number(e.target.value));
+                }}
+              />
+            </label>
+          )}
+        </div>
+        <p className="text-xs text-ink-muted">
+          Trong {knowsPassages && 'bài đọc, '}câu hỏi, lựa chọn và giải thích: <code>[u]chữ[/u]</code> là gạch chân,{' '}
+          <code>[b]chữ[/b]</code> là in đậm.
+        </p>
+
+        {groups.flatMap(({ passage, start, items }) => [
+          passage && passageCard(passage, questionRange(start, items.length)),
+          ...items.map((draft, index) => (
+            <div key={`question-${draft.key}`} className={passage ? 'border-l-4 border-accent-text pl-3' : undefined}>
+              <QuestionEditor
+                draft={draft}
+                number={start + index + 1}
+                passages={shownPassages}
+                canMoveUp={moveQuestion(drafts, draft.key, -1) !== drafts}
+                canMoveDown={moveQuestion(drafts, draft.key, 1) !== drafts}
+                canDelete={drafts.length > 1}
+                language={language}
+                onChange={(changes) =>
+                  update((prev) => prev.map((d) => (d.key === draft.key ? { ...d, ...changes } : d)))
+                }
+                onAssign={(passageKey, select) => {
+                  update((prev) => assignPassage(prev, draft.key, passageKey));
+                  focusAfterMove(select);
+                }}
+                onMove={(offset, button) => {
+                  update((prev) => moveQuestion(prev, draft.key, offset));
+                  focusAfterMove(button);
+                }}
+                onDelete={() => update((prev) => prev.filter((d) => d.key !== draft.key))}
+              />
+            </div>
+          )),
+        ])}
+        {shownPassages.slice(usedPassages.length).map((passage) => passageCard(passage, null))}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={drafts.length >= MAX_QUESTIONS}
+            onClick={() => {
+              const key = nextKey.current++;
+              update((prev) => [...prev, emptyDraft(key)]);
             }}
-          />
-        </label>
+          >
+            <Plus className="w-4 h-4" /> Thêm câu hỏi
+          </Button>
+          {knowsPassages && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={passages.length >= MAX_PASSAGES}
+              onClick={() => {
+                const key = nextKey.current++;
+                onDirty();
+                setPassages((prev) => [...prev, { key, title: '', content: '', source: '' }]);
+              }}
+            >
+              <Plus className="w-4 h-4" /> Thêm bài đọc
+            </Button>
+          )}
+        </div>
 
-        {drafts.map((draft, index) => (
-          <QuestionEditor
-            key={draft.key}
-            draft={draft}
-            number={index + 1}
-            isLast={index === drafts.length - 1}
-            canDelete={drafts.length > 1}
-            language={language}
-            onChange={(changes) => update((prev) => prev.map((d) => (d.key === draft.key ? { ...d, ...changes } : d)))}
-            onMove={(offset) =>
-              update((prev) => {
-                const next = [...prev];
-                [next[index], next[index + offset]] = [next[index + offset], next[index]];
-                return next;
-              })
-            }
-            onDelete={() => update((prev) => prev.filter((d) => d.key !== draft.key))}
-          />
-        ))}
-
-        <Button
-          type="button"
-          variant="outline"
-          disabled={drafts.length >= MAX_QUESTIONS}
-          onClick={() => {
-            const key = nextKey.current++;
-            update((prev) => [...prev, emptyDraft(key)]);
-          }}
-        >
-          <Plus className="w-4 h-4" /> Thêm câu hỏi
-        </Button>
-
+        {isIncomplete && (
+          <StatusText tone="danger" role="alert">
+            Đã lưu câu hỏi, nhưng bài đọc và giới hạn thời gian chưa được lưu vì máy chủ còn chạy bản cũ. Hãy giữ cửa sổ
+            này và bấm lưu lại sau ít phút.
+          </StatusText>
+        )}
         {error && (
           <StatusText tone="danger" role="alert">
             <ul className="space-y-1">
-              {itemErrorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.', 'Câu').map((message) => (
+              {itemErrorMessages(error, 'Không lưu được quiz. Vui lòng thử lại.', { questions: 'Câu', passages: 'Bài đọc' }).map((message) => (
                 <li key={message}>{message}</li>
               ))}
             </ul>

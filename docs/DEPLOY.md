@@ -190,6 +190,27 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 9A (bài đọc, thi tính giờ)
+
+Lùi được một bên hay cả hai bên. Quiz thường không bị ảnh hưởng. Với quiz có bài đọc hoặc giới hạn thời gian, trong lúc chạy bản cũ:
+
+- API cũ: người học **thấy câu hỏi mà không thấy bài đọc**, không có đồng hồ. Giao diện cũ còn hiện nguyên chữ `[u]`, `[b]`.
+- **Không sửa các quiz đó.** API cũ không biết bài đọc nên có thể làm các câu cùng bài không còn đứng liền nhau. Chuyển khóa có đề thi về Nháp thì chắc hơn; khi đó người đã ghi danh cũng tạm không học được.
+
+Chỉ lùi frontend, giữ API mới thì sửa quiz có bài đọc bị chặn (409), không mất gì.
+
+**Không chạy Down** của migration `AddQuizPassages`: Down xóa mọi bài đọc và giới hạn thời gian. Bản cũ chạy được trên schema mới, lên lại bản mới thì bài đọc hiện lại.
+
+Đo ngày 28/12/2026: API của `main` trước 9A (commit `6f850e0`), bản sao của database dev với schema mới:
+
+| Việc trên bản cũ | Kết quả |
+| --- | --- |
+| Đăng nhập, mở bài, đọc và lưu quiz thường | Chạy bình thường |
+| Làm quiz có bài đọc | Đủ câu, nộp và chấm được, không thấy bài đọc và đồng hồ |
+| Đổi thứ tự hoặc xóa câu của quiz có bài đọc | Lưu được, câu cùng bài bị tách ra. Bản mới hiện bài đọc ở từng đoạn câu; mở trình soạn rồi lưu lại thì gom lại, bài đọc không còn câu bị xóa |
+| Giao diện mới: trình soạn của quiz đã có | Ẩn bài đọc và giới hạn thời gian, lưu được phần còn lại |
+| Giao diện mới: tạo quiz có giới hạn thời gian | Câu hỏi được lưu, báo lỗi đỏ là giới hạn chưa được lưu, cửa sổ còn mở để lưu lại |
+
 ### Quay lại bản trước giai đoạn 8D (chọn dạng chữ)
 
 Lùi một bên hay cả hai bên đều được, không cần chuẩn bị gì. (Chỉ lùi frontend, giữ API mới: suy từ code, chưa chạy thử.) Trong lúc chạy bản cũ, mọi người thấy cả hai dạng chữ và khung "Dạng chữ" trong hồ sơ biến mất. Lựa chọn đã lưu vẫn nằm trong DB, lên lại bản mới thì có tác dụng lại.

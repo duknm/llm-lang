@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: thêm ca quiz bị xóa trước khi câu hỏi tải xong
 // 2026-12-24: thêm ca cảnh báo câu bỏ trống biến mất khi có kết quả
 // 2026-12-23: trang Quản lý không còn tải danh sách người học
 // 2026-12-23: bài học có language, words; câu quiz quản lý có wordText
@@ -295,6 +296,27 @@ describe('Lesson quiz', () => {
     broken = false;
     await actor.click(screen.getByRole('button', { name: 'Tải lại' }));
     expect(await screen.findByRole('radio', { name: '你好' })).toBeInTheDocument();
+  });
+
+  it('lets the learner complete the lesson when the quiz was deleted before its questions came', async () => {
+    let loads = 0;
+    await openLesson({
+      'GET /api/lessons/{id}': () => (++loads === 1 ? lesson() : lesson({ quiz: null })),
+      'GET /api/lessons/{id}/quiz': () => new Response(JSON.stringify({ detail: 'Không tìm thấy quiz.' }), { status: 404 }),
+    });
+    expect(await screen.findByRole('button', { name: 'Đánh dấu đã học' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Quiz cuối bài' })).not.toBeInTheDocument();
+  });
+
+  it('does not keep loading the lesson when it still lists a quiz that is gone', async () => {
+    const calls = await openLesson({
+      'GET /api/lessons/{id}/quiz': () => new Response(JSON.stringify({ detail: 'Không tìm thấy quiz.' }), { status: 404 }),
+    });
+    await screen.findByRole('button', { name: 'Tải lại' });
+    const loads = () => calls.filter((c) => c.path === `/api/lessons/${lessonId()}`).length;
+    await waitFor(() => expect(loads()).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(loads()).toBe(2);
   });
 
   it('uses the pass mark of the graded attempt, not the one loaded before', async () => {

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-28: quiz có bài đọc dùng chung và giới hạn thời gian
 // 2026-12-26: thêm WordForm, User.wordForms, tên và font hai dạng chữ của Language, ReviewWord
 // 2026-12-25: ghi chú lỗi 429 của nhập mã mời
 // 2026-12-25: thêm CourseVisibility; khóa học và UpsertCourseInput có visibility
@@ -211,6 +212,19 @@ export interface LessonQuiz {
   passPercent: number;
   /** Rounded down; null before the first attempt. */
   bestScorePercent: number | null;
+  /** null for no limit. Not sent by an API older than time limits. */
+  timeLimitMinutes?: number | null;
+}
+
+/** A text shared by questions that stand next to each other. Plain text with [u] and [b] marks (see `MarkedText`). */
+export interface QuizPassage {
+  id: string;
+  /** At most 200 characters. */
+  title: string | null;
+  /** At most 10,000 characters. */
+  content: string;
+  /** At most 300 characters. */
+  source: string | null;
 }
 
 /** A question before submitting: the API never sends its answers, explanation or word here. */
@@ -222,12 +236,17 @@ export interface QuizQuestion {
   audioText: string | null;
   /** Empty for TypedAnswer. */
   options: string[];
+  passageId?: string | null;
 }
 
 export interface Quiz {
   passPercent: number;
   /** null when the course has no language yet. */
   language: Language | null;
+  /** 1 to 300, null for no limit. The browser keeps the time: the API also accepts late answers. */
+  timeLimitMinutes?: number | null;
+  /** In the order of their questions. Not sent by an API older than passages. */
+  passages?: QuizPassage[];
   questions: QuizQuestion[];
 }
 
@@ -267,15 +286,22 @@ export interface ManageQuiz {
   /** Goes up with every save. */
   version: number;
   passPercent: number;
+  timeLimitMinutes?: number | null;
+  /** At most 20, each with at least one question. Not sent by an API older than passages. */
+  passages?: QuizPassage[];
   questions: ManageQuizQuestion[];
 }
 
-/** With `id` the question is updated in place; without it, it is new. Questions left out are deleted. */
+/** With `id` a question or passage is updated in place; without it, it is new. Those left out are deleted. */
 export interface UpsertQuizInput {
   /** The version that was loaded; null to create the quiz. */
   version: number | null;
   passPercent: number;
-  questions: (Omit<ManageQuizQuestion, 'id'> & { id?: string })[];
+  timeLimitMinutes?: number | null;
+  /** Without this field the API takes the page for an old one: 409 when the quiz has passages or a time limit. */
+  passages?: (Omit<QuizPassage, 'id'> & { id?: string })[];
+  /** `passageIndex` is a position in `passages`. The questions of a passage must stand together. */
+  questions: (Omit<ManageQuizQuestion, 'id' | 'passageId'> & { id?: string; passageIndex?: number | null })[];
 }
 
 // Class progress (Author / Admin). Only enrolled learners count, never the course owner.
