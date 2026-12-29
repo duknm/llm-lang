@@ -17,6 +17,8 @@
 # Local Reference Word Documents & Internal Sprint Notes
 *.doc
 *.docx
+!/frontend/public/de-mau.docx
+!/frontend/src/test/files/dap-an-to-do.docx
 ~$*
 ke-hoach-7-ngay-web-day-code.md
 
