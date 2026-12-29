@@ -1,15 +1,18 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút Xóa bộ lọc
 // 2026-12-29: tạo file, tab Bài tập: mọi bài có quiz của khóa, gom theo chương, kèm kết quả của lớp
 
+import { useRef } from 'react';
 import { Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyCard } from '@/components/EmptyCard';
 import { ExerciseRow } from '@/components/manage/ExerciseRow';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { Card, Input, Select, buttonClass } from '@/components/ui/primitives';
+import { Button, Card, Input, Select, buttonClass } from '@/components/ui/primitives';
 import { useAddressFilter } from '@/lib/addressFilter';
 import {
   EXERCISE_STATES,
+  NO_EXERCISE_FILTER,
   exerciseFilterParams,
   filterExercises,
   readExerciseFilter,
@@ -34,6 +37,7 @@ export function ExercisesPage() {
   const query = useCourseQuizzes(course.id);
   const data = shownData(query);
   const [filter, changeFilter] = useAddressFilter(readExerciseFilter, exerciseFilterParams);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const hasRows = Boolean(data && data.learnerCount > 0 && data.quizzes.length > 0);
   const shown = data ? filterExercises(data.quizzes, filter) : [];
@@ -43,7 +47,9 @@ export function ExercisesPage() {
     <div className="w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-bold text-ink">Bài tập</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-ink">
+            Bài tập
+          </h2>
           {hasRows && (
             <p className="text-sm text-ink-soft">
               Lớp có <strong className="text-ink">{data!.learnerCount}</strong> người học. Điểm tính theo lần làm gần nhất của
@@ -87,10 +93,26 @@ export function ExercisesPage() {
         fallback="Không tải được kết quả bài tập."
         notFound="Không tìm thấy kết quả bài tập của khóa học."
       />
-      {/* Always there: a screen reader only tells about what changes inside it. */}
-      <p role="status" className="sr-only">
-        {hasRows && isFiltered && `Hiện ${shown.length}/${data!.quizzes.length} bài`}
-      </p>
+      {/* A row of its own: next to the search box it would push that away while someone types. */}
+      <div className={hasRows && isFiltered ? 'flex flex-wrap items-center gap-x-2.5' : 'sr-only'}>
+        {/* Always there: a screen reader only tells about what changes inside it. */}
+        <p role="status" className="text-sm text-ink-soft">
+          {hasRows && isFiltered && `Hiện ${shown.length}/${data!.quizzes.length} bài`}
+        </p>
+        {hasRows && isFiltered && (
+          <Button
+            variant="ghost"
+            className="h-11 px-3 md:h-9"
+            onClick={() => {
+              changeFilter(NO_EXERCISE_FILTER);
+              // This button goes away.
+              headingRef.current?.focus();
+            }}
+          >
+            Xóa bộ lọc
+          </Button>
+        )}
+      </div>
       {data && data.quizzes.length === 0 && (
         <EmptyCard pose="sleepy">
           <p className="mb-4">Khóa học chưa có bài nào có quiz. Mở một bài ở tab Nội dung rồi thêm quiz.</p>

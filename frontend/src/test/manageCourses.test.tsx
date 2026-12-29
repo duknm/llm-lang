@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: hai lần bấm liền nhau chỉ gửi một lần; bấm lại menu khi đang lọc
 // 2026-12-29: menu có thêm Kết quả bài tập
 // 2026-12-29: tạo file, danh sách khóa ở khu Quản lý: thẻ, thao tác trên thẻ, bộ lọc, chỗ mở của menu
 
@@ -159,6 +160,53 @@ describe('Changing a course from its card', () => {
     await act(async () => answer({ ...chineseCourse, status: 'Published' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /: Giao tiếp$/ })).toBeEnabled());
     expect(sent('POST /api/manage/courses/c-3/publish')).toHaveLength(1);
+  });
+
+  it.each([
+    ['publishes', 'Xuất bản ngay', 'POST', '/publish', 0],
+    ['changes the visibility', 'Chuyển sang Riêng tư', 'PUT', '', 1],
+    ['deletes', 'Xóa khóa học', 'DELETE', '', 1],
+  ])('%s once, however fast it is pressed, and leaves other courses alone', async (_, name, method, end, questions) => {
+    const { sent } = openApp();
+    await loaded();
+    fireEvent.click(more('Giao tiếp'));
+    const item = within(screen.getByRole('group')).getByText(name).closest('button')!;
+    const other = screen.getByRole('button', { name: 'Chuyển về Nháp: Tiếng Đức' });
+    // In one go: nothing is drawn in between, so the button is not disabled yet.
+    act(() => {
+      item.click();
+      item.click();
+      other.click();
+    });
+    expect(confirm).toHaveBeenCalledTimes(questions);
+    await settle();
+    expect(sent(`${method} /api/manage/courses/c-3${end}`)).toHaveLength(1);
+    expect(sent('POST /api/manage/courses/c-1/publish')).toHaveLength(1);
+  });
+
+  it('asks nothing while another change of the same course is under way', async () => {
+    const { sent } = openApp();
+    await loaded();
+    fireEvent.click(more('Giao tiếp'));
+    const menu = within(screen.getByRole('group'));
+    const [publish, remove] = ['Xuất bản ngay', 'Xóa khóa học'].map((name) => menu.getByText(name).closest('button')!);
+    act(() => {
+      publish.click();
+      remove.click();
+    });
+    await settle();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(sent('DELETE /api/manage/courses/c-3')).toHaveLength(0);
+  });
+
+  it('can be pressed again after a question that was answered with no', async () => {
+    const { sent } = openApp();
+    await loaded();
+    confirm.mockReturnValueOnce(false);
+    choose('Giao tiếp', 'Xóa khóa học');
+    choose('Giao tiếp', 'Xóa khóa học');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(sent('DELETE /api/manage/courses/c-3')).toHaveLength(1));
   });
 
   it('stays locked after a lost answer until the list is loaded again', async () => {
@@ -386,11 +434,17 @@ describe('The filter', () => {
     expect(titles()).toEqual(['Tiếng Đức']);
   });
 
-  it('follows Back from the list without a filter to the list with one', async () => {
-    openApp('/manage/courses?q=duc');
+  it('is gone after a press on the menu, and there again after Back', async () => {
+    openApp();
     await loaded();
+    type('duc');
+    pick('Trạng thái', 'Published');
+    await waitFor(() => expect(where()).toBe('/manage/courses?q=duc&status=Published'));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu chính' })).getByRole('link', { name: 'Quản lý' }));
     await waitFor(() => expect(titles()).toHaveLength(3));
+    expect(where()).toBe('/manage/courses');
+    expect(search()).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Trạng thái' })).toHaveValue('');
     act(() => window.history.back());
     await waitFor(() => expect(search()).toHaveValue('duc'));
     expect(titles()).toEqual(['Tiếng Đức']);

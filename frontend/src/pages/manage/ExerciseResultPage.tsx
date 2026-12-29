@@ -1,8 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: câu đang mở bị xóa ở nơi khác thì báo và đưa focus về tiêu đề; điểm thấp trước thì không ghi sort trên địa chỉ
 // 2026-12-29: tạo file, kết quả của lớp ở một bài: tóm tắt, ai đã làm, ai chưa làm, câu nào hay sai
 
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Pencil } from 'lucide-react';
 import { COVERS_CARD } from '@/components/CourseCard';
 import { EmptyCard } from '@/components/EmptyCard';
@@ -11,7 +13,7 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { useOpenQuestion } from '@/components/QuestionWindow';
 import { StatusText } from '@/components/StatusText';
 import { Card, ProgressBar, Select, buttonClass } from '@/components/ui/primitives';
-import { TAKER_SORTS, findHardest, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
+import { TAKER_SORTS, findHardest, resultLink, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
 import type { TakerSort } from '@/lib/exercises';
 import { cn, formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -106,7 +108,8 @@ function TakerRow({ taker, to }: { taker: QuizLearner; to: string }) {
 }
 
 function Takers({ quiz, courseId }: { quiz: CourseQuiz; courseId: string }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const sort = toTakerSort(searchParams.get('sort'));
   const { attempted, notAttempted, attemptedLearners } = quiz;
   const notAttemptedCount = quiz.learnerCount - attemptedLearners;
@@ -122,7 +125,9 @@ function Takers({ quiz, courseId }: { quiz: CourseQuiz; courseId: string }) {
             aria-label="Sắp xếp học viên"
             className="h-11 w-48 md:h-9"
             value={sort}
-            onChange={(e) => setSearchParams({ sort: e.target.value }, { replace: true, preventScrollReset: true })}
+            onChange={(e) =>
+              navigate(resultLink(courseId, quiz.lessonId, e.target.value as TakerSort), { replace: true, preventScrollReset: true })
+            }
           >
             {(Object.keys(TAKER_SORTS) as TakerSort[]).map((key) => (
               <option key={key} value={key}>
@@ -168,6 +173,31 @@ export function ExerciseResultPage() {
   const query = useCourseQuiz(course.id, lessonId);
   const quiz = shownData(query);
   const openQuestion = useOpenQuestion();
+  const { openId, close } = openQuestion;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const questionsRef = useRef<HTMLHeadingElement>(null);
+  /** The question that was open is not in the quiz any more. */
+  const [isGone, setIsGone] = useState(false);
+  const hasQuestions = Boolean(quiz && quiz.learnerCount > 0 && quiz.attemptedLearners > 0);
+  const isInQuiz = Boolean(quiz?.questions.some(({ id }) => id === openId));
+
+  // Loaded again after a change elsewhere: the window went away by itself, and the focus with it.
+  useEffect(() => {
+    if (openId === null || (hasQuestions && isInQuiz)) return;
+    // Or it would open by itself when the question is back.
+    close();
+    setIsGone(Boolean(quiz) && !isInQuiz);
+    (questionsRef.current ?? titleRef.current)?.focus();
+  });
+
+  const open = (id: string, isFromElsewhere?: boolean) => {
+    setIsGone(false);
+    openQuestion.open(id, isFromElsewhere);
+  };
+  // Always there: a screen reader only tells about what changes inside it.
+  const goneNotice = (
+    <div role="status">{isGone && <StatusText tone="warning">Câu vừa xem không còn trong quiz.</StatusText>}</div>
+  );
   const title =
     quiz?.title ?? course.chapters.flatMap(({ lessons }) => lessons).find(({ id }) => id === lessonId)?.title ?? 'Kết quả bài tập';
 
@@ -177,18 +207,20 @@ export function ExerciseResultPage() {
   } else if (quiz) {
     content = (
       <>
-        <Tiles quiz={quiz} onOpen={(id) => openQuestion.open(id, true)} />
+        {!hasQuestions && goneNotice}
+        <Tiles quiz={quiz} onOpen={(id) => open(id, true)} />
         <div className="grid items-start gap-8 xl:grid-cols-2">
           <Takers quiz={quiz} courseId={course.id} />
-          {quiz.attemptedLearners > 0 && (
+          {hasQuestions && (
             <section aria-labelledby="questions-heading" className="min-w-0 space-y-3">
-              <h2 id="questions-heading" className="text-lg font-bold text-ink">
+              <h2 ref={questionsRef} tabIndex={-1} id="questions-heading" className="text-lg font-bold text-ink">
                 Câu nào lớp hay sai
               </h2>
+              {goneNotice}
               <p className="text-sm text-ink-soft">
                 Số dưới là phần trăm người làm sai, tính cả bỏ trống. Bấm một câu để xem đề và mọi người đã chọn gì.
               </p>
-              <QuizQuestionStats quiz={quiz} openQuestion={openQuestion} />
+              <QuizQuestionStats quiz={quiz} openQuestion={{ ...openQuestion, open }} />
             </section>
           )}
         </div>
@@ -204,7 +236,9 @@ export function ExerciseResultPage() {
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h2 className="break-words text-xl font-bold text-ink">{title}</h2>
+            <h2 ref={titleRef} tabIndex={-1} className="break-words text-xl font-bold text-ink">
+              {title}
+            </h2>
             {quiz && quiz.attemptedLearners > 0 && (
               <p className="text-sm text-ink-soft">Mọi con số tính theo lần làm gần nhất của mỗi người.</p>
             )}

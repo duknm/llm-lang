@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bấm lại tab khi đang lọc, xóa bộ lọc, câu đang mở bị xóa ở nơi khác, bài không có quiz
 // 2026-12-29: tạo file, tab Bài tập: danh sách bài, kết quả một bài, qua lại với bài làm của người học, tỉ lệ đúng theo chương
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -202,6 +203,47 @@ describe('The exercises of a course', () => {
     expect(rows()).toEqual(['Đọc hiểu']);
   });
 
+  it('shows everything again when the tab is pressed, and Back finds the filter', async () => {
+    const { actor } = open(LIST_URL);
+    const box = await screen.findByRole('searchbox', { name: 'Tìm bài' });
+    fireEvent.change(box, { target: { value: 'doc' } });
+    await waitFor(() => expect(address()).toBe(`${LIST_URL}?q=doc`));
+    expect(rows()).toEqual(['Đọc hiểu', 'Đọc nhanh']);
+
+    const tabs = within(screen.getByRole('navigation', { name: 'Các phần của khóa học' }));
+    await actor.click(tabs.getByRole('link', { name: 'Bài tập' }));
+    await waitFor(() => expect(address()).toBe(LIST_URL));
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(rows()).toEqual(['Đọc hiểu', 'Nghe', 'Đọc nhanh']);
+
+    act(() => window.history.back());
+    await waitFor(() => expect(box).toHaveValue('doc'));
+    expect(rows()).toEqual(['Đọc hiểu', 'Đọc nhanh']);
+  });
+
+  it('keeps every letter and the place in the box while typing fast in the middle', async () => {
+    const { actor } = open(`${LIST_URL}?q=dieu`);
+    const box = await screen.findByRole<HTMLInputElement>('searchbox', { name: 'Tìm bài' });
+    await actor.type(box, 'oc h', { initialSelectionStart: 1, initialSelectionEnd: 2 });
+    expect(box).toHaveValue('doc heu');
+    expect(box.selectionStart).toBe(5);
+    await waitFor(() => expect(address()).toBe(`${LIST_URL}?q=doc+heu`));
+    expect(box).toHaveValue('doc heu');
+    expect(box.selectionStart).toBe(5);
+  });
+
+  it('can be shown all again with one button, which leaves the focus on the heading', async () => {
+    const { actor } = open(`${LIST_URL}?q=ngh&state=untaken`);
+    await screen.findByRole('link', { name: 'Nghe' });
+    await actor.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(rows()).toEqual(['Đọc hiểu', 'Nghe', 'Đọc nhanh']);
+    expect(screen.getByRole('searchbox', { name: 'Tìm bài' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Hiện bài nào' })).toHaveValue('');
+    expect(screen.getByRole('heading', { name: 'Bài tập' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Xóa bộ lọc' })).not.toBeInTheDocument();
+    await waitFor(() => expect(address()).toBe(LIST_URL));
+  });
+
   it('takes the filter from the address, and an unknown one shows everything', async () => {
     open(`${LIST_URL}?q=ngh&state=abc`);
     await screen.findByRole('link', { name: 'Nghe' });
@@ -271,7 +313,7 @@ describe('The results of an exercise', () => {
     ] as const) {
       await actor.selectOptions(screen.getByRole('combobox', { name: 'Sắp xếp học viên' }), label);
       expect(takers()).toEqual(order);
-      expect(address()).toBe(`${RESULT_URL}?sort=${sort}`);
+      expect(address()).toBe(sort === 'low' ? RESULT_URL : `${RESULT_URL}?sort=${sort}`);
     }
   });
 
@@ -332,6 +374,85 @@ describe('The results of an exercise', () => {
     expect(openWindow().getByRole('heading', { name: 'Câu 3' })).toBeInTheDocument();
     await actor.keyboard('{Escape}');
     await waitFor(() => expect(tile).toHaveFocus());
+  });
+
+  it('has no empty list for a typed question that everyone got right', async () => {
+    const allRight = question('q-1', { type: 'TypedAnswer', answers: ['chợ'], options: [] });
+    const { actor } = open(RESULT_URL, { [RESULT_API]: { ...quiz, passages: [], questions: [allRight] } });
+    await resultShown();
+    await actor.click(cell('Câu 1, 0 phần trăm sai'));
+    expect(openWindow().getByText(/^Đáp án đúng:/)).toBeInTheDocument();
+    expect(openWindow().queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  describe('when the open question goes away elsewhere', () => {
+    const GONE = 'Câu vừa xem không còn trong quiz.';
+    const without = (id: string) => ({ ...quiz, questions: quiz.questions.filter((q) => q.id !== id) });
+    const realNow = Date.now;
+    let later = 0;
+    /** As after coming back to this tab: what is on screen is older than the 10 seconds it stays fresh. */
+    const reload = async (calls: { path: string }[]) => {
+      const before = calls.length;
+      later += 11_000;
+      vi.spyOn(Date, 'now').mockImplementation(() => realNow() + later);
+      act(() => void window.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(calls.slice(before).some((c) => c.path === `${API}/quizzes/l-1`)).toBe(true));
+    };
+    const told = () => screen.getAllByRole('status').map((status) => status.textContent);
+
+    it('says so, puts the focus on the heading, and does not open it when it is back', async () => {
+      const { actor, calls, routes } = open(RESULT_URL);
+      await resultShown();
+      expect(told()).not.toContain(GONE);
+      await actor.click(cell('Câu 1, 75 phần trăm sai'));
+      // The cell that opened the window is still there: the focus goes to the heading all the same.
+      await actor.click(openWindow().getByRole('button', { name: 'Sau' }));
+      routes[RESULT_API] = without('q-2');
+      await reload(calls);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('heading', { name: 'Câu nào lớp hay sai' })).toHaveFocus();
+      expect(told()).toContain(GONE);
+
+      routes[RESULT_API] = quiz;
+      await reload(calls);
+      expect(await screen.findByRole('button', { name: 'Câu 2, 25 phần trăm sai' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await actor.click(cell('Câu 1, 75 phần trăm sai'));
+      expect(told()).not.toContain(GONE);
+      await actor.keyboard('{Escape}');
+      await waitFor(() => expect(cell('Câu 1, 75 phần trăm sai')).toHaveFocus());
+      expect(told()).not.toContain(GONE);
+    });
+
+    it('says so also when a new quiz that nobody has done took its place', async () => {
+      const { actor, calls, routes } = open(RESULT_URL);
+      await resultShown();
+      await actor.click(cell('Câu 1, 75 phần trăm sai'));
+      routes[RESULT_API] = { ...quiz, attempted: [], attemptedLearners: 0, passages: [], questions: [question('q-9', { wrongPercent: null })] };
+      await reload(calls);
+      expect(await screen.findByText('Chưa ai làm bài này.')).toBeInTheDocument();
+      await waitFor(() => expect(told()).toContain(GONE));
+      expect(screen.getByRole('heading', { name: 'Đọc hiểu' })).toHaveFocus();
+    });
+
+    it('leaves the focus on the title when the whole quiz is gone, whose message is enough', async () => {
+      const { actor, calls, routes } = open(RESULT_URL);
+      await resultShown();
+      await actor.click(cell('Câu 1, 75 phần trăm sai'));
+      routes[RESULT_API] = failure(404);
+      await reload(calls);
+      expect(await screen.findByText(/Bài này không còn trong khóa, hoặc không còn quiz/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Đọc hiểu' })).toHaveFocus();
+      expect(screen.queryByText(GONE)).not.toBeInTheDocument();
+
+      routes[RESULT_API] = quiz;
+      await reload(calls);
+      await resultShown();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText(GONE)).not.toBeInTheDocument();
+    });
   });
 
   it('has nothing to press when nobody is wrong', async () => {
@@ -421,6 +542,16 @@ describe('An attempt opened from the results of an exercise', () => {
     await actor.click(screen.getByRole('link', { name: 'Về kết quả của bài' }));
     await resultShown();
     expect(address()).toBe(`${RESULT_URL}?sort=recent`);
+  });
+
+  it.each([
+    [false, 'Bài này không có quiz.'],
+    [true, 'An chưa làm bài này.'],
+  ])('is not there, and says why (the lesson has a quiz: %s)', async (hasQuiz, message) => {
+    const progress = progressOf(quiz.attempted[3]);
+    const lessons = progress.lessons.map((lesson) => ({ ...lesson, hasQuiz, latestAttemptId: null, latestAttemptAt: null, attemptCount: 0 }));
+    open(`${learnerUrl('An')}?lesson=l-1`, { [`GET ${API}/learners/id-An`]: { ...progress, lessons } });
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
   it('is an attempt of the learners tab without the mark in the address', async () => {

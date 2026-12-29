@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: NO_EXERCISE_FILTER cho nút Xóa bộ lọc
 // 2026-12-29: tạo file, phần dùng chung của tab Bài tập: tải dữ liệu, bộ lọc, thứ tự người làm và đường dẫn sang bài làm của họ
 
 import { useQuery } from '@tanstack/react-query';
@@ -23,6 +24,8 @@ export interface ExerciseFilter {
   /** Empty means any. */
   state: keyof typeof EXERCISE_STATES | '';
 }
+
+export const NO_EXERCISE_FILTER: ExerciseFilter = { text: '', state: '' };
 
 /** An address can be typed by hand: what is not known does not filter. */
 export function readExerciseFilter(params: URLSearchParams): ExerciseFilter {

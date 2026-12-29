@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bài không có quiz thì ghi rõ, không ghi là chưa làm
 // 2026-12-29: bài làm mở từ tab Bài tập thì quay về bài đó, người trước / sau đi theo danh sách người đã làm
 // 2026-12-29: danh sách lớp bên trái, người trước / sau, bản đồ bài học, còn yếu gom theo bài; xem lần làm là cả trang thay cho cửa sổ, mở được bằng ?lesson=
 // 2026-12-29: nằm trong khung chung của khóa; link về tab Học viên
@@ -291,7 +292,11 @@ export function LearnerProgressPage() {
           <LearnerAttemptView query={attemptQuery} />
         ) : data ? (
           <EmptyCard>
-            {latest ? `${data.learner.displayName} chưa làm bài này.` : 'Bài học này không còn trong khóa.'}
+            {!latest
+              ? 'Bài học này không còn trong khóa.'
+              : latest.hasQuiz
+                ? `${data.learner.displayName} chưa làm bài này.`
+                : 'Bài này không có quiz.'}
           </EmptyCard>
         ) : (
           <QueryStatus

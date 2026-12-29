@@ -13,7 +13,7 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10L4 (tab Bài tập: kết quả của lớp theo từng bài), xong code trên nhánh `feat/manage-course-cards`, **chưa commit**. Thêm hai API chỉ đọc, không có migration. 10L2 và 10L3 đã commit trên cùng nhánh, chưa merge.
+- **Đang ở:** giai đoạn 10L4 (tab Bài tập: kết quả của lớp theo từng bài), đã commit trên nhánh `feat/manage-course-cards` cùng 10L2 và 10L3, chưa merge. Lượt sửa sau vòng soát độc lập (chỉ frontend) xong code, **chưa commit**. 10L4 thêm hai API chỉ đọc, không có migration.
 - **`main`:** tới hết giai đoạn 10L (PR #20, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -25,13 +25,13 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 | `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L4 |
 | `dotnet test backend/App.sln` | 499 passed, 0 failed | 10L4 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10L4 |
-| `npm test` (frontend) | 31 file, 1178 passed, 0 failed | 10L4 |
-| `npm run build` (frontend) | Thành công | 10L4 |
+| `npm run lint` (frontend) | Không lỗi | 10L4 (lượt sửa) |
+| `npm test` (frontend) | 31 file, 1192 passed, 0 failed | 10L4 (lượt sửa) |
+| `npm run build` (frontend) | Thành công | 10L4 (lượt sửa) |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
-`scripts/` không đổi từ 9B nên không chạy lại.
+`scripts/` không đổi từ 9B, backend không đổi ở lượt sửa 10L4, nên không chạy lại.
 
 **Migration** (theo thứ tự, đã áp lên Postgres dev):
 
@@ -125,13 +125,13 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10L4 (`feat/manage-course-cards`), commit rồi merge cả nhánh (10L2, 10L3, 10L4). Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem lượt sửa 10L4 (`feat/manage-course-cards`), commit rồi merge cả nhánh (10L2, 10L3, 10L4). Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 7 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **10L2, 10L3, 10L4** Trang chọn khóa, xem câu sai, kết quả bài tập | 10L2, 10L3 đã commit; 10L4 xong code, chờ duyệt |
+| 1 | **10L2, 10L3, 10L4** Trang chọn khóa, xem câu sai, kết quả bài tập | Đã commit cả ba; lượt sửa 10L4 xong code, chờ duyệt |
 | 2 | **Admin xóa tài khoản và đặt lại mật khẩu** | Tách từ 10D |
 | 3 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
 | 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |

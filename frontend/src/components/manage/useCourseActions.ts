@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: chặn ngay lúc bấm, trước khi hỏi: hai lần bấm liền nhau chỉ gửi một lần
 // 2026-12-29: tạo file, xuất bản, đổi chế độ và xóa một khóa học, dùng chung cho thẻ khóa học và tab Cài đặt (tách từ CourseSettingsPage)
 
 import { useIsMutating, useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -20,6 +21,10 @@ export function useCourseActions(
   // By key and not by `isPending`: a card may be filtered away and come back while its change is still under way.
   const mutationKey = ['change-course', course.id];
   const isChanging = useIsMutating({ mutationKey }) > 0;
+  /** `isChanging` is only true once the page is drawn again: a second press can come before that. */
+  const ifFree = (action: () => void) => {
+    if (queryClient.isMutating({ mutationKey }) === 0) action();
+  };
 
   const publish = useMutation({
     mutationKey,
@@ -70,12 +75,14 @@ export function useCourseActions(
     isLocked: isChanging || isUnconfirmed(query),
     isRemoved: remove.isSuccess,
     publishLabel: course.status === 'Published' ? 'Chuyển về Nháp' : 'Xuất bản ngay',
-    togglePublish: () => publish.mutate(),
-    askToSetVisibility: (visibility: CourseVisibility) => {
-      if (window.confirm(visibilityQuestion(course, visibility))) setVisibility.mutate(visibility);
-    },
-    askToRemove: () => {
-      if (window.confirm(`Xóa khóa học "${course.title}"?${course.lessonCount > 0 ? CARDS_LOST : ''}`)) remove.mutate();
-    },
+    togglePublish: () => ifFree(() => publish.mutate()),
+    askToSetVisibility: (visibility: CourseVisibility) =>
+      ifFree(() => {
+        if (window.confirm(visibilityQuestion(course, visibility))) setVisibility.mutate(visibility);
+      }),
+    askToRemove: () =>
+      ifFree(() => {
+        if (window.confirm(`Xóa khóa học "${course.title}"?${course.lessonCount > 0 ? CARDS_LOST : ''}`)) remove.mutate();
+      }),
   };
 }

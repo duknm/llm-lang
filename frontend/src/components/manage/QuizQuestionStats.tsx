@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: câu không có dòng nào thì không vẽ danh sách rỗng
 // 2026-12-29: tạo file, câu nào lớp hay sai: lưới số câu kèm phần trăm sai, và cửa sổ một câu với số người chọn từng lựa chọn
 
 import type { ReactNode } from 'react';
@@ -58,7 +59,12 @@ function StatsBody({ question, language }: { question: QuestionStats; language: 
   const { answeredLearners: total, answers, options, wrongAnswers, blankLearners, unmatchedLearners } = question;
   const rightLabel = question.hasEditedAnswers ? 'Đáp án hiện tại' : 'Đáp án đúng';
   const isChoice = question.type === 'SingleChoice';
-  const otherWrong = question.wrongLearners - blankLearners - wrongAnswers.reduce((sum, { learners }) => sum + learners, 0);
+  /** Only of a typed answer. */
+  const otherWrong = isChoice
+    ? 0
+    : question.wrongLearners - blankLearners - wrongAnswers.reduce((sum, { learners }) => sum + learners, 0);
+  // Everyone may have typed a right answer.
+  const hasLines = options.length > 0 || [wrongAnswers.length, otherWrong, unmatchedLearners, blankLearners].some((count) => count > 0);
   return (
     <>
       {!isChoice && (
@@ -69,34 +75,36 @@ function StatsBody({ question, language }: { question: QuestionStats; language: 
       {wrongAnswers.length > 0 && (
         <h4 className="text-sm font-semibold text-ink">Câu trả lời sai gặp nhiều nhất</h4>
       )}
-      <ul className="space-y-1">
-        {options.map(({ text, learners }, index) => {
-          const isRight = answers.includes(text);
-          return (
-            <CountLine key={index} learners={learners} total={total} isRight={isRight}>
-              <span className="font-semibold">{optionLetter(index)}.</span>{' '}
-              <span {...languageTextProps(language)}>
-                <MarkedText text={text} />
-              </span>{' '}
-              {isRight && (
-                <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold">
-                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" /> {rightLabel}
-                </span>
-              )}
+      {hasLines && (
+        <ul className="space-y-1">
+          {options.map(({ text, learners }, index) => {
+            const isRight = answers.includes(text);
+            return (
+              <CountLine key={index} learners={learners} total={total} isRight={isRight}>
+                <span className="font-semibold">{optionLetter(index)}.</span>{' '}
+                <span {...languageTextProps(language)}>
+                  <MarkedText text={text} />
+                </span>{' '}
+                {isRight && (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold">
+                    <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" /> {rightLabel}
+                  </span>
+                )}
+              </CountLine>
+            );
+          })}
+          {wrongAnswers.map(({ text, learners }) => (
+            <CountLine key={text} learners={learners} total={total}>
+              <span {...languageTextProps(language)}>{text}</span>
             </CountLine>
-          );
-        })}
-        {wrongAnswers.map(({ text, learners }) => (
-          <CountLine key={text} learners={learners} total={total}>
-            <span {...languageTextProps(language)}>{text}</span>
-          </CountLine>
-        ))}
-        {!isChoice && otherWrong > 0 && <CountLine learners={otherWrong} total={total}><em>Câu trả lời sai khác</em></CountLine>}
-        {unmatchedLearners > 0 && (
-          <CountLine learners={unmatchedLearners} total={total}><em>Lựa chọn không còn trong câu này</em></CountLine>
-        )}
-        {blankLearners > 0 && <CountLine learners={blankLearners} total={total}><em>Bỏ trống</em></CountLine>}
-      </ul>
+          ))}
+          {otherWrong > 0 && <CountLine learners={otherWrong} total={total}><em>Câu trả lời sai khác</em></CountLine>}
+          {unmatchedLearners > 0 && (
+            <CountLine learners={unmatchedLearners} total={total}><em>Lựa chọn không còn trong câu này</em></CountLine>
+          )}
+          {blankLearners > 0 && <CountLine learners={blankLearners} total={total}><em>Bỏ trống</em></CountLine>}
+        </ul>
+      )}
       {total === 0 && (
         <p className="text-sm text-ink-muted">
           Chưa có câu trả lời nào: câu này được thêm hoặc sửa đề sau các lần làm.
