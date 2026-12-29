@@ -1,0 +1,756 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tạo file, trang soạn quiz: danh sách câu, ô soạn một câu, phần xem trước; giữ bản nháp trên máy (thay cửa sổ QuizEditor)
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react';
+import { apiClient, itemErrors } from '@/api/client';
+import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
+import { QuizItemPreview } from '@/components/manage/QuizItemPreview';
+import { QuizPassageEditor } from '@/components/manage/QuizPassageEditor';
+import { QuizQuestionEditor } from '@/components/manage/QuizQuestionEditor';
+import { QuizQuestionList } from '@/components/manage/QuizQuestionList';
+import { QuizSettings } from '@/components/manage/QuizSettings';
+import { QueryStatus } from '@/components/QueryStatus';
+import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
+import { SplitView } from '@/components/SplitView';
+import { StatusText } from '@/components/StatusText';
+import { Button, buttonClass } from '@/components/ui/primitives';
+import { useAuth } from '@/context/AuthContext';
+import { quizFormDraftKey, removeDraft, useAuthorDraft } from '@/lib/authorDraft';
+import type { AuthorDraft } from '@/lib/authorDraft';
+import { useHeightVariable } from '@/lib/heightVariable';
+import { NO_ANSWER } from '@/lib/importedExam';
+import type { ImportedExam } from '@/lib/importedExam';
+import { useLeaveGuard } from '@/lib/leaveGuard';
+import {
+  findProblems,
+  hasAnswer,
+  isBlank,
+  isSameBase,
+  isSameQuiz,
+  itemOrder,
+  newQuestion,
+  orderedPassages,
+  quizGroups,
+  readQuizFormDraft,
+  toQuestionDraft,
+  toQuestionInputs,
+  toQuizBase,
+  toQuizForm,
+  toQuizInput,
+} from '@/lib/quizForm';
+import type { PassageDraft, QuestionDraft, QuizBase, QuizForm, QuizItem, QuizProblem } from '@/lib/quizForm';
+import {
+  assignPassage,
+  insertQuestion,
+  MAX_PASSAGES,
+  MAX_QUESTIONS,
+  movePassage,
+  moveQuestion,
+  questionRange,
+} from '@/lib/quizPassages';
+import { cn, formatDateTime } from '@/lib/utils';
+import { FROM_QUIZ, KEEP_FEEDBACK, useManage } from '@/pages/manage/ManageArea';
+import type { Language, ManageQuiz, UpsertQuizInput } from '@/types/api';
+
+/** Shared by saving and deleting. */
+const changeKey = (lessonId: string) => ['change-quiz', lessonId];
+
+const DELETE_QUESTION =
+  'Xóa quiz của bài này? Toàn bộ kết quả làm quiz của người học cũng bị xóa. Bài đã hoàn thành vẫn giữ nguyên.';
+
+interface QuizLesson {
+  id: string;
+  title: string;
+}
+
+/** What was sent, with the keys of its items: they are what the errors are about, also after moving things around. */
+interface SentQuiz {
+  input: UpsertQuizInput;
+  keys: Record<string, number[]>;
+}
+
+/** Something that keeps the quiz from being saved, and where it is. */
+interface Obstacle {
+  item: QuizItem | null;
+  field: string;
+  message: string;
+}
+
+const isSameProblem = (a: QuizProblem, b: QuizProblem) => a.item === b.item && a.field === b.field && a.message === b.message;
+
+function QuizForms({
+  lesson,
+  lessonLink,
+  quiz,
+  language,
+  draftKey,
+  start,
+  isOutdated,
+}: {
+  lesson: QuizLesson;
+  /** The quiz tab of the lesson. */
+  lessonLink: string;
+  /** Null for a lesson without a quiz. */
+  quiz: ManageQuiz | null;
+  language: Language | undefined;
+  draftKey: string;
+  /** What to begin with: the quiz itself, or a draft and what that one started from. */
+  start: Pick<AuthorDraft<QuizForm, QuizBase>, 'base' | 'content'>;
+  /** The draft started from an older quiz: it can be read, but saving it would undo the newer one. */
+  isOutdated: boolean;
+}) {
+  const navigate = useNavigate();
+  const { refreshAll, showSuccess } = useManage();
+  const [form, setForm] = useState(start.content);
+  /** What the server has, and which quiz the next save is based on. Both only change by a save from here. */
+  const [server, setServer] = useState(() => toQuizForm(quiz));
+  const [base, setBase] = useState(start.base);
+  // A new quiz: the API has not said anything yet, `isIncomplete` finds out after saving.
+  const knowsPassages = !quiz || quiz.passages !== undefined;
+  /** For questions and passages. */
+  const nextKey = useRef(1 + Math.max(...[...form.questions, ...form.passages].map(({ key }) => key)));
+
+  const [selected, setSelected] = useState<QuizItem>(quiz ? form.questions[0].key : 'settings');
+  /** A phone has only room for the list or the editor, and below `xl` the preview takes the place of the editor. */
+  const [isListShown, setIsListShown] = useState(false);
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  /** The control to focus once the open item is on screen. */
+  const [target, setTarget] = useState<{ field: string } | null>(null);
+  const editorRef = useRef<HTMLFieldSetElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const headerRef = useHeightVariable('--page-bar-height');
+
+  const [hasPendingImport, setHasPendingImport] = useState(false);
+  const [isImportForgotten, setIsImportForgotten] = useState(false);
+  /** The last import from here. */
+  const [imported, setImported] = useState<{ id: number; addedCount: number } | null>(null);
+  /** At the last try to save. */
+  const [foundProblems, setFoundProblems] = useState<QuizProblem[]>([]);
+
+  const select = (item: QuizItem) => {
+    setSelected(item);
+    setIsListShown(false);
+  };
+  /** Opens an item and moves the focus into it. */
+  const goTo = (item: QuizItem, field = 'heading') => {
+    select(item);
+    setIsPreviewing(false);
+    setTarget({ field });
+  };
+  // On a phone the page scrolls, not the panes: what opens starts at its top, and the list where it was left.
+  useEffect(() => {
+    if (isListShown) listRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+    else window.scrollTo(0, 0);
+  }, [selected, isListShown, isPreviewing]);
+  useEffect(() => {
+    if (!target) return;
+    const find = (field: string) =>
+      [...editorRef.current!.querySelectorAll<HTMLElement>(`[data-field="${field}"]:not(:disabled)`)].find(
+        (element) => !element.closest('[hidden]')
+      );
+    (find(target.field) ?? find('heading'))?.focus();
+  }, [target]);
+
+  const isChanged = useMemo(() => !isSameQuiz(form, server), [form, server]);
+  const draft = useAuthorDraft(draftKey, base, form, isChanged);
+  const release = useLeaveGuard(isChanged || hasPendingImport, () => {
+    if (!isChanged) return 'File Word, Excel đang mở chưa đưa vào quiz, rời trang là mất. Vẫn rời đi?';
+    const lostFile = hasPendingImport ? ' File Word, Excel chưa đưa vào bản nháp thì không giữ được.' : '';
+    return draft.flush()
+      ? `Quiz chưa lưu. Bản nháp được giữ trên máy này, mở lại quiz để soạn tiếp.${lostFile} Rời đi?`
+      : `Quiz chưa lưu và trình duyệt không giữ được bản nháp: rời trang là mất phần vừa sửa.${lostFile} Vẫn rời đi?`;
+  });
+
+  /** After the quiz was saved or deleted. Not called when this page is gone by then. */
+  const leave = () => {
+    release();
+    navigate(lessonLink, { replace: true, state: { ...KEEP_FEEDBACK, ...FROM_QUIZ } });
+  };
+  const finish = (message: string) => {
+    draft.remove();
+    showSuccess(message);
+    void refreshAll();
+  };
+  const isWholeSaved = (saved: ManageQuiz) =>
+    saved.passages !== undefined || (form.passages.length === 0 && form.timeLimit === null);
+  const save = useMutation({
+    mutationKey: changeKey(lesson.id),
+    mutationFn: ({ input }: SentQuiz) => apiClient.saveQuiz(lesson.id, input),
+    onSuccess: (saved) => {
+      if (isWholeSaved(saved)) return finish('Đã lưu quiz.');
+      // An older API has left out the passages and the limit. Leaving now would lose them.
+      void refreshAll();
+      setServer(toQuizForm(saved));
+      setBase(toQuizBase(saved));
+      setForm((prev) => ({ ...prev, questions: prev.questions.map((d, index) => ({ ...d, id: saved.questions[index]?.id })) }));
+    },
+  });
+  const isIncomplete = save.isSuccess;
+  const remove = useMutation({
+    mutationKey: changeKey(lesson.id),
+    mutationFn: () => apiClient.deleteQuiz(lesson.id),
+    onSuccess: () => finish('Đã xóa quiz.'),
+  });
+  const isPending = save.isPending || remove.isPending;
+  const error = save.error ?? remove.error;
+  // It was locked while saving, which takes the focus away from it.
+  useEffect(() => {
+    if (error && document.activeElement === document.body) saveRef.current?.focus();
+  }, [error]);
+
+  const submit = () => {
+    setIsImportForgotten(hasPendingImport);
+    if (hasPendingImport) return goTo('settings', 'import');
+    const problems = findProblems(form);
+    setFoundProblems(problems);
+    if (problems.length > 0) {
+      save.reset();
+      return goTo(problems[0].item, problems[0].field);
+    }
+    remove.reset();
+    save.mutate(
+      {
+        input: toQuizInput(form, base.version, knowsPassages),
+        keys: { questions: form.questions.map((d) => d.key), passages: orderedPassages(form).map((p) => p.key) },
+      },
+      { onSuccess: (saved) => isWholeSaved(saved) && leave() }
+    );
+  };
+
+  const passages = orderedPassages(form);
+  const order: QuizItem[] = ['settings', ...itemOrder(form)];
+  /** "Câu 3", or null for the settings and for what is gone by now. */
+  const nameOf = (item: QuizItem | null) => {
+    const question = form.questions.findIndex((d) => d.key === item);
+    if (question >= 0) return `Câu ${question + 1}`;
+    const passage = passages.findIndex((p) => p.key === item);
+    return passage >= 0 ? `Bài đọc ${passage + 1}` : null;
+  };
+
+  const problems = foundProblems.length > 0
+    ? findProblems(form).filter((problem) => foundProblems.some((found) => isSameProblem(found, problem)))
+    : [];
+  const refused: Obstacle[] = error
+    ? itemErrors(error, 'Không lưu được quiz. Vui lòng thử lại.').map(({ place, message }) => ({
+        item: (place && save.variables?.keys[place.list]?.[place.index]) ?? null,
+        field: 'heading',
+        message,
+      }))
+    : [];
+  const obstacles = [...problems, ...refused];
+  const reviewItems = form.questions.flatMap((d, index) =>
+    form.issues.flatMap(({ key, reason }) =>
+      key !== d.key || (reason === NO_ANSWER && hasAnswer(d)) ? [] : [{ key, number: index + 1, reason }]
+    )
+  );
+
+  const update = (change: (questions: QuestionDraft[]) => QuestionDraft[]) =>
+    setForm((prev) => ({ ...prev, questions: change(prev.questions) }));
+  const updatePassage = (key: number, changes: Partial<PassageDraft>) =>
+    setForm((prev) => ({ ...prev, passages: prev.passages.map((p) => (p.key === key ? { ...p, ...changes } : p)) }));
+  /** The question under the one that goes away, or the one above the last. */
+  const goToNeighbour = (key: number) => {
+    const index = form.questions.findIndex((d) => d.key === key);
+    goTo((form.questions[index + 1] ?? form.questions[index - 1]).key);
+  };
+  const addQuestion = (passageKey: number | null = null) => {
+    const key = nextKey.current++;
+    update((prev) => insertQuestion(prev, newQuestion(key, passageKey)));
+    goTo(key, 'prompt');
+  };
+  const addPassage = () => {
+    const key = nextKey.current++;
+    setForm((prev) => ({ ...prev, passages: [...prev.passages, { key, title: '', content: '', source: '' }] }));
+    goTo(key, 'title');
+  };
+  const deletePassage = (passage: PassageDraft, range: string | null) => {
+    const question = range
+      ? `Xóa bài đọc này? Các câu hỏi của nó (${range}) vẫn được giữ.`
+      : passage.content.trim() && 'Xóa bài đọc này?';
+    if (question && !window.confirm(question)) return;
+    setForm((prev) => ({
+      ...prev,
+      passages: prev.passages.filter((p) => p.key !== passage.key),
+      questions: prev.questions.map((d) => (d.passageKey === passage.key ? { ...d, passageKey: null } : d)),
+    }));
+    goTo((form.questions.find((d) => d.passageKey === passage.key) ?? form.questions[form.questions.length - 1]).key);
+  };
+
+  const written = form.questions.filter((d) => !isBlank(d));
+  const addMany = (added: QuestionDraft[], changes: (prev: QuizForm) => Partial<QuizForm> = () => ({})) =>
+    setForm((prev) => ({
+      ...prev,
+      ...changes(prev),
+      questions: [...prev.questions.filter((d) => !isBlank(d)), ...added],
+    }));
+  const importExam = (exam: ImportedExam) => {
+    const passageKeys = exam.passages.map(() => nextKey.current++);
+    const added = exam.questions.map((q) =>
+      toQuestionDraft({ ...q, audioText: null, wordText: null }, nextKey.current++, q.passage === null ? null : passageKeys[q.passage])
+    );
+    addMany(added, (prev) => ({
+      passages: [
+        ...prev.passages,
+        ...exam.passages.map(({ title, content, source }, index) => ({ key: passageKeys[index], title, content, source })),
+      ],
+      issues: [
+        ...prev.issues,
+        ...added.flatMap(({ key }, index) => exam.questions[index].issues.map((reason) => ({ key, reason }))),
+      ],
+    }));
+    setImported({ id: nextKey.current++, addedCount: added.length });
+  };
+
+  const step = (offset: 1 | -1) => {
+    const next = order[order.indexOf(selected) + offset];
+    if (next !== undefined) select(next);
+  };
+
+  const renderItem = () => {
+    const problemsHere = problems.filter(({ item }) => item === selected);
+    const index = form.questions.findIndex((d) => d.key === selected);
+    const question = form.questions[index];
+    if (question) {
+      return (
+        <QuizQuestionEditor
+          key={question.key}
+          draft={question}
+          number={index + 1}
+          passages={passages}
+          problems={problemsHere}
+          remarks={reviewItems.filter(({ key }) => key === question.key).map(({ reason }) => reason)}
+          canMoveUp={moveQuestion(form.questions, question.key, -1) !== form.questions}
+          canMoveDown={moveQuestion(form.questions, question.key, 1) !== form.questions}
+          canDelete={form.questions.length > 1}
+          language={language}
+          onChange={(changes) => update((prev) => prev.map((d) => (d.key === question.key ? { ...d, ...changes } : d)))}
+          onAssign={(passageKey) => update((prev) => assignPassage(prev, question.key, passageKey))}
+          onMove={(offset) => {
+            update((prev) => moveQuestion(prev, question.key, offset));
+            // At the end of its way the button is locked, and the heading takes the focus.
+            setTarget({ field: offset < 0 ? 'move-up' : 'move-down' });
+          }}
+          onDelete={() => {
+            goToNeighbour(question.key);
+            update((prev) => prev.filter((d) => d.key !== question.key));
+          }}
+        />
+      );
+    }
+    const passage = passages.find((p) => p.key === selected);
+    if (!passage) return null;
+    const group = quizGroups(form).find((g) => g.passage === passage);
+    const range = group ? questionRange(group.start, group.items.length) : null;
+    return (
+      <QuizPassageEditor
+        key={passage.key}
+        passage={passage}
+        number={passages.indexOf(passage) + 1}
+        range={range}
+        problems={problemsHere}
+        canMoveUp={movePassage(form.questions, passage.key, -1) !== form.questions}
+        canMoveDown={movePassage(form.questions, passage.key, 1) !== form.questions}
+        canAddQuestion={form.questions.length < MAX_QUESTIONS}
+        language={language}
+        onChange={(changes) => updatePassage(passage.key, changes)}
+        onMove={(offset) => {
+          update((prev) => movePassage(prev, passage.key, offset));
+          setTarget({ field: offset < 0 ? 'move-up' : 'move-down' });
+        }}
+        onDelete={() => deletePassage(passage, range)}
+        onAddQuestion={() => addQuestion(passage.key)}
+      />
+    );
+  };
+
+  return (
+    <>
+      {/* Always in reach: saving must not need a way back to the top of a long question. */}
+      <header ref={headerRef} className="sticky top-[calc(var(--notice-height)+var(--header-height))] z-20 shrink-0 space-y-2 border-b border-line bg-page px-4 py-2 sm:px-6">
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 flex-1">
+            <span className="block text-xs text-ink-muted">{quiz ? 'Sửa quiz' : 'Tạo quiz'}</span>{' '}
+            <span className="block truncate font-bold text-ink" title={lesson.title}>{lesson.title}</span>
+          </h1>
+          <Button
+            variant="outline"
+            className="h-11 md:h-9"
+            disabled={isPending}
+            onClick={() => {
+              const isLosing = isChanged || hasPendingImport;
+              if (isLosing && !window.confirm('Bỏ phần vừa soạn? Bản nháp trên máy cũng bị xóa.')) return;
+              draft.remove();
+              release();
+              navigate(lessonLink, { replace: true, state: FROM_QUIZ });
+            }}
+          >
+            Hủy
+          </Button>
+          <Button ref={saveRef} className="h-11 md:h-9" disabled={isPending || isOutdated} onClick={submit}>
+            {save.isPending ? 'Đang lưu...' : 'Lưu quiz'}
+          </Button>
+        </div>
+        <div className="max-h-[30dvh] space-y-2 overflow-y-auto empty:hidden">
+          {isOutdated && (
+            <StatusText tone="warning" role="status">
+              Bản nháp này soạn từ bản cũ của quiz nên không lưu được. Hãy chép phần cần giữ ra ngoài, rồi bấm "Hủy" và mở
+              lại quiz để sửa trên bản mới.
+            </StatusText>
+          )}
+          {!draft.isKept && (
+            <StatusText tone="warning" role="status">
+              Trình duyệt không giữ được bản nháp (bộ nhớ bị chặn hoặc đã đầy). Hãy lưu trước khi rời trang.
+            </StatusText>
+          )}
+          {isImportForgotten && hasPendingImport && (
+            <StatusText tone="danger" role="alert">
+              Chưa lưu: khung "Nhập từ Word, Excel" còn file chưa đưa vào bản nháp. Hãy đưa các câu vào bản nháp, hoặc bấm "Bỏ
+              file này".
+            </StatusText>
+          )}
+          {isIncomplete && (
+            <StatusText tone="danger" role="alert">
+              Đã lưu câu hỏi, nhưng bài đọc và giới hạn thời gian chưa được lưu vì máy chủ còn chạy bản cũ. Hãy giữ trang này
+              và bấm lưu lại sau ít phút.
+            </StatusText>
+          )}
+          {obstacles.length > 0 && (
+            <StatusText tone="danger" role="alert">
+              {problems.length > 0 && <p className="font-semibold">Chưa lưu: còn {problems.length} chỗ cần sửa.</p>}
+              <ul className="space-y-1">
+                {obstacles.map(({ item, field, message }, index) => {
+                  const name = nameOf(item);
+                  const canOpen = name !== null || item === 'settings';
+                  const text = name ? `${name}: ${message}` : message;
+                  return (
+                    <li key={index}>
+                      {canOpen ? (
+                        <button
+                          type="button"
+                          onClick={() => goTo(item!, field)}
+                          className="min-h-11 text-left underline underline-offset-2 focus-visible:-outline-offset-2 md:min-h-0"
+                        >
+                          {text}
+                        </button>
+                      ) : (
+                        text
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </StatusText>
+          )}
+        </div>
+      </header>
+
+      <SplitView
+        listLabel="Danh sách câu"
+        list={
+          <div ref={listRef}>
+            <QuizQuestionList
+              form={form}
+              selected={selected}
+              flagOf={(item) =>
+                obstacles.some((obstacle) => obstacle.item === item)
+                  ? 'problem'
+                  : reviewItems.some(({ key }) => key === item)
+                    ? 'review'
+                    : null
+              }
+              knowsPassages={knowsPassages}
+              isLocked={isPending}
+              language={language}
+              onSelect={select}
+              onAddQuestion={() => addQuestion()}
+              onAddPassage={addPassage}
+            />
+          </div>
+        }
+        contentLabel="Phần đang soạn"
+        contentKey={String(selected)}
+        isContentOpen={!isListShown}
+        content={
+          <div className="space-y-4 px-4 py-3 sm:px-6">
+            <Toolbar
+              canGoBack={order.indexOf(selected) > 0}
+              canGoOn={order.indexOf(selected) < order.length - 1}
+              canAdd={!isPending && form.questions.length < MAX_QUESTIONS}
+              onStep={step}
+              onAdd={() => addQuestion()}
+              onShowList={() => setIsListShown(true)}
+              onPreview={() => setIsPreviewing(true)}
+            />
+            <fieldset ref={editorRef} disabled={isPending} className="min-w-0">
+              {/* Never taken down: a file that waits in here would be lost. */}
+              <div hidden={selected !== 'settings'}>
+                <QuizSettings
+                  form={form}
+                  problems={problems.filter(({ item }) => item === 'settings')}
+                  knowsPassages={knowsPassages}
+                  onChange={(changes) => setForm((prev) => ({ ...prev, ...changes }))}
+                  onDelete={
+                    quiz
+                      ? () => {
+                          if (!window.confirm(DELETE_QUESTION)) return;
+                          save.reset();
+                          remove.mutate(undefined, { onSuccess: leave });
+                        }
+                      : undefined
+                  }
+                >
+                  {/* Closed, they are two buttons side by side. */}
+                  <div data-field="import" tabIndex={-1} className="flex flex-wrap gap-3 rounded-xl [&>section]:w-full">
+                    <QuizGeneratorPanel
+                      lessonId={lesson.id}
+                      existing={toQuestionInputs(written, null)}
+                      room={MAX_QUESTIONS - written.length}
+                      onGenerate={(questions) => addMany(questions.map((q) => toQuestionDraft(q, nextKey.current++)))}
+                    />
+                    <ExamImportPanel
+                      language={language}
+                      questionRoom={MAX_QUESTIONS - written.length}
+                      passageRoom={MAX_PASSAGES - form.passages.length}
+                      knowsPassages={knowsPassages}
+                      onPendingChange={setHasPendingImport}
+                      onImport={importExam}
+                    />
+                  </div>
+                  {(imported || reviewItems.length > 0) && (
+                    <ExamReview
+                      key={imported?.id}
+                      addedCount={imported?.addedCount ?? null}
+                      items={reviewItems}
+                      onOpen={goTo}
+                      onDismiss={(reason) =>
+                        setForm((prev) => ({ ...prev, issues: prev.issues.filter((issue) => issue.reason !== reason) }))
+                      }
+                    />
+                  )}
+                </QuizSettings>
+              </div>
+              {selected !== 'settings' && renderItem()}
+            </fieldset>
+          </div>
+        }
+        asideLabel="Xem trước"
+        isAsideOpen={isPreviewing}
+        aside={
+          <>
+            <div className="px-4 pt-3 sm:px-6 xl:hidden">
+              <Button variant="outline" className="h-11 md:h-9" onClick={() => setIsPreviewing(false)}>
+                <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Soạn tiếp
+              </Button>
+            </div>
+            <QuizItemPreview form={form} item={selected} language={language} />
+          </>
+        }
+      />
+    </>
+  );
+}
+
+/** Above the open item. It stays when another one opens, and so does the focus on its buttons. */
+function Toolbar({
+  canGoBack,
+  canGoOn,
+  canAdd,
+  onStep,
+  onAdd,
+  onShowList,
+  onPreview,
+}: {
+  canGoBack: boolean;
+  canGoOn: boolean;
+  canAdd: boolean;
+  onStep: (offset: 1 | -1) => void;
+  onAdd: () => void;
+  onShowList: () => void;
+  onPreview: () => void;
+}) {
+  const button = 'h-11 px-3 aria-disabled:opacity-50 md:h-9';
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" className={cn(button, 'md:hidden')} onClick={onShowList}>
+        <List aria-hidden="true" className="h-4 w-4" /> Danh sách câu
+      </Button>
+      <Button variant="outline" aria-label="Thêm câu" className={cn(button, 'md:hidden')} disabled={!canAdd} onClick={onAdd}>
+        <Plus aria-hidden="true" className="h-4 w-4" /> Câu
+      </Button>
+      {/* Not `disabled`: at the last one the keyboard would lose its place. */}
+      <Button variant="ghost" aria-label="Mục trước" aria-disabled={!canGoBack} className={cn(button, 'w-11 md:w-auto')} onClick={() => onStep(-1)}>
+        <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" /> <span className="hidden md:inline">Trước</span>
+      </Button>
+      <Button variant="ghost" aria-label="Mục sau" aria-disabled={!canGoOn} className={cn(button, 'w-11 md:w-auto')} onClick={() => onStep(1)}>
+        <span className="hidden md:inline">Sau</span> <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+      </Button>
+      <Button variant="outline" className={cn(button, 'xl:hidden')} onClick={onPreview}>
+        Xem trước
+      </Button>
+    </div>
+  );
+}
+
+/** Once the quiz is loaded: asks first when there is a draft from before. */
+function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
+  lesson: QuizLesson;
+  lessonLink: string;
+  quiz: ManageQuiz | null;
+  language: Language | undefined;
+  draftKey: string;
+  userId: string;
+}) {
+  const navigate = useNavigate();
+  const [server] = useState(() => ({ base: toQuizBase(quiz), content: toQuizForm(quiz) }));
+  const [start, setStart] = useState(server);
+  const [found, setFound] = useState(() => {
+    const draft = readQuizFormDraft(userId, lesson.id);
+    if (!draft || !isSameQuiz(draft.content, server.content)) return draft;
+    // It was saved after all, only the answer got lost.
+    removeDraft(draftKey);
+    return null;
+  });
+
+  if (!found) {
+    return (
+      <QuizForms
+        lesson={lesson}
+        lessonLink={lessonLink}
+        quiz={quiz}
+        language={language}
+        draftKey={draftKey}
+        start={start}
+        isOutdated={!isSameBase(start.base, server.base)}
+      />
+    );
+  }
+
+  const isOutdated = !isSameBase(found.base, server.base);
+  return (
+    <div className="p-4 sm:p-6">
+      <section aria-label="Bản nháp chưa lưu" className="max-w-xl space-y-3 rounded-xl border border-line bg-surface p-4">
+        <h1 className="break-words font-bold text-ink">Quiz: {lesson.title}</h1>
+        <p className="text-sm text-ink">
+          Quiz này có bản nháp chưa lưu trên máy này, soạn lúc {formatDateTime(new Date(found.savedAt).toISOString())}, gồm{' '}
+          {found.content.questions.length} câu.
+        </p>
+        {isOutdated && (
+          <StatusText tone="warning">
+            {quiz ? 'Quiz đã được sửa ở nơi khác' : 'Quiz đã bị xóa ở nơi khác'} sau khi bạn soạn nháp. Bạn mở bản nháp ra để
+            chép lại được, nhưng không lưu đè lên được.
+          </StatusText>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            autoFocus
+            className="h-11 md:h-9"
+            onClick={() => {
+              setStart(found);
+              setFound(null);
+            }}
+          >
+            {isOutdated ? 'Xem bản nháp' : 'Soạn tiếp'}
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11 md:h-9"
+            onClick={() => {
+              removeDraft(draftKey);
+              setFound(null);
+            }}
+          >
+            Bỏ
+          </Button>
+          <Button variant="ghost" className="h-11 md:h-9" onClick={() => navigate(lessonLink, { replace: true, state: FROM_QUIZ })}>
+            Để sau
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string }) {
+  const { user } = useAuth();
+  const { languages } = useManage();
+  // Of the moment the page was opened: from then on, who is logged in changes nothing here.
+  const [userId] = useState(() => user!.id);
+
+  const courseQuery = useQuery({
+    queryKey: ['manage-course-detail', courseId],
+    queryFn: () => apiClient.getManageCourseDetail(courseId),
+  });
+  const course = courseQuery.data;
+  const found = course?.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId);
+  // Stays when the lesson is deleted elsewhere: what was typed must not vanish with it.
+  const [lesson, setLesson] = useState(found);
+  if (found && !lesson) setLesson(found);
+
+  // A save that goes on from before this page was left. Its version is the one to start from.
+  const isSaving = useIsMutating({ mutationKey: changeKey(lessonId) }) > 0;
+  const [isReady, setIsReady] = useState(!isSaving);
+  if (!isReady && !isSaving) setIsReady(true);
+  // Loaded once per opening: a background reload must not replace what is being typed.
+  const quizQuery = useQuery({
+    queryKey: ['manage-quiz', lessonId],
+    queryFn: () => apiClient.getManageQuiz(lessonId),
+    enabled: isReady,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  const lessonLink = `/manage/courses/${courseId}?lesson=${lessonId}&tab=quiz`;
+  if (lesson && quizQuery.data !== undefined) {
+    return (
+      <QuizEditor
+        lesson={lesson}
+        lessonLink={lessonLink}
+        quiz={quizQuery.data}
+        language={languages.find((l) => l.code === course?.languageCode)}
+        draftKey={quizFormDraftKey(userId, lessonId)}
+        userId={userId}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-3 p-4 sm:p-6">
+      <Link to={lesson ? lessonLink : `/manage/courses/${courseId}`} replace className={buttonClass('ghost', 'lg', '-ml-3 px-3')}>
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {lesson ? 'Về bài học' : 'Về khóa học'}
+      </Link>
+      <h1 className="break-words text-xl font-bold text-ink">{lesson ? `Quiz: ${lesson.title}` : 'Quiz'}</h1>
+      {!isReady ? (
+        <p role="status" className="text-sm text-ink-muted">Đang đợi lần lưu trước xong...</p>
+      ) : !lesson ? (
+        course ? (
+          <StatusText tone="warning" role="status">Không tìm thấy bài học này trong khóa. Có thể đã bị xóa.</StatusText>
+        ) : (
+          <QueryStatus
+            query={courseQuery}
+            loading="Đang tải khóa học..."
+            fallback="Không tải được khóa học."
+            notFound="Không tìm thấy khóa học."
+          />
+        )
+      ) : (
+        <QueryStatus query={quizQuery} loading="Đang tải quiz..." fallback="Không tải được quiz." />
+      )}
+    </div>
+  );
+}
+
+/** Edits the whole quiz of one lesson, on a page of its own. */
+export function QuizEditorPage() {
+  const params = useParams();
+  const courseId = params.courseId!;
+  const lessonId = params.lessonId!;
+  return (
+    <div className="md:flex md:min-h-0 md:flex-1 md:flex-col">
+      <QuizLoader key={lessonId} courseId={courseId} lessonId={lessonId} />
+    </div>
+  );
+}

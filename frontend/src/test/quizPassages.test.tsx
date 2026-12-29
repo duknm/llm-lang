@@ -1,17 +1,15 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trình soạn quiz là một trang, mỗi lần mở một câu
 // 2026-12-29: trình soạn quiz cần router vì có hỏi trước khi rời trang
 // 2026-12-29: đánh dấu đáp án đúng trước khi lưu, vì giờ là bắt buộc
 // 2026-12-28: tạo file
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkedText } from '@/components/MarkedText';
-import { QuizEditor } from '@/components/QuizEditor';
 import { assignPassage, gatherPassages, groupByPassage, movePassage, moveQuestion } from '@/lib/quizPassages';
-import { fakeApi } from '@/test/fakeApi';
 import type { FakeRoute } from '@/test/fakeApi';
+import { closeApp, LESSON_URL, openQuizEditor, openRow, QUIZ_API, typedQuestion as question, where } from '@/test/quizEditor';
 import type { ManageQuiz, UpsertQuizInput } from '@/types/api';
 
 describe('MarkedText', () => {
@@ -87,19 +85,11 @@ describe('Order of questions and passages', () => {
 });
 
 describe('Quiz editor with passages', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  const question = (id: string, passageId?: string | null) => ({
-    id,
-    type: 'TypedAnswer' as const,
-    prompt: id,
-    audioText: null,
-    options: [],
-    answers: ['x'],
-    explanation: null,
-    wordText: null,
-    ...(passageId !== undefined && { passageId }),
+  afterEach(() => {
+    vi.restoreAllMocks();
+    closeApp();
   });
+
   const saved: ManageQuiz = {
     version: 3,
     passPercent: 80,
@@ -112,44 +102,34 @@ describe('Quiz editor with passages', () => {
   };
   const { passages: _, timeLimitMinutes: __, ...oldQuiz } = { ...saved, questions: [question('q-1')] };
 
-  async function openEditor(get: FakeRoute, put: FakeRoute = saved) {
-    const calls = fakeApi({ 'GET /api/manage/lessons/l-1/quiz': get, 'PUT /api/manage/lessons/l-1/quiz': put });
-    const onDone = vi.fn();
-    // It asks before leaving the page, so it needs a router.
-    const router = createMemoryRouter([
-      { path: '/', element: <QuizEditor lesson={{ id: 'l-1', title: 'Bài 1' }} language={undefined} onClose={vi.fn()} onDone={onDone} /> },
-    ]);
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    );
-    await screen.findByRole('button', { name: 'Lưu quiz' });
-    return { onDone, puts: () => calls.filter((c) => c.method === 'PUT').map((c) => c.body as UpsertQuizInput) };
-  }
+  const openEditor = (get: FakeRoute, put: FakeRoute = saved) => openQuizEditor(get, { [`PUT ${QUIZ_API}`]: put });
+  const isDone = async () => {
+    expect(await screen.findByText('Đã lưu quiz.')).toBeInTheDocument();
+    expect(where()).toBe(LESSON_URL);
+  };
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-  const type = (label: string, value: string, index = 0) =>
-    fireEvent.change(screen.getAllByLabelText(label)[index], { target: { value } });
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const sent = (input: UpsertQuizInput) => input.questions.map((q) => `${q.id ?? 'new'}:${q.passageIndex}`);
 
   it('sends back what it loaded', async () => {
     const editor = await openEditor(saved);
     click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalledWith('Đã lưu quiz.'));
+    await isDone();
     expect(editor.puts()[0]).toMatchObject({ version: 3, passPercent: 80, timeLimitMinutes: 60, passages: saved.passages });
     expect(sent(editor.puts()[0])).toEqual(['q-1:null', 'q-2:0', 'q-3:0', 'q-4:1']);
   });
 
   it('moves passages and questions, and removes the limit', async () => {
     const editor = await openEditor(saved);
+    openRow('Bài đọc 2');
     click('Đưa bài đọc 2 và các câu của nó lên');
     // Now q-1, q-4, q-2, q-3.
-    fireEvent.change(screen.getAllByLabelText('Thuộc bài đọc')[0], {
-      target: { value: screen.getAllByRole('option', { name: 'Bài đọc 1' })[0].getAttribute('value') },
-    });
+    openRow('Câu 1');
+    type('Thuộc bài đọc', screen.getByRole('option', { name: 'Bài đọc 1' }).getAttribute('value')!);
+    openRow('Thông tin chung');
     type('Giới hạn thời gian (phút)', '');
     click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalled());
+    await isDone();
     const [input] = editor.puts();
     expect(input.passages!.map((p) => p.id)).toEqual(['p-2', 'p-1']);
     expect(sent(input)).toEqual(['q-4:0', 'q-1:0', 'q-2:1', 'q-3:1']);
@@ -163,11 +143,11 @@ describe('Quiz editor with passages', () => {
     );
     click('Thêm bài đọc');
     expect(screen.getByText('Chưa có câu hỏi nào, cần ít nhất một câu.')).toBeInTheDocument();
-    type('Nội dung bài đọc', 'New [u]text', 2);
+    type('Nội dung bài đọc', 'New [u]text');
     // Without its pair, as the learner would see it.
     expect(screen.getByText('Người học thấy:').parentElement).toHaveTextContent('New [u]text');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Thêm câu vào bài đọc này' })[2]);
-    type('Câu hỏi', 'Added', 4);
+    click('Thêm câu vào bài đọc này');
+    type('Câu hỏi', 'Added');
     type('Câu 5: lựa chọn 1', 'a');
     type('Câu 5: lựa chọn 2', 'b');
     fireEvent.click(screen.getByLabelText('Câu 5: lựa chọn 1 là đáp án đúng'));
@@ -181,21 +161,23 @@ describe('Quiz editor with passages', () => {
   it('asks before deleting a passage, and keeps its questions', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     const editor = await openEditor(saved);
+    openRow('Bài đọc 1');
     click('Xóa bài đọc 1');
     expect(confirm).toHaveBeenCalledWith('Xóa bài đọc này? Các câu hỏi của nó (câu 2 đến 3) vẫn được giữ.');
     expect(screen.getByDisplayValue('Text 1')).toBeInTheDocument();
     click('Xóa bài đọc 1');
     click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalled());
+    await isDone();
     expect(sent(editor.puts()[0])).toEqual(['q-1:null', 'q-2:null', 'q-3:null', 'q-4:0']);
   });
 
   it('offers and sends nothing new for a quiz of an older API', async () => {
     const editor = await openEditor(oldQuiz, oldQuiz);
     expect(screen.queryByRole('button', { name: 'Thêm bài đọc' })).not.toBeInTheDocument();
+    openRow('Thông tin chung');
     expect(screen.queryByLabelText('Giới hạn thời gian (phút)')).not.toBeInTheDocument();
     click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalled());
+    await isDone();
     expect(Object.keys(editor.puts()[0])).toEqual(['version', 'passPercent', 'questions']);
     expect(editor.puts()[0].questions[0]).not.toHaveProperty('passageIndex');
   });
@@ -203,17 +185,19 @@ describe('Quiz editor with passages', () => {
   it('does not close when an older API created the quiz without its limit, and can save again', async () => {
     const answers: FakeRoute[] = [{ ...oldQuiz, version: 1 }, saved];
     const editor = await openEditor(null, () => answers.shift());
+    openRow('Câu 1');
     type('Câu hỏi', 'New');
     type('Câu 1: lựa chọn 1', 'a');
     type('Câu 1: lựa chọn 2', 'b');
     fireEvent.click(screen.getByLabelText('Câu 1: lựa chọn 1 là đáp án đúng'));
+    openRow('Thông tin chung');
     type('Giới hạn thời gian (phút)', '60');
     click('Lưu quiz');
     expect(await screen.findByText(/bài đọc và giới hạn thời gian chưa được lưu/)).toBeInTheDocument();
-    expect(editor.onDone).not.toHaveBeenCalled();
+    expect(where()).not.toBe(LESSON_URL);
 
     click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalled());
+    await isDone();
     expect(editor.puts().map((p) => [p.version, p.questions[0].id, p.timeLimitMinutes])).toEqual([
       [null, undefined, 60],
       [1, 'q-1', 60],

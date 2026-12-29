@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang soạn quiz có đường dẫn riêng trong khu Quản lý
 // 2026-12-29: khu Quản lý có nhiều đường dẫn (khóa, học viên, cài đặt); link /progress cũ chuyển sang /learners
 // 2026-12-28: thêm route /lessons/:id/quiz, không có khung chung
 // 2026-12-28: chuyển sang createBrowserRouter để nhớ vị trí cuộn; thêm màn báo lỗi khi một trang hỏng
@@ -28,7 +29,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, ConnectionError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { AppLayout, SPLIT_PAGE } from '@/components/layout/AppLayout';
+import { AppLayout, EDITOR_PAGE, SPLIT_PAGE } from '@/components/layout/AppLayout';
 import { SlowRequestNotice } from '@/components/SlowRequestNotice';
 import { SessionErrorNotice } from '@/components/SessionErrorNotice';
 import { Cat } from '@/components/Cat';
@@ -46,6 +47,7 @@ import { ManageArea } from '@/pages/manage/ManageArea';
 import { ManageCourseLayout } from '@/pages/manage/ManageCourseLayout';
 import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
 import { ManageHome } from '@/pages/manage/ManageHome';
+import { QuizEditorPage } from '@/pages/manage/QuizEditorPage';
 import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
@@ -181,10 +183,11 @@ const routes = createRoutesFromElements(
         <Route index element={<ManageHome />} />
         <Route path="courses" element={<ManageCoursesPage />} />
         <Route path="courses/:courseId/progress" element={<OldProgressLink />} />
+        <Route path="courses/:courseId/lessons/:lessonId/quiz" element={<QuizEditorPage />} handle={EDITOR_PAGE} />
         <Route path="courses/:courseId" element={<ManageCourseLayout />}>
           <Route index element={<CourseContentPage />} handle={SPLIT_PAGE} />
           <Route path="learners" element={<ClassProgressPage />} />
-          <Route path="learners/:userId" element={<LearnerProgressPage />} />
+          <Route path="learners/:userId" element={<LearnerProgressPage />} handle={SPLIT_PAGE} />
           <Route path="settings" element={<CourseSettingsPage />} />
         </Route>
       </Route>

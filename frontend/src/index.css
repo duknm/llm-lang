@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-29: thêm --page-bar-height cho đầu trang dính của trang soạn quiz
    2026-12-29: thêm --header-height, đo thay cho số viết cứng
    2026-12-28: ẩn con mắt có sẵn của Edge trong ô mật khẩu
    2026-12-28: thêm --bottom-bar-height; chừa lề hai bên cho máy có tai thỏ khi xoay ngang
@@ -17,6 +18,8 @@
     --notice-height: 0px;
     /* Height of the header at the top of the page. 0 where the menu is a column on the left. */
     --header-height: 0px;
+    /* Height of a bar of the page itself that stays below that header. */
+    --page-bar-height: 0px;
     /* Height of the BottomBar on the page, if any. */
     --bottom-bar-height: 0px;
     /* Scrollbars, select lists and other parts drawn by the browser. */
@@ -43,7 +46,7 @@
 
   /* Tab and Shift+Tab stop clear of the sticky header and the bottom bar or window edge, with room for the ring. */
   html {
-    scroll-padding: calc(0.5rem + var(--header-height) + var(--notice-height)) 0 calc(0.5rem + var(--bottom-bar-height));
+    scroll-padding: calc(0.5rem + var(--header-height) + var(--notice-height) + var(--page-bar-height)) 0 calc(0.5rem + var(--bottom-bar-height));
   }
 
   /* The page covers the whole screen (viewport-fit=cover): keep it clear of a notch when the phone lies on its side. */

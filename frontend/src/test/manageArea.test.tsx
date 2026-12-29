@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: soạn quiz là một trang: rời thì hỏi, bản nháp được giữ
 // 2026-12-29: thêm ca từ màn thêm bài về chương, lời báo cũ, nháp giữ bản gốc, mục lục cuộn tới mục đang mở, chương và xuất bản chạy đúng
 // 2026-12-29: tạo file, đường dẫn của khu Quản lý, mục lục, hỏi trước khi rời màn đang soạn, bản nháp bài giảng
 
@@ -322,24 +323,25 @@ describe('The list of a course', () => {
     await follow('Quiz');
     expect(await screen.findByText('(đáp án đúng)')).toBeInTheDocument();
     expect(screen.getByText('đúng').closest('li')).toHaveTextContent('(đáp án đúng)');
-    expect(button('Sửa quiz')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sửa quiz' })).toBeInTheDocument();
   });
 
-  it('the quiz editor loads the quiz itself, and keeps that version whatever the preview loads later', async () => {
+  it('the quiz editor loads the quiz itself, and keeps that version whatever is loaded later', async () => {
     let version = 1;
     const { sent, routes } = openApp(`${COURSE}?lesson=l-1&tab=quiz`, { 'GET /api/manage/lessons/l-1/quiz': () => quiz(version) });
     routes['PUT /api/manage/lessons/l-1/quiz'] = () => quiz(4);
     await screen.findByText('(đáp án đúng)');
     version = 2;
-    await press('Sửa quiz');
+    await follow('Sửa quiz');
     const save = await screen.findByRole('button', { name: 'Lưu quiz' });
     version = 3;
-    const loads = sent('GET /api/manage/lessons/l-1/quiz').length;
+    const loads = sent('GET /api/manage/courses/c-1').length;
     const later = Date.now() + 3_600_000;
     vi.spyOn(Date, 'now').mockReturnValue(later);
     act(() => void window.dispatchEvent(new Event('visibilitychange')));
-    await waitFor(() => expect(sent('GET /api/manage/lessons/l-1/quiz').length).toBeGreaterThan(loads));
+    await waitFor(() => expect(sent('GET /api/manage/courses/c-1').length).toBeGreaterThan(loads));
     await settle();
+    expect(sent('GET /api/manage/lessons/l-1/quiz')).toHaveLength(2);
     fireEvent.click(save);
     await waitFor(() => expect(sent('PUT /api/manage/lessons/l-1/quiz')).toHaveLength(1));
     expect(sent('PUT /api/manage/lessons/l-1/quiz')[0].body).toMatchObject({ version: 2 });
@@ -483,7 +485,6 @@ describe('Leaving a lesson that is being edited', () => {
   it.each([
     ['the course form', `${COURSE}/settings`, null, 'Tên khóa học', 'Học viên'],
     ['the words', `${COURSE}?lesson=l-1&tab=words`, 'Sửa từ vựng', 'Dòng 1: Nghĩa', 'Học viên'],
-    ['the quiz', `${COURSE}?lesson=l-1&tab=quiz`, 'Sửa quiz', 'Câu hỏi', 'Học viên'],
   ])('%s: says that the changes will be lost', async (_, path, open, field, way) => {
     openApp(path);
     if (open) await press(open);

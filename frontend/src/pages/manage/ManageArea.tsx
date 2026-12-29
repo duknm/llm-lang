@@ -20,6 +20,9 @@ export const CARDS_LOST = ' Nếu người học đã thêm từ trong đó vào
  */
 export const KEEP_FEEDBACK = { keepsFeedback: true };
 
+/** State for the `navigate` from the quiz editor to its lesson: the focus goes to the button that opened the editor. */
+export const FROM_QUIZ = { isFromQuiz: true };
+
 export interface Feedback {
   text: string;
   isError: boolean;

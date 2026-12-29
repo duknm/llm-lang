@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: danh sách người học thành bảng (điện thoại: mỗi người một khối), thêm dòng tóm tắt; cách sắp xếp chuyển sang lib/learners
 // 2026-12-29: thành tab Học viên của khóa: tên khóa và lối về nằm ở đầu trang chung
 // 2026-12-28: đổi cách sắp xếp không làm trang nhảy lên đầu
 // 2026-12-25: xóa người học gặp lỗi mà dòng đó đã biến mất thì đưa focus về tiêu đề danh sách
@@ -19,81 +20,85 @@ import { StatusText } from '@/components/StatusText';
 import { WeakItemText } from '@/components/WeakItemText';
 import { Button, Card, ProgressBar, Select } from '@/components/ui/primitives';
 import { refreshCourseData } from '@/lib/courseCache';
+import { LEARNER_SORTS, countActivity, learnerSearch, sortLearners, toLearnerSort, weakLabel } from '@/lib/learners';
 import { formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
 import type { CourseLearnerProgress } from '@/types/api';
 
-const weakCount = (learner: CourseLearnerProgress) => learner.weakWordCount + learner.weakQuestionCount;
-/** Someone who never started counts as away the longest. */
-const lastActive = (learner: CourseLearnerProgress) => (learner.lastActivityAt ? Date.parse(learner.lastActivityAt) : 0);
-
-const SORTS: Record<string, { label: string; compare: (a: CourseLearnerProgress, b: CourseLearnerProgress) => number }> = {
-  idle: { label: 'Lâu không học nhất', compare: (a, b) => lastActive(a) - lastActive(b) },
-  weak: { label: 'Còn yếu nhiều nhất', compare: (a, b) => weakCount(b) - weakCount(a) },
-  progress: { label: 'Tiến độ thấp nhất', compare: (a, b) => a.progressPercent - b.progressPercent },
-  name: { label: 'Tên', compare: (a, b) => a.displayName.localeCompare(b.displayName, 'vi') },
-};
-const DEFAULT_SORT = 'idle';
-
-function weakLabel(learner: CourseLearnerProgress): string {
-  const parts = [
-    learner.weakWordCount > 0 && `${learner.weakWordCount} từ`,
-    learner.weakQuestionCount > 0 && `${learner.weakQuestionCount} câu hỏi`,
-  ].filter(Boolean);
-  return parts.length > 0 ? `Còn yếu: ${parts.join(', ')}` : 'Không có mục còn yếu';
-}
+// Below `md` every row is a block of its own. Changing `display` takes the meaning of a table away, so the roles say it.
+const cellClass = 'block py-0.5 md:table-cell md:px-3 md:py-2.5 md:align-middle';
+/** Stands for the column heading, which a phone does not show. */
+const cellLabel = 'text-ink-muted md:hidden';
 
 function LearnerRow({
   courseId,
   learner,
+  sort,
   onRemove,
   isRemoveDisabled,
 }: {
   courseId: string;
   learner: CourseLearnerProgress;
+  sort: string;
   /** Missing for a public course: there anyone can enroll again. */
   onRemove?: (button: HTMLButtonElement) => void;
   isRemoveDisabled: boolean;
 }) {
+  const weak = weakLabel(learner);
   return (
-    <li className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-      <div className="min-w-0 space-y-0.5">
+    <tr role="row" className="block border-b border-line py-3 text-ink-soft md:table-row md:py-0 md:hover:bg-raised">
+      <th role="rowheader" scope="row" className={`${cellClass} text-left font-normal`}>
         <Link
-          to={`/manage/courses/${courseId}/learners/${learner.userId}`}
-          className="inline-block max-w-full py-1 font-semibold text-accent-text underline-offset-2 hover:underline break-words rounded"
+          to={`/manage/courses/${courseId}/learners/${learner.userId}${learnerSearch(sort)}`}
+          className="inline-flex min-h-11 max-w-full items-center rounded font-semibold text-accent-text underline-offset-2 hover:underline md:min-h-0"
         >
-          {learner.displayName}
+          <span className="min-w-0 break-words">{learner.displayName}</span>
         </Link>
-        <p className="text-xs text-ink-muted break-all">{learner.email}</p>
-        <p className="text-ink-soft">
-          {learner.lastActivityAt ? `Học gần nhất: ${formatDateTime(learner.lastActivityAt)}` : 'Chưa học'}
-        </p>
-        <p className="text-ink-soft">{weakLabel(learner)}</p>
-      </div>
-      <div className="w-full sm:w-44 shrink-0 space-y-1 text-xs">
-        <div className="flex justify-between">
-          <span className="text-ink-muted">
+        <span className="block break-all text-xs text-ink-muted">{learner.email}</span>
+      </th>
+      <td role="cell" className={cellClass}>
+        <div className="flex max-w-sm items-center gap-3 tabular-nums">
+          <ProgressBar value={learner.progressPercent} className="flex-1" />
+          <span className="w-10 shrink-0 text-right font-semibold text-ink">{learner.progressPercent}%</span>{' '}
+          <span className="shrink-0 text-xs text-ink-muted">
             {learner.completedLessons}/{learner.totalLessons} bài
           </span>
-          <span className="font-bold text-accent-text">{learner.progressPercent}%</span>
         </div>
-        <ProgressBar value={learner.progressPercent} />
-        {onRemove && (
-          <div className="-ml-3 sm:-mr-3 sm:ml-0 sm:text-right">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`Xóa ${learner.displayName} khỏi lớp`}
-              className="text-danger hover:text-danger"
-              disabled={isRemoveDisabled}
-              onClick={(e) => onRemove(e.currentTarget)}
-            >
-              <UserMinus className="h-3.5 w-3.5" aria-hidden="true" /> Xóa khỏi lớp
-            </Button>
-          </div>
+      </td>
+      <td role="cell" className={cellClass}>
+        {learner.lastActivityAt ? (
+          <>
+            <span className={cellLabel}>Học gần nhất: </span>
+            {formatDateTime(learner.lastActivityAt)}
+          </>
+        ) : (
+          'Chưa học'
         )}
-      </div>
-    </li>
+      </td>
+      <td role="cell" className={cellClass}>
+        {weak ? (
+          <>
+            <span className={cellLabel}>Còn yếu: </span>
+            {weak}
+          </>
+        ) : (
+          <span className="text-ink-muted">Không có mục còn yếu</span>
+        )}
+      </td>
+      {onRemove && (
+        <td role="cell" className={`${cellClass} md:text-right`}>
+          <Button
+            variant="ghost"
+            aria-label={`Xóa ${learner.displayName} khỏi lớp`}
+            className="-ml-3 h-11 px-3 text-danger hover:text-danger md:ml-0 md:h-9"
+            disabled={isRemoveDisabled}
+            onClick={(e) => onRemove(e.currentTarget)}
+          >
+            <UserMinus className="h-4 w-4" aria-hidden="true" /> Xóa khỏi lớp
+          </Button>
+        </td>
+      )}
+    </tr>
   );
 }
 
@@ -102,8 +107,7 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pressedRef = useRef<HTMLButtonElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get('sort') ?? DEFAULT_SORT;
-  const sort = Object.keys(SORTS).includes(requested) ? requested : DEFAULT_SORT;
+  const sort = toLearnerSort(searchParams.get('sort'));
   const query = useQuery({
     queryKey: ['manage-course-learners', courseId],
     queryFn: () => apiClient.getCourseLearners(courseId),
@@ -124,11 +128,14 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
   const confirmRemoval = (learner: CourseLearnerProgress, button: HTMLButtonElement) => {
     const question =
       `Xóa ${learner.displayName} khỏi lớp? Tiến độ, kết quả quiz và thẻ ôn của người này vẫn được giữ.\n\n` +
-      'Nếu còn mã mời thì người đó vào lại được. Muốn chặn, hãy đổi mã mời ở trang Quản lý.';
+      'Nếu còn mã mời thì người đó vào lại được. Muốn chặn, hãy đổi mã mời ở tab Cài đặt.';
     if (!window.confirm(question)) return;
     pressedRef.current = button;
     removal.mutate(learner);
   };
+
+  const isCut = Boolean(data && data.total > data.learners.length);
+  const activity = countActivity(data?.learners ?? [], Date.now());
 
   return (
     <section aria-labelledby="learners-heading" className="space-y-3">
@@ -140,10 +147,11 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
           <label className="flex items-center gap-2 text-sm text-ink-soft">
             <span className="shrink-0">Sắp xếp</span>
             <Select
+              className="h-11 md:h-9"
               value={sort}
               onChange={(e) => setSearchParams({ sort: e.target.value }, { replace: true, preventScrollReset: true })}
             >
-              {Object.entries(SORTS).map(([key, { label }]) => (
+              {Object.entries(LEARNER_SORTS).map(([key, { label }]) => (
                 <option key={key} value={key}>
                   {label}
                 </option>
@@ -168,7 +176,7 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
           {getUserErrorMessage(removal.error, 'Không thể xóa người học khỏi lớp.')}
         </StatusText>
       )}
-      {data && data.total > data.learners.length && (
+      {data && isCut && (
         <StatusText tone="warning">
           Đang hiện {data.learners.length}/{data.total} người, theo thứ tự ghi danh. Vì danh sách bị cắt, mọi cách sắp xếp,
           kể cả "Lâu không học nhất", chỉ đúng trong phần đang hiện.
@@ -178,19 +186,42 @@ function LearnerList({ courseId, isPrivate }: { courseId: string; isPrivate: boo
         (data.learners.length === 0 ? (
           <EmptyCard pose="sleepy">Chưa có người học nào đăng ký khóa học này.</EmptyCard>
         ) : (
-          <Card>
-            <ul className="divide-y divide-line">
-              {[...data.learners].sort(SORTS[sort].compare).map((learner) => (
-                <LearnerRow
-                  key={learner.userId}
-                  courseId={courseId}
-                  learner={learner}
-                  onRemove={isPrivate ? (button) => confirmRemoval(learner, button) : undefined}
-                  isRemoveDisabled={removal.isPending}
-                />
-              ))}
-            </ul>
-          </Card>
+          <>
+            <p className="text-sm text-ink-soft">
+              Học trong 7 ngày qua: <strong className="text-ink">{activity.active}</strong> · Nghỉ hơn 7 ngày:{' '}
+              <strong className="text-ink">{activity.away}</strong> · Chưa học:{' '}
+              <strong className="text-ink">{activity.notStarted}</strong>
+              {isCut && ' (trong phần đang hiện)'}
+            </p>
+            <table role="table" aria-labelledby="learners-heading" className="block w-full border-t border-line text-sm md:table">
+              <thead role="rowgroup" className="hidden text-left text-xs text-ink-muted md:table-header-group">
+                <tr role="row" className="border-b border-line">
+                  {['Người học', 'Tiến độ', 'Học gần nhất', 'Còn yếu'].map((label) => (
+                    <th key={label} role="columnheader" scope="col" className="px-3 py-2 font-semibold">
+                      {label}
+                    </th>
+                  ))}
+                  {isPrivate && (
+                    <th role="columnheader" scope="col" className="px-3 py-2">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody role="rowgroup" className="block md:table-row-group">
+                {sortLearners(data.learners, sort).map((learner) => (
+                  <LearnerRow
+                    key={learner.userId}
+                    courseId={courseId}
+                    learner={learner}
+                    sort={sort}
+                    onRemove={isPrivate ? (button) => confirmRemoval(learner, button) : undefined}
+                    isRemoveDisabled={removal.isPending}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </>
         ))}
     </section>
   );
@@ -257,7 +288,7 @@ function WeakWords({ courseId }: { courseId: string }) {
 export function ClassProgressPage() {
   const { course } = useManagedCourse();
   return (
-    <div className="w-full max-w-4xl px-4 sm:px-6 py-6 space-y-8">
+    <div className="w-full max-w-6xl px-4 sm:px-6 py-6 space-y-8">
       <LearnerList courseId={course.id} isPrivate={course.visibility === 'Private'} />
       <WeakWords courseId={course.id} />
     </div>

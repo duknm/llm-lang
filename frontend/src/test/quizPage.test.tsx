@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: kết quả là lưới số câu và cửa sổ một câu; Trước, Sau đi theo bộ lọc
 // 2026-12-28: thêm ca tab khác đang nộp một bài trống
 // 2026-12-28: thêm ca nộp sát giờ rồi rời trang, hai lượt liên tiếp trên một khung quiz, báo lỗi nộp, một hộp thoại mỗi lúc, bấm đúp nút thoát
 // 2026-12-28: tạo file, màn làm quiz từng câu, bảng câu hỏi, hỏi trước khi rời, kết quả, khung quiz trong bài học
@@ -296,8 +297,10 @@ describe('Leaving the quiz', () => {
     const opener = button(/^Đã làm/);
     await actor.click(opener);
     await back();
-    await leaveDialog();
+    const dialog = await leaveDialog();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // It is on the screen a moment before it takes the focus.
+    await waitFor(() => expect(dialog).toHaveFocus());
     const stops: (string | null)[] = [];
     for (let i = 0; i < 3; i++) {
       await actor.tab();
@@ -439,38 +442,38 @@ describe('Result', () => {
     await screen.findByText(/Đúng \d\/3 câu/);
     return page;
   };
-  const shown = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  /** The numbers that can be opened. */
+  const shown = () =>
+    screen.getAllByRole('button', { name: /^Câu \d+, / }).map((cell) => cell.getAttribute('aria-label'));
+  const opened = () => within(screen.getByRole('dialog'));
 
   it('filters by wrong and blank, with counts that match the numbers', async () => {
     await openResult();
-    expect(screen.getByRole('button', { name: 'Câu 1, đúng' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Câu 2, bỏ trống' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Câu 3, sai' })).toBeInTheDocument();
-    expect(shown()).toEqual(['Câu 1', 'Câu 2', 'Câu 3']);
-    click('Câu sai (1)');
-    expect(shown()).toEqual(['Câu 3']);
+    expect(shown()).toEqual(['Câu 1, đúng', 'Câu 2, bỏ trống', 'Câu 3, sai']);
+    click('Sai (1)');
+    expect(shown()).toEqual(['Câu 3, sai']);
     click('Bỏ trống (1)');
-    expect(shown()).toEqual(['Câu 2']);
+    expect(shown()).toEqual(['Câu 2, bỏ trống']);
     expect(button('Bỏ trống (1)')).toHaveAttribute('aria-pressed', 'true');
-
-    // A number that the filter hides.
-    click('Câu 1, đúng');
-    expect(shown()).toEqual(['Câu 1', 'Câu 2', 'Câu 3']);
-    expect(button('Tất cả (3)')).toHaveAttribute('aria-pressed', 'true');
-    expect(document.activeElement).toHaveTextContent('Prompt q-1');
+    click('Đúng (1)');
+    expect(shown()).toEqual(['Câu 1, đúng']);
+    click('Tất cả (3)');
+    expect(shown()).toHaveLength(3);
   });
 
   it('shows the options, the own and the right answer, the explanation and the passage', async () => {
     await openResult();
-    const item = (n: number) => within(screen.getByRole('heading', { name: `Câu ${n}` }).closest('li')!);
-    expect(item(1).getByText('a')).toBeInTheDocument();
-    expect(item(2).getByText('b / bb')).toBeInTheDocument();
-    expect(item(2).getByText('Because')).toBeInTheDocument();
-    expect(item(3).getAllByRole('listitem').map((li) => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+    click('Câu 1, đúng');
+    expect(opened().getByText('a')).toBeInTheDocument();
+    expect(opened().queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
+    fireEvent.click(opened().getByRole('button', { name: 'Sau' }));
+    expect(opened().getByText('b / bb')).toBeInTheDocument();
+    expect(opened().getByText('Because')).toBeInTheDocument();
+    fireEvent.click(opened().getByRole('button', { name: 'Sau' }));
+    expect(opened().getAllByRole('listitem').map((li) => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
       'A. one Bạn chọn', 'B. two Đáp án đúng', 'C. three',
     ]);
-    expect(item(3).getByText('Xem bài đọc').closest('details')).toHaveTextContent('The passage');
-    expect(item(1).queryByText('Xem bài đọc')).not.toBeInTheDocument();
+    expect(opened().getByRole('region', { name: 'Bài đọc' })).toHaveTextContent('The passage');
     expect(screen.queryByRole('button', { name: 'Bài tiếp theo' })).not.toBeInTheDocument();
   });
 

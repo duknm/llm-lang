@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: dùng scrollIntoPane chung với danh sách câu của quiz
 // 2026-12-29: bấm tên chương khi đang thêm bài thì về chương; mục đang mở luôn nằm trong tầm nhìn
 // 2026-12-29: tạo file, mục lục gập theo chương của tab Nội dung
 
@@ -7,6 +8,7 @@ import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, FileUp, FolderPlus } from 'lucide-react';
 import { Button, Input } from '@/components/ui/primitives';
+import { scrollIntoPane } from '@/lib/scrollPane';
 import { cn, searchText } from '@/lib/utils';
 import type { ChapterWithLessons } from '@/types/api';
 
@@ -23,8 +25,6 @@ function filterChapters(chapters: ChapterWithLessons[], text: string): ChapterWi
 
 // The margin keeps a focused row clear of the search box, which stays in place above.
 const rowClass = 'md:scroll-mt-28 flex min-h-11 min-w-0 items-center rounded-lg text-sm focus-visible:-outline-offset-2 md:min-h-9';
-/** Between a row that was scrolled to and the edge, in pixels. */
-const ROW_GAP = 8;
 const openClass = 'bg-accent-soft font-semibold text-accent-text';
 
 export function CourseTree({
@@ -70,15 +70,7 @@ export function CourseTree({
   // After every render: the row may only be there once its chapter is unfolded, or the course is loaded again.
   useEffect(() => {
     const row = isScrollWanted.current && listRef.current?.querySelector('[aria-current]');
-    const pane = row && row.closest('section');
-    if (!pane) return;
-    isScrollWanted.current = false;
-    // Not scrollIntoView, which may move the page too. On a phone the pane does not scroll, so this does nothing.
-    const { top, bottom } = row.getBoundingClientRect();
-    const above = searchRef.current!.getBoundingClientRect().bottom + ROW_GAP - top;
-    const below = bottom + ROW_GAP - pane.getBoundingClientRect().bottom;
-    if (above > 0) pane.scrollTop -= above;
-    else if (below > 0) pane.scrollTop += below;
+    if (row && scrollIntoPane(row, searchRef.current!)) isScrollWanted.current = false;
   });
 
   const isSearching = search.trim() !== '';

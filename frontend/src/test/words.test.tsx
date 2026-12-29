@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trình soạn quiz là một trang, ca khóa khi đang lưu của nó chuyển sang quizEditorPage.test.tsx
 // 2026-12-29: mở cửa sổ từ vựng và quiz từ các tab của bài
 // 2026-12-29: không đổi được trang tính khi đang đọc file khác
 // 2026-12-29: nhập từ Excel
@@ -20,6 +21,7 @@ import { setStoredToken } from '@/api/client';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { matchSavedWords } from '@/lib/lessonWords';
 import { fakeApi } from '@/test/fakeApi';
+import { closeApp, openRow, prompts } from '@/test/quizEditor';
 import { raw, xlsx } from '@/test/xlsx';
 import type { CourseDetail, LessonWord, ManageLessonWord, ManageLessonWords, UpsertQuizInput } from '@/types/api';
 
@@ -73,8 +75,7 @@ const lessonDetail = {
   quiz: { questionCount: 1, passPercent: 80, bestScorePercent: null },
 };
 
-/** Opens a lesson in the management area and edits one of its parts. */
-async function openEditor(part: 'words' | 'quiz', routes: Record<string, unknown>) {
+async function openManaged(url: string, routes: Record<string, unknown>) {
   setStoredToken('jwt');
   const calls = fakeApi({
     'GET /api/auth/me': { id: 'u-1', email: 'user@example.test', displayName: 'Moi', role: 'Author', createdAt: '2026-01-01T00:00:00Z' },
@@ -84,11 +85,20 @@ async function openEditor(part: 'words' | 'quiz', routes: Record<string, unknown
     'GET /api/lessons/l-1': lessonDetail,
     ...routes,
   });
-  window.history.pushState({}, '', `/manage/courses/c-words?lesson=l-1&tab=${part}`);
+  window.history.pushState({}, '', url);
   render(<App />);
-  const actor = userEvent.setup();
-  await actor.click(await screen.findByRole('button', { name: part === 'words' ? 'Sửa từ vựng' : 'Sửa quiz' }));
-  return { actor, calls, dialog: within(await screen.findByRole('dialog', { name: part === 'words' ? 'Từ vựng: Bài 1' : 'Quiz: Bài 1' })) };
+  return { actor: userEvent.setup(), calls };
+}
+async function openWords(routes: Record<string, unknown>) {
+  const app = await openManaged('/manage/courses/c-words?lesson=l-1&tab=words', routes);
+  await app.actor.click(await screen.findByRole('button', { name: 'Sửa từ vựng' }));
+  return { ...app, dialog: within(await screen.findByRole('dialog', { name: 'Từ vựng: Bài 1' })) };
+}
+/** Of a lesson without a quiz. */
+async function openNewQuiz(routes: Record<string, unknown>) {
+  const app = await openManaged('/manage/courses/c-words/lessons/l-1/quiz', routes);
+  await app.actor.click(await screen.findByRole('button', { name: 'Tạo câu hỏi từ danh sách từ' }));
+  return app;
 }
 
 const putBodies = (calls: { method: string; body: unknown }[]) => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
@@ -102,7 +112,7 @@ afterEach(() => {
 describe('Lesson words editor', () => {
   const saved: ManageLessonWords = { version: 4, words: [word('你好', 'nǐ hǎo', 'xin chào')] };
   const open = (routes: Record<string, unknown> = {}) =>
-    openEditor('words', { 'GET /api/manage/lessons/l-1/words': saved, ...routes });
+    openWords({ 'GET /api/manage/lessons/l-1/words': saved, ...routes });
 
   it('imports a CSV file into the table, and keeps the draft when saving conflicts', async () => {
     const answers = [conflict(), { version: 5, words: [] }];
@@ -201,7 +211,7 @@ describe('Ids of saved words', () => {
     { id: 'w-3', ...word('再见', 'zàijiàn', 'tạm biệt') },
   ];
   const open = (words = saved) =>
-    openEditor('words', {
+    openWords({
       'GET /api/manage/lessons/l-1/words': { version: 4, words },
       'PUT /api/manage/lessons/l-1/words': { version: 5, words: [] },
     });
@@ -307,7 +317,7 @@ describe('Ids of saved words', () => {
 
 describe('Quick import of words', () => {
   const open = (routes: Record<string, unknown> = {}) =>
-    openEditor('words', { 'GET /api/manage/lessons/l-1/words': { version: 0, words: [] }, ...routes });
+    openWords({ 'GET /api/manage/lessons/l-1/words': { version: 0, words: [] }, ...routes });
   type Dialog = Awaited<ReturnType<typeof open>>['dialog'];
   const paste = async (dialog: Dialog, value: string) =>
     fireEvent.change(await dialog.findByLabelText(/Hoặc dán từ Excel/), { target: { value } });
@@ -394,7 +404,7 @@ describe('Quick import of words', () => {
 describe('Words from an Excel file', () => {
   const saved: ManageLessonWords = { version: 0, words: [] };
   const open = (routes: Record<string, unknown> = {}) =>
-    openEditor('words', { 'GET /api/manage/lessons/l-1/words': saved, ...routes });
+    openWords({ 'GET /api/manage/lessons/l-1/words': saved, ...routes });
   type Dialog = Awaited<ReturnType<typeof open>>['dialog'];
   const input = (dialog: Dialog) => dialog.findByLabelText(/hoặc Excel/);
   const pasteBox = (dialog: Dialog) => dialog.queryByLabelText(/Hoặc dán từ Excel/);
@@ -512,29 +522,21 @@ describe('Words from an Excel file', () => {
 });
 
 describe('While something is being saved', () => {
-  const question = {
-    id: 'q-1', type: 'TypedAnswer', prompt: 'Gõ', audioText: null, options: [], answers: ['a'], explanation: null, wordText: null,
-  };
+  const PUT = 'PUT /api/manage/lessons/l-1/words';
+  const FIELD = { name: 'Dòng 1: Nghĩa' };
   const routes = {
     'GET /api/manage/lessons/l-1/words': { version: 1, words: [word('你好', null, 'xin chào'), word('好', null, 'tốt')] },
-    'GET /api/manage/lessons/l-1/quiz': { version: 1, passPercent: 80, questions: [question] },
   };
 
-  it.each([
-    ['words', 'words' as const, 'Lưu từ vựng', 'PUT /api/manage/lessons/l-1/words', 'Dòng 1: Nghĩa'],
-    ['quiz', 'quiz' as const, 'Lưu quiz', 'PUT /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
-    ['deleted quiz', 'quiz' as const, 'Xóa quiz', 'DELETE /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
-  ])('locks the dialog of the %s, and unlocks it with the draft after an error', async (_, part, action, route, field) => {
+  it('locks the dialog of the words, and unlocks it with the draft after an error', async () => {
     let answer = (_: Response) => {};
-    const { actor, dialog } = await openEditor(part, { ...routes, [route]: () => new Promise((resolve) => (answer = resolve)) });
+    const { actor, dialog } = await openWords({ ...routes, [PUT]: () => new Promise((resolve) => (answer = resolve)) });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const box = await dialog.findByRole('textbox', { name: field });
+    const box = await dialog.findByRole('textbox', FIELD);
     await actor.type(box, ' 1');
     const draft = (box as HTMLInputElement).value;
-    if (part === 'quiz') await actor.click(dialog.getByRole('button', { name: 'Tạo câu hỏi từ danh sách từ' }));
-    if (part === 'quiz') await dialog.findByRole('button', { name: 'Tạo câu hỏi' });
 
-    await actor.click(dialog.getByRole('button', { name: action }));
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
     expect(await dialog.findByText('Đang lưu, vui lòng đợi')).toBeInTheDocument();
     confirm.mockClear();
     const controls = screen.getByRole('dialog').querySelectorAll('input, select, textarea, button');
@@ -545,56 +547,49 @@ describe('While something is being saved', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await actor.click(screen.getByRole('dialog').parentElement!);
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: part === 'words' ? 'Từ vựng: Bài 1' : 'Quiz: Bài 1' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Từ vựng: Bài 1' })).toBeInTheDocument();
 
     answer(conflict());
     expect(await dialog.findByText('Danh sách từ vừa được sửa ở nơi khác.')).toBeInTheDocument();
     expect(dialog.queryByText('Đang lưu, vui lòng đợi')).not.toBeInTheDocument();
-    expect(dialog.getByRole('textbox', { name: field })).toBeEnabled();
-    expect(dialog.getByRole('textbox', { name: field })).toHaveValue(draft);
+    expect(dialog.getByRole('textbox', FIELD)).toBeEnabled();
+    expect(dialog.getByRole('textbox', FIELD)).toHaveValue(draft);
     await actor.click(dialog.getByRole('button', { name: 'Đóng hộp thoại' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['words', 'words' as const, 'Lưu từ vựng', 'PUT /api/manage/lessons/l-1/words', 'Dòng 1: Nghĩa'],
-    ['quiz', 'quiz' as const, 'Lưu quiz', 'PUT /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
-    ['deleted quiz', 'quiz' as const, 'Xóa quiz', 'DELETE /api/manage/lessons/l-1/quiz', 'Câu hỏi'],
-  ])('unlocks the dialog of the %s with the draft after a timeout, and sends the old version again', async (_, part, action, route, field) => {
+  it('unlocks the dialog of the words with the draft after a timeout, and sends the old version again', async () => {
     let answer: () => unknown = () => new Promise(() => {});
-    const { actor, calls, dialog } = await openEditor(part, { ...routes, [route]: () => answer() });
+    const { actor, calls, dialog } = await openWords({ ...routes, [PUT]: () => answer() });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const box = await dialog.findByRole('textbox', { name: field });
+    const box = await dialog.findByRole('textbox', FIELD);
     await actor.type(box, ' 1');
     const draft = (box as HTMLInputElement).value;
-    const sent = () => calls.filter((c) => `${c.method} ${c.path}` === route);
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-    fireEvent.click(dialog.getByRole('button', { name: action }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
     expect(await dialog.findByText('Đang lưu, vui lòng đợi')).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(121_000));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('chưa chắc thao tác đã được lưu');
     expect(dialog.queryByText('Đang lưu, vui lòng đợi')).not.toBeInTheDocument();
-    expect(dialog.getByRole('textbox', { name: field })).toBeEnabled();
-    expect(dialog.getByRole('textbox', { name: field })).toHaveValue(draft);
-    expect(sent()).toHaveLength(1);
+    expect(dialog.getByRole('textbox', FIELD)).toBeEnabled();
+    expect(dialog.getByRole('textbox', FIELD)).toHaveValue(draft);
+    expect(putBodies(calls)).toHaveLength(1);
 
-    // The first request was carried out after all: a save now meets a newer version, a delete finds nothing.
-    const [secondAnswer, message] = route.startsWith('DELETE')
-      ? [problem(404, 'Bài học này chưa có quiz.'), 'Bài học này chưa có quiz.']
-      : [conflict, 'Danh sách từ vừa được sửa ở nơi khác.'];
-    answer = secondAnswer;
-    fireEvent.click(dialog.getByRole('button', { name: action }));
-    expect(await dialog.findByText(message)).toBeInTheDocument();
-    expect(sent()).toHaveLength(2);
-    expect(sent()[1].body).toEqual(sent()[0].body);
-    if (route.startsWith('PUT')) expect(sent()[1].body).toMatchObject({ version: 1 });
-    expect(dialog.getByRole('textbox', { name: field })).toHaveValue(draft);
+    // The first request was carried out after all: a save now meets a newer version.
+    answer = conflict;
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    expect(await dialog.findByText('Danh sách từ vừa được sửa ở nơi khác.')).toBeInTheDocument();
+    const sent = putBodies(calls);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[1]).toMatchObject({ version: 1 });
+    expect(dialog.getByRole('textbox', FIELD)).toHaveValue(draft);
   });
 
   it('reports an error at once when there is no network', async () => {
-    const { actor, dialog } = await openEditor('words', {
+    const { actor, dialog } = await openWords({
       ...routes,
       'PUT /api/manage/lessons/l-1/words': () => Promise.reject(new TypeError('Failed to fetch')),
     });
@@ -611,25 +606,27 @@ describe('While something is being saved', () => {
 });
 
 describe('Quiz made from words', () => {
+  afterEach(closeApp);
+
   const words = [word('你好', null, 'xin chào'), word('谢谢', null, 'cảm ơn'), word('再见', null, 'tạm biệt')];
 
   it('adds questions to the draft and saves them with the word they test', async () => {
-    const { actor, calls, dialog } = await openEditor('quiz', {
+    const { actor, calls } = await openNewQuiz({
       'GET /api/manage/lessons/l-1/words': { version: 1, words },
       'PUT /api/manage/lessons/l-1/quiz': { version: 1, passPercent: 80, questions: [] },
     });
 
-    await actor.click(await dialog.findByRole('button', { name: 'Tạo câu hỏi từ danh sách từ' }));
-    expect(await dialog.findByRole('checkbox', { name: /gõ phiên âm/ })).not.toBeChecked();
-    expect(dialog.getByText(/không loại được từ đồng âm, hãy xem lại các câu nghe trước khi lưu/)).toBeInTheDocument();
-    for (const name of [/Cho từ, chọn nghĩa/, /Cho nghĩa, chọn từ/, /Cho nghĩa, gõ từ/]) await actor.click(dialog.getByRole('checkbox', { name }));
-    await actor.click(dialog.getByRole('button', { name: 'Tạo câu hỏi' }));
-    expect(dialog.getByText(/Đã thêm 3\/3 câu vào cuối quiz/)).toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: /gõ phiên âm/ })).not.toBeChecked();
+    expect(screen.getByText(/không loại được từ đồng âm, hãy xem lại các câu nghe trước khi lưu/)).toBeInTheDocument();
+    for (const name of [/Cho từ, chọn nghĩa/, /Cho nghĩa, chọn từ/, /Cho nghĩa, gõ từ/]) await actor.click(screen.getByRole('checkbox', { name }));
+    await actor.click(screen.getByRole('button', { name: 'Tạo câu hỏi' }));
+    expect(screen.getByText(/Đã thêm 3\/3 câu vào cuối quiz/)).toBeInTheDocument();
     // The blank question of a new quiz is gone.
-    expect(dialog.getAllByRole('textbox', { name: 'Câu hỏi' })).toHaveLength(3);
-    await actor.clear(dialog.getAllByRole('textbox', { name: /Từ được kiểm tra/ })[0]);
+    expect(prompts()).toHaveLength(3);
+    openRow('Câu 1');
+    await actor.clear(screen.getByRole('textbox', { name: /Từ được kiểm tra/ }));
 
-    await actor.click(dialog.getByRole('button', { name: 'Lưu quiz' }));
+    await actor.click(screen.getByRole('button', { name: 'Lưu quiz' }));
     await waitFor(() => expect(putBodies(calls)).toHaveLength(1));
     const { questions } = putBodies(calls)[0] as UpsertQuizInput;
     expect(questions.every((q) => q.type === 'SingleChoice' && q.options.length === 3 && q.answers[0] === q.audioText)).toBe(true);
@@ -639,24 +636,22 @@ describe('Quiz made from words', () => {
 
   it('lowers the number of questions to the room that is left', async () => {
     const list = Array.from({ length: 60 }, (_, i) => word(`字${i}`, null, `nghĩa ${i}`));
-    const { actor, dialog } = await openEditor('quiz', { 'GET /api/manage/lessons/l-1/words': { version: 1, words: list } });
-    await actor.click(await dialog.findByRole('button', { name: 'Tạo câu hỏi từ danh sách từ' }));
+    const { actor } = await openNewQuiz({ 'GET /api/manage/lessons/l-1/words': { version: 1, words: list } });
 
-    const count = await dialog.findByRole('spinbutton', { name: 'Số câu' });
+    const count = await screen.findByRole('spinbutton', { name: 'Số câu' });
     expect(count).toHaveValue(60);
-    await actor.click(dialog.getByRole('button', { name: 'Tạo câu hỏi' }));
+    await actor.click(screen.getByRole('button', { name: 'Tạo câu hỏi' }));
     expect(count).toHaveValue(40);
-    await actor.click(dialog.getByRole('button', { name: 'Tạo câu hỏi' }));
-    expect(dialog.getByText(/Đã thêm 40\/40 câu/)).toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Tạo câu hỏi' })).toBeDisabled();
+    await actor.click(screen.getByRole('button', { name: 'Tạo câu hỏi' }));
+    expect(screen.getByText(/Đã thêm 40\/40 câu/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tạo câu hỏi' })).toBeDisabled();
   }, 20_000);
 
   it('says so when the lesson has no saved words', async () => {
-    const { actor, dialog } = await openEditor('quiz', {
+    await openNewQuiz({
       'GET /api/manage/lessons/l-1/words': { version: 0, words: [] },
     });
-    await actor.click(await dialog.findByRole('button', { name: 'Tạo câu hỏi từ danh sách từ' }));
-    expect(await dialog.findByText(/chưa có từ nào được lưu/)).toBeInTheDocument();
+    expect(await screen.findByText(/chưa có từ nào được lưu/)).toBeInTheDocument();
   });
 });
 

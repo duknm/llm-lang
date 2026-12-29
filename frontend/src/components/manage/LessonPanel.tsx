@@ -1,9 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tên dài không đẩy nút "Thao tác khác" ra ngoài màn hình điện thoại
+// 2026-12-29: sửa quiz ở trang riêng thay cho cửa sổ; xong thì vị trí bàn phím về lại nút đã mở
 // 2026-12-29: lời báo đã xóa bài đi theo khi chuyển trang
 // 2026-12-29: tạo file, một bài học ở tab Nội dung: bài giảng, từ vựng, quiz (tách từ ManagePage)
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
@@ -17,10 +19,9 @@ import { QuizPreview } from '@/components/manage/QuizPreview';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { PopupMenu, popupItemClass } from '@/components/PopupMenu';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { QuizEditor } from '@/components/QuizEditor';
-import { Button } from '@/components/ui/primitives';
+import { Button, buttonClass } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
-import { CARDS_LOST, KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
+import { CARDS_LOST, FROM_QUIZ, KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
 import type { CourseContext } from '@/pages/manage/ManageCourseLayout';
 import type { ChapterWithLessons, LessonDetail, LessonSummary } from '@/types/api';
 
@@ -35,6 +36,13 @@ export type LessonTab = (typeof TABS)[number]['tab'];
 export const toLessonTab = (text: string | null): LessonTab => TABS.find(({ tab }) => tab === text)?.tab ?? 'lecture';
 
 const tabLink = (lessonId: string, tab: LessonTab) => `?lesson=${lessonId}${tab === 'lecture' ? '' : `&tab=${tab}`}`;
+
+/** On a phone the tab next to it says of what. */
+const editLabel = (what: string) => (
+  <span>
+    Sửa{' '}<span className="sr-only sm:not-sr-only">{what}</span>
+  </span>
+);
 
 /** Give it the lesson id as key. */
 export function LessonPanel({
@@ -56,10 +64,11 @@ export function LessonPanel({
 
   const [editing, setEditing] = useState<{ lesson: LessonDetail; isTitleFirst: boolean } | null>(null);
   const [isOpening, setIsOpening] = useState(false);
-  const [dialog, setDialog] = useState<'words' | 'quiz' | null>(null);
+  const [isEditingWords, setIsEditingWords] = useState(false);
   /** The editor was asked for, and nobody has gone to another tab since. */
   const isEditWanted = useRef(false);
   const mainButtonRef = useRef<HTMLButtonElement>(null);
+  const quizLinkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (tab === 'lecture') return;
@@ -74,6 +83,15 @@ export function LessonPanel({
     if (wasEditing.current && !editing && document.activeElement === document.body) mainButtonRef.current?.focus();
     wasEditing.current = editing !== null;
   }, [editing]);
+
+  // Back from the quiz editor. Not by Back or Forward or a reload, which find the same state again.
+  const { isFromQuiz } = (useLocation().state ?? {}) as Partial<typeof FROM_QUIZ>;
+  const navigationType = useNavigationType();
+  const isReturning = isFromQuiz && navigationType !== 'POP';
+  const isLoaded = detail !== undefined;
+  useEffect(() => {
+    if (isReturning && isLoaded && document.activeElement === document.body) quizLinkRef.current?.focus();
+  }, [isReturning, isLoaded]);
 
   // Starts from what the server has now: a lesson has no version, so an older text would undo what others changed.
   const openEditor = async (isTitleFirst: boolean) => {
@@ -96,16 +114,10 @@ export function LessonPanel({
     onError: (error) => showWriteError(error, 'Không thể xóa bài học.'),
   });
 
-  const closeDialog = (message: string) => {
-    setDialog(null);
-    showSuccess(message);
-    void refreshAll();
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="break-words text-xs text-ink-muted">{chapter.title}</p>
           <h2 className="break-words text-xl font-bold text-ink">{lesson.title}</h2>
         </div>
@@ -162,24 +174,24 @@ export function LessonPanel({
             </Link>
           ))}
         </nav>
-        {detail && !editing && (
+        {detail && tab === 'quiz' && (
+          <Link
+            ref={quizLinkRef}
+            to={`/manage/courses/${course.id}/lessons/${lesson.id}/quiz`}
+            className={buttonClass('primary', 'md', 'mb-2 h-11 md:h-9')}
+          >
+            <Pencil aria-hidden="true" className="h-4 w-4" /> {detail.quiz ? editLabel('quiz') : 'Tạo quiz'}
+          </Link>
+        )}
+        {detail && tab !== 'quiz' && !editing && (
           <Button
             ref={mainButtonRef}
             className="mb-2 h-11 md:h-9"
             disabled={isOpening}
-            onClick={() => (tab === 'lecture' ? void openEditor(false) : setDialog(tab))}
+            onClick={() => (tab === 'lecture' ? void openEditor(false) : setIsEditingWords(true))}
           >
             <Pencil aria-hidden="true" className="h-4 w-4" />
-            {isOpening ? (
-              'Đang mở...'
-            ) : tab === 'quiz' && !detail.quiz ? (
-              'Tạo quiz'
-            ) : (
-              // On a phone the tab next to it says of what.
-              <span>
-                Sửa{' '}<span className="sr-only sm:not-sr-only">{{ lecture: 'bài giảng', words: 'từ vựng', quiz: 'quiz' }[tab]}</span>
-              </span>
-            )}
+            {isOpening ? 'Đang mở...' : editLabel(tab === 'lecture' ? 'bài giảng' : 'từ vựng')}
           </Button>
         )}
       </div>
@@ -220,11 +232,17 @@ export function LessonPanel({
         </>
       )}
 
-      {dialog === 'words' && (
-        <LessonWordsEditor lesson={lesson} language={language} onClose={() => setDialog(null)} onDone={closeDialog} />
-      )}
-      {dialog === 'quiz' && (
-        <QuizEditor lesson={lesson} language={language} onClose={() => setDialog(null)} onDone={closeDialog} />
+      {isEditingWords && (
+        <LessonWordsEditor
+          lesson={lesson}
+          language={language}
+          onClose={() => setIsEditingWords(false)}
+          onDone={(message) => {
+            setIsEditingWords(false);
+            showSuccess(message);
+            void refreshAll();
+          }}
+        />
       )}
     </div>
   );

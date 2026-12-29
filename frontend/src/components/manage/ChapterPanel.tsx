@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tên dài không đẩy nút "Thao tác khác" ra ngoài màn hình điện thoại
 // 2026-12-29: lời báo đã xóa chương đi theo khi chuyển trang
 // 2026-12-29: tạo file, chi tiết một chương ở tab Nội dung (tách từ ManagePage)
 
@@ -42,7 +43,7 @@ export function ChapterPanel({ chapter, context }: { chapter: ChapterWithLessons
   return (
     <div className="max-w-3xl space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="break-words text-xl font-bold text-ink">{chapter.title}</h2>
           <p className="text-sm text-ink-muted">{chapter.lessons.length} bài học</p>
         </div>

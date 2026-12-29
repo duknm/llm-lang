@@ -284,6 +284,11 @@ frontend/src/
   - Web tự chuyển trang sau khi lưu thì gọi hàm mà `useLeaveGuard` trả về trước `navigate`, nếu không người dùng bị hỏi oan.
   - `getQuestion` phải nói đúng thứ sẽ mất. Nút đăng xuất mới dùng `useLogout`, không gọi thẳng `logout()`.
 - **Trang nhiều khung** dùng `SplitView`, route khai `handle={SPLIT_PAGE}` (trang cao bằng màn hình từ `md`, không có footer), mọi thẻ ở giữa có `md:flex md:min-h-0 md:flex-1 md:flex-col`. Khung tự cuộn phải có `relative`. Dưới `md` mỗi lúc một khung và cuộn theo trang.
+  - Danh sách chỉ nên hiện từ `lg` thì truyền `from="lg"`. Khung thứ ba (xem trước) truyền `aside`: hiện từ `xl`, hẹp hơn thì thay chỗ nội dung khi `isAsideOpen`.
+  - Trang soạn toàn màn hình khai `handle={EDITOR_PAGE}`: như `SPLIT_PAGE`, cột trái luôn chỉ icon, không có thanh đáy. Đầu trang dính ghi chiều cao vào `--page-bar-height`.
+- **`Modal` là nơi duy nhất giữ bẫy focus.** Cần nút ở đầu cửa sổ thì truyền `actions`; cửa sổ chia khung tự cuộn, đầy màn hình dưới `lg`, thì `hasPanes`; đóng lại mà focus phải về chỗ khác nút đã mở thì `getReturnFocus`.
+- **Nút Trước / Sau ở hai đầu** dùng `aria-disabled`, không dùng `disabled`: nút bị `disabled` làm mất focus.
+- **Lỗi của từng mục** lấy bằng `itemErrors` trong `client.ts` (kèm vị trí, để bấm tới đúng mục); chỉ cần câu chữ thì `itemErrorMessages`.
 - **Chừa chỗ cho thanh trên đầu** bằng `--header-height` (0 khi trang có cột trái) và `--notice-height`, không viết cứng `4rem`.
 - **Đổi query mà vẫn ở nguyên trang** thì truyền `preventScrollReset`, nếu không trang nhảy lên đầu. Link `#...` tới một chỗ trong trang thì dùng `<Link>` của router, không dùng `<a>`: để trình duyệt tự đổi hash thì router trả trang về chỗ cũ.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.

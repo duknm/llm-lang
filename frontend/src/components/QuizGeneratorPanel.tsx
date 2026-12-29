@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: chỉ tới tab Từ vựng thay cho nút cũ
 // 2026-12-24: màu theo vai trò, cảnh báo và lỗi có icon
 // 2026-12-23: số câu tự giảm theo chỗ còn lại
 // 2026-12-23: tạo file
@@ -167,7 +168,7 @@ export function QuizGeneratorPanel({
         </div>
       ) : saved.data.words.length === 0 ? (
         <p className="text-sm text-ink-soft">
-          Bài này chưa có từ nào được lưu. Hãy thêm bằng nút "Từ vựng" của bài học.
+          Bài này chưa có từ nào được lưu. Hãy thêm ở tab "Từ vựng" của bài học.
         </p>
       ) : (
         <GeneratorForm words={saved.data.words} existing={existing} room={room} onGenerate={onGenerate} />

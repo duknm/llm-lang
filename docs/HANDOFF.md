@@ -13,7 +13,7 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10L (bố cục mới), xong code **đợt 1 trên 3** trên nhánh `feat/layout`, **chưa merge**: menu trái, khu Quản lý chia theo khóa, chặn mất bản nháp. Chỉ sửa frontend, không đổi API, không có migration.
+- **Đang ở:** giai đoạn 10L (bố cục mới), xong code **đợt 2 trên 3** trên nhánh `feat/layout`, **chưa merge**: menu trái, khu Quản lý chia theo khóa, chặn mất bản nháp (đợt 1); trang soạn quiz, Học viên, xem bài làm từng câu (đợt 2). Chỉ sửa frontend, không đổi API, không có migration.
 - **`main`:** tới hết giai đoạn 10W (PR #19, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -22,12 +22,12 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L đợt 1 |
-| `dotnet test backend/App.sln` | 478 passed, 0 failed | 10L đợt 1 |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L đợt 2 |
+| `dotnet test backend/App.sln` | 478 passed, 0 failed | 10L đợt 2 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10L đợt 1 |
-| `npm test` (frontend) | 27 file, 1009 passed, 0 failed | 10L đợt 1 |
-| `npm run build` (frontend) | Thành công | 10L đợt 1 |
+| `npm run lint` (frontend) | Không lỗi | 10L đợt 2 |
+| `npm test` (frontend) | 29 file, 1050 passed, 0 failed | 10L đợt 2 |
+| `npm run build` (frontend) | Thành công | 10L đợt 2 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -98,6 +98,7 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 | 10A | Mục lục, trang chủ, menu; trang làm quiz riêng; nút hiện mật khẩu | #18 |
 | 10W | Nhập câu hỏi từ Word / Excel, từ vựng từ Excel | #19 |
 | 10L đợt 1 | Menu trái, khu Quản lý mới, chặn mất bản nháp | chưa merge |
+| 10L đợt 2 | Trang soạn quiz có nháp trên máy, bảng Học viên, xem bài làm từng câu | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -113,19 +114,20 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 - **Khóa `llm_theme` trong `localStorage`** → bản cũ tự ghi `light` cho mọi người nên không biết ai thật sự chọn nền sáng → khóa mới `llm_theme_choice`, chỉ ghi khi người dùng bấm nút.
 - **Khung tự cuộn không đặt `relative`** → cả trang dài ra và cuộn thêm một thanh thứ hai, vì chữ `sr-only` là `absolute` nên tính theo trang; chỉ thấy ở màn cao 768px, jsdom không bắt được → mỗi khung của `SplitView` có `relative`.
 - **Dấu cách nằm trong `<span className="sr-only">`** → tên nút dính liền ("Sửabài giảng") → để dấu cách ở ngoài `span`.
+- **Câu báo lỗi nằm thẳng trong `<label>`** → tên của ô nhập dài thêm cả câu lỗi, trình đọc màn hình đọc hai lần → phần chữ có `aria-hidden`, ô nhập trỏ tới nó bằng `aria-describedby` (`FieldProblem`).
 - **Dùng `<a href="#...">` trong trang** → bấm chú thích trong bài không cuộn, vì router trả trang về chỗ cũ → dùng `<Link>` của router.
 - **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem đợt 1 của 10L (`feat/layout`), rồi làm đợt 2 (trang soạn quiz, Học viên, xem bài làm) và đợt 3 (trang của người học). Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt 2 của 10L (`feat/layout`), rồi làm đợt 3 (trang của người học). Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 7 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 2 | **10L** Bố cục mới | Xong đợt 1. Còn đợt 2: trang soạn quiz, Học viên, xem bài làm; đợt 3: trang chủ, danh sách khóa, trang một khóa |
+| 2 | **10L** Bố cục mới | Xong đợt 1, 2. Còn đợt 3: trang chủ, danh sách khóa, trang một khóa |
 | 3 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
 | 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, thống kê từng câu; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: tab "Kết quả" của khóa, "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
 | 5 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |

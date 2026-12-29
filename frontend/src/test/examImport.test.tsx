@@ -1,19 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trình soạn quiz là một trang, mỗi lần mở một câu; lưu câu thiếu đáp án thì tự kiểm tra và mở câu đó
 // 2026-12-29: trình soạn quiz cần router vì có hỏi trước khi rời trang
 // 2026-12-29: đổi chỗ một câu có lỗi với một câu không lỗi; nút "Câu N" tới phần tử có tên; hai ghi chú giống nhau
 // 2026-12-29: tạo file
 
 import { readFileSync } from 'fs';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QuizEditor } from '@/components/QuizEditor';
-import { fakeApi } from '@/test/fakeApi';
+import { closeApp, openedRow, openQuizEditor, openRow, prompts, QUIZ_API, row, typedQuestion as question } from '@/test/quizEditor';
 import { xlsx } from '@/test/xlsx';
-import type { ManageQuiz, UpsertQuizInput } from '@/types/api';
+import type { ManageQuiz } from '@/types/api';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 
@@ -30,15 +28,12 @@ const incomplete = word(
   'de.docx', 'Câu 1. one', ABCD, 'Câu 2. two', ABCD, 'Câu 3. three', ABCD, 'Đáp án: G', 'Câu 4. four', ABCD, 'Đáp án: C'
 );
 
-const question = (id: string, passageId: string | null = null) => ({
-  id, type: 'TypedAnswer' as const, prompt: id, audioText: null, options: [], answers: ['x'], explanation: null, wordText: null, passageId,
-});
 const saved: ManageQuiz = {
   version: 3,
   passPercent: 80,
   timeLimitMinutes: null,
   passages: [{ id: 'p-1', title: 'First', content: 'Text 1', source: null }],
-  questions: [question('q-1'), question('q-2', 'p-1')],
+  questions: [question('q-1', null), question('q-2', 'p-1')],
 };
 
 beforeEach(() => void vi.spyOn(Element.prototype, 'scrollIntoView'));
@@ -46,34 +41,25 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.doUnmock('@/lib/examFile');
   vi.resetModules();
+  closeApp();
 });
 
 async function openEditor(quiz: ManageQuiz | null = null) {
-  const calls = fakeApi({ 'GET /api/manage/lessons/l-1/quiz': quiz, 'PUT /api/manage/lessons/l-1/quiz': saved });
-  const onDone = vi.fn();
-  // It asks before leaving the page, so it needs a router.
-  const router = createMemoryRouter([
-    { path: '/', element: <QuizEditor lesson={{ id: 'l-1', title: 'Bài 1' }} language={undefined} onClose={vi.fn()} onDone={onDone} /> },
-  ]);
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  const { puts } = await openQuizEditor(quiz, { [`PUT ${QUIZ_API}`]: saved });
+  openRow('Thông tin chung');
   const actor = userEvent.setup();
   await actor.click(await screen.findByRole('button', { name: 'Nhập từ Word, Excel' }));
   return {
     actor,
-    onDone,
-    puts: () => calls.filter((c) => c.method === 'PUT').map((c) => c.body as UpsertQuizInput),
+    puts,
     choose: (file: File) => actor.upload(screen.getByLabelText(/Chọn file đề/), file),
     click: (name: string | RegExp) => actor.click(screen.getByRole('button', { name })),
   };
 }
 const panel = () => within(screen.getByRole('region', { name: 'Nhập từ Word, Excel' }));
-const review = () => screen.getByRole('region', { name: 'Câu cần xem lại' });
+/** Also while another item is open. */
+const review = () => screen.getByRole('region', { name: 'Câu cần xem lại', hidden: true });
 const importButton = () => screen.findByRole('button', { name: /^Đưa \d+ câu/ });
-const prompts = () => screen.getAllByRole<HTMLTextAreaElement>('textbox', { name: /^Câu hỏi/ }).map((field) => field.value);
 const pendingWarning = /còn file chưa đưa vào bản nháp/;
 
 describe('Importing an exam into the quiz editor', () => {
@@ -96,7 +82,7 @@ describe('Importing an exam into the quiz editor', () => {
     expect(prompts()).toHaveLength(14);
 
     await editor.click('Lưu quiz');
-    await waitFor(() => expect(editor.onDone).toHaveBeenCalledWith('Đã lưu quiz.'));
+    expect(await screen.findByText('Đã lưu quiz.')).toBeInTheDocument();
     const [{ questions, passages }] = editor.puts();
     expect(passages!.map((p) => Object.keys(p))).toEqual([['title', 'content', 'source'], ['title', 'content', 'source']]);
     expect(questions.map((q) => q.passageIndex)).toEqual([null, null, null, null, null, null, 0, 0, 0, 1, 1, 1, null, null]);
@@ -157,7 +143,7 @@ it('shows two notes with the same text', async () => {
 });
 
 describe('What is left to check after importing', () => {
-  const entries = () => within(review()).queryAllByRole('listitem').map((item) => item.textContent);
+  const entries = () => within(review()).queryAllByRole('listitem', { hidden: true }).map((item) => item.textContent);
 
   it('follows the questions, and goes away when they are answered, checked or deleted', async () => {
     const editor = await openEditor(saved);
@@ -166,23 +152,29 @@ describe('What is left to check after importing', () => {
     expect(entries()).toEqual(['3 câu chưa có đáp án:Câu 3Câu 4Câu 5', 'Đáp án ghi trong file không có trong các lựa chọn của câu.Câu 5Đã xem']);
 
     // Question 6 has nothing to check: only the list of a question that moves may change.
+    openRow('Câu 5');
     await editor.click('Đưa câu 5 xuống');
     expect(entries()).toEqual(['3 câu chưa có đáp án:Câu 3Câu 4Câu 6', 'Đáp án ghi trong file không có trong các lựa chọn của câu.Câu 6Đã xem']);
     await editor.click('Đưa câu 6 lên');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 3Câu 4Câu 5');
+    openRow('Câu 1');
     await editor.click('Xóa câu 1');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 2Câu 3Câu 4');
 
+    openRow('Thông tin chung');
     await editor.actor.click(within(review()).getAllByRole('button', { name: 'Câu 3' })[0]);
-    expect(screen.getByRole('group', { name: 'Câu 3' })).toHaveFocus();
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(openedRow()).toMatch(/^Câu 3/);
+    expect(screen.getByRole('heading', { name: 'Câu 3' })).toHaveFocus();
     await editor.actor.click(screen.getByRole('radio', { name: 'Câu 3: lựa chọn 2 là đáp án đúng' }));
     expect(entries()[0]).toBe('2 câu chưa có đáp án:Câu 2Câu 4');
 
+    openRow('Thông tin chung');
     await editor.click(/^Đã xem/);
     expect(entries()).toEqual(['2 câu chưa có đáp án:Câu 2Câu 4']);
     expect(review()).toHaveFocus();
+    openRow('Câu 4');
     await editor.click('Xóa câu 4');
+    openRow('Câu 2');
     await editor.click('Xóa câu 2');
     expect(review()).toHaveTextContent('Không còn câu nào cần xem lại.');
   });
@@ -191,9 +183,17 @@ describe('What is left to check after importing', () => {
     const editor = await openEditor();
     await editor.choose(incomplete);
     await editor.actor.click(await importButton());
+    openRow('Câu 1');
+    await editor.actor.click(screen.getByRole('radio', { name: 'Câu 1: lựa chọn 2 là đáp án đúng' }));
+    openRow('Câu 4');
     await editor.click('Lưu quiz');
     expect(editor.puts()).toEqual([]);
-    expect(screen.getByRole('radio', { name: 'Câu 1: lựa chọn 1 là đáp án đúng' })).toBeInvalid();
+    // The first one that lacks an answer, not the one that was open.
+    expect(openedRow()).toMatch(/^Câu 2/);
+    const radio = screen.getByRole('radio', { name: 'Câu 2: lựa chọn 1 là đáp án đúng' });
+    expect(radio).toHaveFocus();
+    expect(radio).toBeInvalid();
+    expect([1, 2, 3, 4].map((n) => /Cần sửa/.test(row(`Câu ${n}`).textContent!))).toEqual([false, true, true, false]);
   });
 
   it('keeps the list of an earlier import', async () => {
@@ -274,6 +274,27 @@ describe('Files that cannot be put into the quiz', () => {
 });
 
 describe('While a file is not in the quiz yet', () => {
+  it('stays while other questions are edited, and leaving says that it will be lost', async () => {
+    const editor = await openEditor(saved);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const leave = () =>
+      editor.actor.click(within(screen.getByRole('navigation', { name: 'Menu chính' })).getByRole('link', { name: 'Khóa học' }));
+    await editor.choose(incomplete);
+    await importButton();
+    openRow('Câu 2');
+    await leave();
+    expect(confirm.mock.lastCall?.[0]).toBe('File Word, Excel đang mở chưa đưa vào quiz, rời trang là mất. Vẫn rời đi?');
+    await editor.actor.type(screen.getByLabelText('Câu hỏi'), '!');
+    await leave();
+    expect(confirm.mock.lastCall?.[0]).toMatch(/Bản nháp được giữ trên máy này.*File Word, Excel chưa đưa vào bản nháp thì không giữ được/);
+    expect(confirm).toHaveBeenCalledTimes(2);
+
+    await editor.click('Lưu quiz');
+    expect(openedRow()).toBe('Thông tin chung');
+    await editor.actor.click(await importButton());
+    expect(prompts()).toEqual(['q-1', 'q-2!', 'one Xem lại', 'two Xem lại', 'three Xem lại', 'four']);
+  });
+
   it('does not save', async () => {
     const editor = await openEditor(saved);
     await editor.choose(incomplete);

@@ -213,7 +213,7 @@ Chỉ lùi frontend, giữ API mới thì sửa quiz có bài đọc bị chặn
 | Làm quiz có bài đọc | Đủ câu, nộp và chấm được, không thấy bài đọc và đồng hồ |
 | Đổi thứ tự hoặc xóa câu của quiz có bài đọc | Lưu được, câu cùng bài bị tách ra. Bản mới hiện bài đọc ở từng đoạn câu; mở trình soạn rồi lưu lại thì gom lại, bài đọc không còn câu bị xóa |
 | Giao diện mới: trình soạn của quiz đã có | Ẩn bài đọc và giới hạn thời gian, lưu được phần còn lại |
-| Giao diện mới: tạo quiz có giới hạn thời gian | Câu hỏi được lưu, báo lỗi đỏ là giới hạn chưa được lưu, cửa sổ còn mở để lưu lại |
+| Giao diện mới: tạo quiz có giới hạn thời gian | Câu hỏi được lưu, báo lỗi đỏ là giới hạn chưa được lưu, trang soạn còn mở để lưu lại |
 
 ### Quay lại bản trước giai đoạn 8D (chọn dạng chữ)
 

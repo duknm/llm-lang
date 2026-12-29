@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang soạn quiz cũng thu menu còn icon và bỏ thanh đáy như trang bài học
 // 2026-12-29: đã đăng nhập thì menu là cột bên trái từ md (SideNav); trang nhiều khung cao vừa màn hình, bỏ footer; đăng xuất hỏi trước khi bỏ bài đang soạn
 // 2026-12-28: khung báo chưa kết nối được tách ra SessionErrorNotice
 // 2026-12-28: menu hiện thẳng trên header từ md; dưới md có thanh dưới màn hình (trong bài học thì không); thêm mục Trang chủ
@@ -33,6 +34,8 @@ import { cn } from '@/lib/utils';
 
 /** `handle` of a route whose page fills the screen with panes that scroll on their own, see `SplitView`. */
 export const SPLIT_PAGE = { isSplit: true };
+/** The same, with the menu out of the way: icons only, and no bottom bar on a phone. */
+export const EDITOR_PAGE = { ...SPLIT_PAGE, isEditor: true };
 
 export function AppLayout() {
   const { user, isLoading, sessionError } = useAuth();
@@ -40,14 +43,15 @@ export function AppLayout() {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const headerRef = useHeightVariable('--header-height');
-  const isSplit = useMatches().some((match) => (match.handle as Partial<typeof SPLIT_PAGE> | undefined)?.isSplit);
+  const handles = useMatches().map((match) => match.handle as Partial<typeof EDITOR_PAGE> | undefined);
+  const isSplit = handles.some((handle) => handle?.isSplit);
 
   // Known at the first render, so the menu does not jump from one side to the other while the session is being checked.
   const hasSideNav = Boolean(user || getStoredToken());
   // Someone whose session is still being checked is probably logged in.
   const isGuest = !user && !isLoading && !sessionError;
-  // A lesson has a bottom bar of its own.
-  const isLesson = location.pathname.startsWith('/lessons/');
+  /** A lesson, which has a bottom bar of its own, or an editor. */
+  const needsRoom = location.pathname.startsWith('/lessons/') || handles.some((handle) => handle?.isEditor);
 
   useEffect(() => setMobileMenuOpen(false), [location]);
 
@@ -98,7 +102,7 @@ export function AppLayout() {
           profileItem={profileItem}
           user={user}
           themeItem={themeItem}
-          isCompact={isLesson}
+          isCompact={needsRoom}
           onLogout={logout}
         />
       )}
@@ -202,12 +206,12 @@ export function AppLayout() {
         </main>
 
         {!isSplit && (
-          <footer className={cn('border-t border-line bg-surface py-5 text-xs text-ink-muted', isLesson && 'hidden lg:block')}>
+          <footer className={cn('border-t border-line bg-surface py-5 text-xs text-ink-muted', needsRoom && 'hidden lg:block')}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center sm:text-left">LLMoon — Last-minute Language Moon</div>
           </footer>
         )}
 
-        {user && !isLesson && (
+        {user && !needsRoom && (
           <BottomBar className="md:hidden">
             <nav aria-label="Các trang chính" className="flex">
               {[...items, profileItem].map(({ to, label, Icon }) => (

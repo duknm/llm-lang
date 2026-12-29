@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lần làm của người học là cả trang, mở thì lên đầu, về thì đúng chỗ cũ
 // 2026-12-29: menu của người đã đăng nhập là cột bên trái, mục Quản lý; lớp ở /learners; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-28: nút "Làm quiz" mở trang làm quiz
 // 2026-12-28: tạo file, mục lục, cụm chuyển bài, trang khóa học, trang chủ khi đăng nhập, menu, vị trí cuộn
@@ -560,7 +561,7 @@ describe('Scrolling', () => {
     expect(page.y()).toBe(500);
   });
 
-  it('stays in place when an attempt of a learner is opened and closed', async () => {
+  it('returns to the same place when an attempt of a learner is opened and closed', async () => {
     const page = watchScroll();
     const attempt = {
       id: 'a-1', lessonId: 'l', lessonTitle: 'Bài thi', submittedAt: '2026-12-20T08:00:00Z',
@@ -581,12 +582,12 @@ describe('Scrolling', () => {
     const link = await screen.findByRole('link', { name: /^Bài thi/ });
     page.scroll(700);
     await actor.click(link);
-    await screen.findByRole('dialog');
-    expect(page.y()).toBe(700);
-    await actor.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(page.y()).toBe(700);
+    await screen.findByText('Lần làm này không có câu nào.');
+    // A page of its own now, which starts at its top.
+    await waitFor(() => expect(page.y()).toBe(0));
+    await actor.click(screen.getByRole('link', { name: 'Về trang của người học' }));
+    await screen.findByRole('link', { name: /^Bài thi/ });
+    await waitFor(() => expect(page.y()).toBe(700));
   });
 
   it('scrolls to a footnote and back up to the text, although the page stays the same', async () => {
