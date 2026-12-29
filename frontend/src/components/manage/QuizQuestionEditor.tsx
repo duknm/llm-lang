@@ -1,7 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lời báo chưa có đáp án đúng nối vào nút chọn đầu tiên
 // 2026-12-29: tạo file, soạn một câu hỏi (tách từ QuizEditor), lời báo nằm ngay dưới ô cần sửa
 
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
 import { MarkPreview } from '@/components/MarkPreview';
@@ -49,6 +50,7 @@ export function QuizQuestionEditor({
 }) {
   const textProps = languageTextProps(language);
   const noAnswer = problems.find((problem) => problem.field === 'correct');
+  const noAnswerId = useId();
 
   return (
     <section aria-labelledby={`question-${draft.key}`} className="space-y-4">
@@ -165,6 +167,7 @@ export function QuizQuestionEditor({
                     data-field={index === 0 ? 'correct' : undefined}
                     aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
                     aria-invalid={noAnswer ? true : undefined}
+                    aria-describedby={noAnswer && index === 0 ? noAnswerId : undefined}
                     className="h-4 w-4"
                     checked={draft.correctOption === index}
                     onChange={() => onChange({ correctOption: index })}
@@ -206,7 +209,7 @@ export function QuizQuestionEditor({
               <MarkPreview text={option} />
             </Fragment>
           ))}
-          {noAnswer && <StatusText tone="danger">{noAnswer.message}</StatusText>}
+          {noAnswer && <StatusText id={noAnswerId} tone="danger">{noAnswer.message}</StatusText>}
           <Button
             variant="outline"
             className="h-11 md:h-9"

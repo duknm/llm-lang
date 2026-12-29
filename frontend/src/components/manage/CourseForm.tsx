@@ -1,7 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: cửa sổ tạo khóa đã nhập gì thì hỏi trước khi đóng
 // 2026-12-29: tạo file, form thông tin khóa học dùng cho cửa sổ tạo khóa và tab Cài đặt (tách từ ManagePage)
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ConnectionError, apiClient, getUserErrorMessage } from '@/api/client';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -84,6 +85,7 @@ export function CourseForm({
   manage: { courses, languages, languagesQuery, showFeedback },
   onSaved,
   onCancel,
+  onHeldChange,
 }: {
   course?: CourseSummary;
   manage: ManageContext;
@@ -91,6 +93,8 @@ export function CourseForm({
   onSaved?: (saved: CourseSummary) => void;
   /** Without it, the form is part of a page: its button only takes the changes back. */
   onCancel?: () => void;
+  /** Whether something was typed that is not saved yet. */
+  onHeldChange?: (isHeld: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   /** `course`: the one the changes started from. */
@@ -112,6 +116,7 @@ export function CourseForm({
     setIsSlugEmpty(false);
   };
 
+  useEffect(() => onHeldChange?.(isHeld), [isHeld]);
   const release = useLeaveGuard(isHeld, () => 'Thông tin khóa học chưa lưu, rời trang là mất phần vừa sửa. Vẫn rời đi?');
 
   const save = useMutation({
@@ -342,9 +347,9 @@ export function CourseForm({
               variant="outline"
               className="h-11 md:h-9"
               onClick={() => {
+                if (onCancel) return onCancel();
                 save.reset();
                 reset();
-                onCancel?.();
               }}
             >
               {onCancel ? 'Hủy' : 'Bỏ thay đổi'}
@@ -370,9 +375,15 @@ export function NewCourseDialog({
   onSaved: (saved: CourseSummary) => void;
 }) {
   const isSaving = useIsMutating({ mutationKey: SAVE_KEY }) > 0;
+  /** Not state: Escape right after a letter must already know about it. */
+  const isHeld = useRef(false);
+  const close = () => {
+    if (isHeld.current && !window.confirm('Thông tin khóa học chưa lưu, đóng cửa sổ là mất phần vừa nhập. Vẫn đóng?')) return;
+    onClose();
+  };
   return (
-    <Modal open onClose={onClose} title="Tạo khóa học mới" maxWidth="max-w-lg" isBusy={isSaving}>
-      <CourseForm manage={manage} onSaved={onSaved} onCancel={onClose} />
+    <Modal open onClose={close} title="Tạo khóa học mới" maxWidth="max-w-lg" isBusy={isSaving}>
+      <CourseForm manage={manage} onSaved={onSaved} onCancel={close} onHeldChange={(held) => void (isHeld.current = held)} />
     </Modal>
   );
 }

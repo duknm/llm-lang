@@ -92,5 +92,6 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Nháp của người dạy ghi theo người mở màn soạn, không theo `user` hiện tại.** Lần ghi cuối xảy ra lúc màn bị gỡ, khi đó `user` có thể đã trống hoặc là người khác. Dọn nháp chỉ đụng khóa bắt đầu bằng `llm_author_draft_`.
 - **Hai tab dùng chung một token.** Token đổi ở tab kia thì tab này phải kiểm tra lại (`refreshMe`). `sub` đọc từ JWT chỉ để gỡ trang của người cũ sớm, không dùng để phân quyền.
 - **Tải lại nền bị lỗi thì `data` vẫn còn.** Lấy dữ liệu để hiện qua `shownData(query)`, đừng xét `isError` trước; hàm này bỏ dữ liệu cũ khi gặp 403 và 404.
+- **`getManageQuiz` trả `null` cả khi bài học không còn**, vì API đều trả 404. Trước khi cho tạo quiz phải hỏi lại khóa (`QuizLoader`), không tin khóa trong cache.
 - **Offline:** mutation đặt `networkMode: 'always'` để báo lỗi ngay thay vì treo. Query giữ mặc định nên bị tạm dừng: lúc đó `isLoading` là false, phải dùng `isPending`.
 - **Gemini API (nếu có) chỉ gọi từ backend.** Key không bao giờ ra frontend.

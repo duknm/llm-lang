@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca nháp vừa nhận lại: xóa đúng bản đó, không đụng bản tab khác ghi sau
 // 2026-12-29: hook nhận riêng bản trên máy chủ và bản gốc của nháp
 // 2026-12-29: tạo file, bản nháp bài giảng trên máy: khi nào ghi, xóa, và của ai
 
@@ -13,7 +14,7 @@ const stored = (savedAt: number, content = { ...base, title: 'Nháp' }) =>
   JSON.stringify({ savedAt, owner: 'other-tab', base, content });
 
 const open = (key = KEY) =>
-  renderHook(({ draftKey, content }) => useLessonDraft(draftKey, base, base, content), {
+  renderHook(({ draftKey, content }) => useLessonDraft(draftKey, base, { base, content: base }, content), {
     initialProps: { draftKey: key, content: base },
   });
 const wait = () => act(() => vi.advanceTimersByTime(1000));
@@ -98,6 +99,60 @@ describe('Writing a draft', () => {
     act(() => result.current.remove());
     unmount();
     expect(readLessonDraft(KEY)?.content.title).toBe('Nháp');
+  });
+});
+
+describe('A draft that was taken up again', () => {
+  const found = { ...JSON.parse(stored(Date.now() - DAY)), owner: 'earlier-tab' };
+  const keep = (draft: object) => localStorage.setItem(KEY, JSON.stringify(draft));
+  const takeUp = () => {
+    keep(found);
+    return renderHook(({ content }) => useLessonDraft(KEY, base, found, content), { initialProps: { content: found.content } });
+  };
+  const fill = () =>
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full.', 'QuotaExceededError');
+    });
+
+  it('is removed at once, before this tab has written it', () => {
+    const { result, unmount } = takeUp();
+    act(() => result.current.remove());
+    unmount();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ['given up', (editor: ReturnType<typeof takeUp>) => act(() => editor.result.current.remove())],
+    ['changed back to what the server has', (editor: ReturnType<typeof takeUp>) => editor.rerender({ content: base })],
+  ])('is removed when it is %s, also when this tab never had room to write', (_, end) => {
+    const editor = takeUp();
+    fill();
+    wait();
+    editor.rerender({ content: { ...found.content, title: 'Nháp, thêm' } });
+    wait();
+    expect(editor.result.current.isKept).toBe(false);
+    end(editor);
+    wait();
+    editor.unmount();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ['the tab it came from', 'earlier-tab', 1],
+    ['a third tab, at the same time', 'third-tab', 0],
+  ])('leaves alone what %s has written since', (_, owner, later) => {
+    const { result, unmount } = takeUp();
+    keep({ ...found, owner, savedAt: found.savedAt + later, content: { ...base, title: 'Mới hơn' } });
+    act(() => result.current.remove());
+    unmount();
+    expect(readLessonDraft(KEY)?.content.title).toBe('Mới hơn');
+  });
+
+  it.each([0, 1000])('stays when it was only looked at for %i ms', (time) => {
+    const { unmount } = takeUp();
+    act(() => vi.advanceTimersByTime(time));
+    unmount();
+    expect(readLessonDraft(KEY)).toMatchObject({ base, content: found.content });
   });
 });
 

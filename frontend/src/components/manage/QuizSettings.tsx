@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: số quá lớn tính là số sai; khóa được nút "Xóa quiz"
 // 2026-12-29: tạo file, mục "Thông tin chung" của trang soạn quiz (tách từ QuizEditor)
 
 import { Trash2 } from 'lucide-react';
@@ -8,9 +9,15 @@ import { Button, Input } from '@/components/ui/primitives';
 import { MAX_TIME_LIMIT } from '@/lib/quizForm';
 import type { QuizForm, QuizProblem } from '@/lib/quizForm';
 
-/** 0, which is never allowed, for something that is no number ("-", "1e"). An empty value alone would hide that. */
-const readNumber = (input: HTMLInputElement) =>
-  input.validity.badInput ? 0 : input.value === '' ? null : Number(input.value);
+/**
+ * 0, which is never allowed, for something that is no number ("-", "1e") or too big for one ("1e309"). An empty value
+ * alone would hide that.
+ */
+const readNumber = (input: HTMLInputElement) => {
+  if (input.value === '' && !input.validity.badInput) return null;
+  const number = Number(input.value);
+  return input.validity.badInput || !Number.isFinite(number) ? 0 : number;
+};
 
 /** What belongs to the whole quiz. `children`: the panels that add many questions at once. */
 export function QuizSettings({
@@ -19,6 +26,7 @@ export function QuizSettings({
   knowsPassages,
   onChange,
   onDelete,
+  isDeleteLocked,
   children,
 }: {
   form: QuizForm;
@@ -29,6 +37,7 @@ export function QuizSettings({
   onChange: (changes: Partial<Pick<QuizForm, 'passPercent' | 'timeLimit'>>) => void;
   /** Missing while there is no quiz yet. */
   onDelete?: () => void;
+  isDeleteLocked: boolean;
   children: ReactNode;
 }) {
   return (
@@ -80,7 +89,12 @@ export function QuizSettings({
       {children}
       {onDelete && (
         <div className="border-t border-line pt-4">
-          <Button variant="ghost" className="-ml-3 h-11 px-3 text-danger hover:text-danger md:h-9" onClick={onDelete}>
+          <Button
+            variant="ghost"
+            className="-ml-3 h-11 px-3 text-danger hover:text-danger md:h-9"
+            disabled={isDeleteLocked}
+            onClick={onDelete}
+          >
             <Trash2 className="h-4 w-4" /> Xóa quiz
           </Button>
         </div>

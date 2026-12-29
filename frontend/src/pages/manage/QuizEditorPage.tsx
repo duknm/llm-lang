@@ -1,26 +1,27 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: không mở trang soạn cho bài đã bị xóa, mất quyền thì bỏ dữ liệu cũ; khóa "Xóa quiz" ở nháp cũ; đọc tên mục khi bấm Trước / Sau
 // 2026-12-29: hỏi trước khi xóa câu đã có nội dung; đầu trang và hàng nút trên điện thoại gọn lại, năm nút một hàng
 // 2026-12-29: tạo file, trang soạn quiz: danh sách câu, ô soạn một câu, phần xem trước; giữ bản nháp trên máy (thay cửa sổ QuizEditor)
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { apiClient, itemErrors } from '@/api/client';
+import { apiClient, isAccessLost, itemErrors } from '@/api/client';
 import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
 import { QuizItemPreview } from '@/components/manage/QuizItemPreview';
 import { QuizPassageEditor } from '@/components/manage/QuizPassageEditor';
 import { QuizQuestionEditor } from '@/components/manage/QuizQuestionEditor';
 import { QuizQuestionList } from '@/components/manage/QuizQuestionList';
 import { QuizSettings } from '@/components/manage/QuizSettings';
-import { QueryStatus } from '@/components/QueryStatus';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
 import { SplitView } from '@/components/SplitView';
 import { StatusText } from '@/components/StatusText';
 import { Button, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { quizFormDraftKey, removeDraft, useAuthorDraft } from '@/lib/authorDraft';
-import type { AuthorDraft } from '@/lib/authorDraft';
+import type { DraftStart } from '@/lib/authorDraft';
 import { useHeightVariable } from '@/lib/heightVariable';
 import { NO_ANSWER } from '@/lib/importedExam';
 import type { ImportedExam } from '@/lib/importedExam';
@@ -100,7 +101,7 @@ function QuizForms({
   language: Language | undefined;
   draftKey: string;
   /** What to begin with: the quiz itself, or a draft and what that one started from. */
-  start: Pick<AuthorDraft<QuizForm, QuizBase>, 'base' | 'content'>;
+  start: DraftStart<QuizForm, QuizBase>;
   /** The draft started from an older quiz: it can be read, but saving it would undo the newer one. */
   isOutdated: boolean;
 }) {
@@ -119,6 +120,8 @@ function QuizForms({
   /** A phone has only room for the list or the editor, and below `xl` the preview takes the place of the editor. */
   const [isListShown, setIsListShown] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
+  /** The open item came up by "Mục trước" or "Mục sau", which keep the focus: nothing else reads out its name. */
+  const [isStepped, setIsStepped] = useState(false);
   /** The control to focus once the open item is on screen. */
   const [target, setTarget] = useState<{ field: string } | null>(null);
   const editorRef = useRef<HTMLFieldSetElement>(null);
@@ -135,6 +138,7 @@ function QuizForms({
 
   const select = (item: QuizItem) => {
     setSelected(item);
+    setIsStepped(false);
     setIsListShown(false);
   };
   /** Opens an item and moves the focus into it. */
@@ -158,7 +162,7 @@ function QuizForms({
   }, [target]);
 
   const isChanged = useMemo(() => !isSameQuiz(form, server), [form, server]);
-  const draft = useAuthorDraft(draftKey, base, form, isChanged);
+  const draft = useAuthorDraft(draftKey, start, base, form, isChanged);
   const release = useLeaveGuard(isChanged || hasPendingImport, () => {
     if (!isChanged) return 'File Word, Excel đang mở chưa đưa vào quiz, rời trang là mất. Vẫn rời đi?';
     const lostFile = hasPendingImport ? ' File Word, Excel chưa đưa vào bản nháp thì không giữ được.' : '';
@@ -309,7 +313,9 @@ function QuizForms({
 
   const step = (offset: 1 | -1) => {
     const next = order[order.indexOf(selected) + offset];
-    if (next !== undefined) select(next);
+    if (next === undefined) return;
+    select(next);
+    setIsStepped(true);
   };
 
   const renderItem = () => {
@@ -488,6 +494,7 @@ function QuizForms({
               onShowList={() => setIsListShown(true)}
               onPreview={() => setIsPreviewing(true)}
             />
+            <p role="status" className="sr-only">{isStepped && (nameOf(selected) ?? 'Thông tin chung')}</p>
             <fieldset ref={editorRef} disabled={isPending} className="min-w-0">
               {/* Never taken down: a file that waits in here would be lost. */}
               <div hidden={selected !== 'settings'}>
@@ -505,6 +512,7 @@ function QuizForms({
                         }
                       : undefined
                   }
+                  isDeleteLocked={isOutdated}
                 >
                   {/* Closed, they are two buttons side by side. */}
                   <div data-field="import" tabIndex={-1} className="flex flex-wrap gap-3 rounded-xl [&>section]:w-full">
@@ -610,7 +618,7 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
   userId: string;
 }) {
   const navigate = useNavigate();
-  const [server] = useState(() => ({ base: toQuizBase(quiz), content: toQuizForm(quiz) }));
+  const [server] = useState<DraftStart<QuizForm, QuizBase>>(() => ({ base: toQuizBase(quiz), content: toQuizForm(quiz) }));
   const [start, setStart] = useState(server);
   const [found, setFound] = useState(() => {
     const draft = readQuizFormDraft(userId, lesson.id);
@@ -680,20 +688,17 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
 }
 
 function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string }) {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { languages } = useManage();
   // Of the moment the page was opened: from then on, who is logged in changes nothing here.
   const [userId] = useState(() => user!.id);
 
-  const courseQuery = useQuery({
+  const courseOptions = {
     queryKey: ['manage-course-detail', courseId],
     queryFn: () => apiClient.getManageCourseDetail(courseId),
-  });
-  const course = courseQuery.data;
-  const found = course?.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId);
-  // Stays when the lesson is deleted elsewhere: what was typed must not vanish with it.
-  const [lesson, setLesson] = useState(found);
-  if (found && !lesson) setLesson(found);
+  };
+  const courseQuery = useQuery(courseOptions);
 
   // A save that goes on from before this page was left. Its version is the one to start from.
   const isSaving = useIsMutating({ mutationKey: changeKey(lessonId) }) > 0;
@@ -702,47 +707,65 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
   // Loaded once per opening: a background reload must not replace what is being typed.
   const quizQuery = useQuery({
     queryKey: ['manage-quiz', lessonId],
-    queryFn: () => apiClient.getManageQuiz(lessonId),
+    queryFn: async () => {
+      const quiz = await apiClient.getManageQuiz(lessonId);
+      // The API says the same when the lesson is gone, and what is known of the course may be from before that.
+      if (!quiz) await queryClient.fetchQuery({ ...courseOptions, staleTime: 0, retry: false });
+      return quiz;
+    },
     enabled: isReady,
     staleTime: Infinity,
     gcTime: 0,
   });
 
+  const isLost = isAccessLost(courseQuery.error) || isAccessLost(quizQuery.error);
+  const lesson = isLost
+    ? undefined
+    : courseQuery.data?.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId);
+  // From then on the editor stays, whatever happens to the course: what was typed must not vanish with it.
+  const [opened, setOpened] = useState<{ lesson: QuizLesson; quiz: ManageQuiz | null } | null>(null);
+  if (!opened && lesson && quizQuery.data !== undefined) setOpened({ lesson, quiz: quizQuery.data });
+
   const lessonLink = `/manage/courses/${courseId}?lesson=${lessonId}&tab=quiz`;
-  if (lesson && quizQuery.data !== undefined) {
+  if (opened) {
     return (
       <QuizEditor
-        lesson={lesson}
+        lesson={opened.lesson}
         lessonLink={lessonLink}
-        quiz={quizQuery.data}
-        language={languages.find((l) => l.code === course?.languageCode)}
+        quiz={opened.quiz}
+        language={languages.find((l) => l.code === courseQuery.data?.languageCode)}
         draftKey={quizFormDraftKey(userId, lessonId)}
         userId={userId}
       />
     );
   }
 
+  const [backLink, backLabel] = isLost
+    ? ['/manage/courses', 'Tất cả khóa học']
+    : lesson
+      ? [lessonLink, 'Về bài học']
+      : [`/manage/courses/${courseId}`, 'Về khóa học'];
   return (
     <div className="space-y-3 p-4 sm:p-6">
-      <Link to={lesson ? lessonLink : `/manage/courses/${courseId}`} replace className={buttonClass('ghost', 'lg', '-ml-3 px-3')}>
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {lesson ? 'Về bài học' : 'Về khóa học'}
+      <Link to={backLink} replace className={buttonClass('ghost', 'lg', '-ml-3 px-3')}>
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {backLabel}
       </Link>
       <h1 className="break-words text-xl font-bold text-ink">{lesson ? `Quiz: ${lesson.title}` : 'Quiz'}</h1>
       {!isReady ? (
         <p role="status" className="text-sm text-ink-muted">Đang đợi lần lưu trước xong...</p>
-      ) : !lesson ? (
-        course ? (
-          <StatusText tone="warning" role="status">Không tìm thấy bài học này trong khóa. Có thể đã bị xóa.</StatusText>
-        ) : (
-          <QueryStatus
-            query={courseQuery}
-            loading="Đang tải khóa học..."
-            fallback="Không tải được khóa học."
-            notFound="Không tìm thấy khóa học."
-          />
-        )
-      ) : (
+      ) : !shownData(courseQuery) ? (
+        <QueryStatus
+          query={courseQuery}
+          loading="Đang tải khóa học..."
+          fallback="Không tải được khóa học."
+          notFound="Không tìm thấy khóa học."
+        />
+      ) : lesson || isLost || quizQuery.isPending ? (
         <QueryStatus query={quizQuery} loading="Đang tải quiz..." fallback="Không tải được quiz." />
+      ) : courseQuery.isFetching ? (
+        <p role="status" className="text-sm text-ink-muted">Đang tải khóa học...</p>
+      ) : (
+        <StatusText tone="warning" role="status">Không tìm thấy bài học này trong khóa. Có thể đã bị xóa.</StatusText>
       )}
     </div>
   );

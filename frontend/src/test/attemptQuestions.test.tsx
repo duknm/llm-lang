@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca lựa chọn đã chọn khi không có kết quả chấm, câu bỏ trống
 // 2026-12-29: cửa sổ không đổi bề ngang khi chuyển câu
 // 2026-12-29: tạo file, lưới số câu và cửa sổ một câu của lần làm: bộ lọc, Trước / Sau, phím, focus, bài đọc giữ chỗ, giọng đọc
 
@@ -175,6 +176,38 @@ describe('One question', () => {
     speech.cancel.mockClear();
     click('Sau');
     expect(speech.cancel).toHaveBeenCalled();
+  });
+
+  describe('with options', () => {
+    const options = ['one', 'two', 'three'];
+    /** Text, whether it has an icon, and its colors. */
+    const lines = () =>
+      within(dialog()).getAllByRole('listitem').map((line) => [
+        line.textContent!.replace(/\s+/g, ' ').trim(),
+        line.querySelector('svg') !== null,
+        ['danger', 'success', 'raised'].filter((tone) => line.className.includes(tone)).join(),
+      ]);
+
+    it('says which one was wrong and which one is right', () => {
+      show([question('a', 'wrong', { options, givenAnswer: 'one', correctAnswers: ['two'] })]);
+      click('Câu 1, sai');
+      expect(lines()).toEqual([['A. one Bạn chọn', true, 'danger'], ['B. two Đáp án đúng', true, 'success'], ['C. three', false, '']]);
+    });
+
+    it.each([
+      ['there is no result', null, null],
+      ['it was right with the answers of then', 'correct', ['two']],
+    ] as const)('does not call the chosen one wrong when %s', (_, state, right) => {
+      show([question('a', state, { options, givenAnswer: 'one', correctAnswers: right && [...right] })]);
+      click(state ? 'Câu 1, đúng' : 'Câu 1');
+      expect(lines()[0]).toEqual(['A. one Bạn chọn', false, 'raised']);
+    });
+
+    it.each(['skipped', null] as const)('calls none of them chosen when nothing was answered: %s', (state) => {
+      show([question('a', state, { options: ['', ...options], givenAnswer: '', correctAnswers: null })]);
+      click(state ? 'Câu 1, bỏ trống' : 'Câu 1');
+      expect(dialog()).not.toHaveTextContent('Bạn chọn');
+    });
   });
 
   it('shows typed answers as they were typed, and does not repeat a right one to the learner', () => {

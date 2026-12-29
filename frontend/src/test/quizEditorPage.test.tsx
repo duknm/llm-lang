@@ -1,11 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca nháp của phiên trước, mở trang bằng dữ liệu khóa cũ, số quá lớn, tên mục được đọc lên
 // 2026-12-29: hỏi trước khi xóa câu đã có nội dung
 // 2026-12-29: tạo file, trang soạn quiz: kiểm tra cả quiz khi lưu, lỗi của API theo câu, bản nháp, khóa khi đang lưu, focus
 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { quizFormDraftKey } from '@/lib/authorDraft';
-import { readQuizFormDraft } from '@/lib/quizForm';
+import { readQuizFormDraft, toQuizBase, toQuizForm } from '@/lib/quizForm';
 import {
   closeApp, LESSON_URL, openApp, openedRow, openQuizEditor, openRow, prompts, QUIZ_API, QUIZ_URL, row, rows, typedQuestion, where,
 } from '@/test/quizEditor';
@@ -97,6 +98,19 @@ describe('Saving the whole quiz while one question is open', () => {
     expect(openedRow()).toBe('Thông tin chung Cần sửa');
     expect(field(label)).toHaveFocus();
     expect(field(label)).toHaveAccessibleDescription(message);
+  });
+
+  it('says at the first option that no answer is marked as right', async () => {
+    await openQuizEditor(saved);
+    click('Thêm câu hỏi');
+    type('Câu hỏi', 'Hỏi');
+    type('Câu 5: lựa chọn 1', 'a');
+    type('Câu 5: lựa chọn 2', 'b');
+    click('Lưu quiz');
+    const mark = (option: number) => screen.getByRole('radio', { name: `Câu 5: lựa chọn ${option} là đáp án đúng` });
+    expect(mark(1)).toHaveFocus();
+    expect(mark(1)).toHaveAccessibleDescription('Chưa đánh dấu đáp án đúng.');
+    expect(mark(2)).not.toHaveAccessibleDescription();
   });
 
   it('does not save a passage without a question', async () => {
@@ -229,6 +243,22 @@ describe('Focus and place while questions come and go', () => {
   });
 });
 
+it('reads out the name of what "Mục trước" and "Mục sau" open, and of nothing else', async () => {
+  await openQuizEditor(saved);
+  const spoken = () => within(screen.getByRole('region', { name: 'Phần đang soạn' })).getAllByRole('status')[0].textContent;
+  expect(spoken()).toBe('');
+  click('Mục sau');
+  expect(spoken()).toBe('Bài đọc 1');
+  click('Mục sau');
+  expect(spoken()).toBe('Câu 2');
+  openRow('Câu 1');
+  expect(spoken()).toBe('');
+  click('Mục trước');
+  expect(spoken()).toBe('Thông tin chung');
+  click('Mục trước');
+  expect(spoken()).toBe('Thông tin chung');
+});
+
 describe('The draft of a quiz', () => {
   it('is kept when the page is left, after saying so, and can be taken up again', async () => {
     const editor = await openQuizEditor(saved, { [PUT]: saved });
@@ -293,6 +323,9 @@ describe('The draft of a quiz', () => {
     openRow('Câu 2');
     expect(field('Câu hỏi')).toHaveValue('Đang sửa');
     expect(button('Lưu quiz')).toBeDisabled();
+    openRow('Thông tin chung');
+    if (now()) expect(button('Xóa quiz')).toBeDisabled();
+    openRow('Câu 2');
     expect(screen.getByText(/Bản nháp này soạn từ bản cũ của quiz nên không lưu được/)).toBeInTheDocument();
     // Written again it still belongs to the old one.
     type('Câu hỏi', 'Đang sửa nữa');
@@ -357,6 +390,70 @@ describe('The draft of a quiz', () => {
     expect(confirm.mock.lastCall?.[0]).toMatch(/không giữ được bản nháp: rời trang là mất phần vừa sửa/);
     click('Lưu quiz');
     await waitFor(() => expect(editor.puts()).toHaveLength(1));
+  });
+
+  it.each([
+    ['Ngưỡng đạt (%)', /^Ngưỡng đạt phải là số nguyên/],
+    ['Giới hạn thời gian (phút)', /^Giới hạn thời gian phải là số nguyên/],
+  ])('can still be read after a number that is too big: %s', async (label, message) => {
+    await openQuizEditor(saved);
+    openRow('Thông tin chung');
+    // A browser that takes it for a number. Chrome and jsdom do not.
+    Object.defineProperty(field(label), 'value', { configurable: true, get: () => '1e309', set: () => {} });
+    fireEvent.input(field(label));
+    hidePage();
+    expect(readDraft()).not.toBeNull();
+    click('Lưu quiz');
+    expect(field(label)).toHaveAccessibleDescription(message);
+  });
+
+  /** Of an earlier session: this tab has never written it. */
+  const leaveEarlierDraft = (version: number) => {
+    const form = toQuizForm(saved);
+    const draft = {
+      savedAt: Date.now() - 60_000, owner: 'earlier-tab', base: { ...toQuizBase(saved), version },
+      content: { ...form, questions: form.questions.map((d) => (d.id === 'q-2' ? { ...d, prompt: 'Của phiên trước' } : d)) },
+    };
+    localStorage.setItem(KEY, JSON.stringify(draft));
+    return draft;
+  };
+  const takeUp = async (version = 3, extra = {}) => {
+    const draft = leaveEarlierDraft(version);
+    const app = openApp(QUIZ_URL, { [`GET ${QUIZ_API}`]: saved, ...extra });
+    fireEvent.click(await screen.findByRole('button', { name: version === 3 ? 'Soạn tiếp' : 'Xem bản nháp' }));
+    return { ...app, draft };
+  };
+
+  it.each([
+    ['given up', 3, 'Hủy', {}],
+    ['only looked at and given up', 2, 'Hủy', {}],
+    ['saved', 3, 'Lưu quiz', { [PUT]: saved }],
+    ['deleted with its quiz', 3, 'Xóa quiz', { [DELETE]: () => undefined }],
+  ])('from an earlier session is gone when it is %s at once', async (_, version, name, extra) => {
+    await takeUp(version, extra);
+    confirm.mockReturnValue(true);
+    openRow('Thông tin chung');
+    click(name);
+    await waitFor(() => expect(where()).toBe(LESSON_URL));
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('from an earlier session stays when it was only taken up', async () => {
+    const { draft } = await takeUp();
+    confirm.mockReturnValue(true);
+    leaveByMenu();
+    await waitFor(() => expect(where()).not.toBe(QUIZ_URL));
+    expect(readDraft()).toMatchObject({ base: draft.base, content: { questions: [{}, { prompt: 'Của phiên trước' }, {}, {}] } });
+  });
+
+  it('from an earlier session is given up without what its own tab has written since', async () => {
+    const { draft } = await takeUp();
+    const newer = JSON.stringify({ ...draft, savedAt: draft.savedAt + 1 });
+    localStorage.setItem(KEY, newer);
+    confirm.mockReturnValue(true);
+    click('Hủy');
+    await waitFor(() => expect(where()).toBe(LESSON_URL));
+    expect(localStorage.getItem(KEY)).toBe(newer);
   });
 
   it('of the other tab stays when this one saves its own', async () => {
@@ -467,7 +564,96 @@ describe('While the quiz is being saved', () => {
   });
 });
 
+describe('Opening the page with a course that was loaded before', () => {
+  const COURSE_API = 'GET /api/manage/courses/c-1';
+  const denied = problem(403, { detail: 'Không có quyền.' });
+  const missing = problem(404, { detail: 'Không có.' });
+  /** From the page of the lesson, so that the course is known already. What the server has by now is in `now`. */
+  const follow = async (now: Record<string, unknown>) => {
+    const app = openApp(LESSON_URL, { [`GET ${QUIZ_API}`]: saved });
+    const link = await screen.findByRole('link', { name: 'Sửa quiz' });
+    Object.assign(app.routes, now);
+    const loads = () => app.calls.filter((c) => `${c.method} ${c.path}` === COURSE_API).length;
+    const before = loads();
+    fireEvent.click(link);
+    await waitFor(() => expect(where()).toBe(QUIZ_URL));
+    return { ...app, reloads: () => loads() - before };
+  };
+  const courseNow = (lessons: object[]) => () => ({
+    id: 'c-1', slug: 'khoa', title: 'Khóa một', languageCode: 'en', status: 'Draft', chapters: [{ id: 'ch-1', title: 'Chương 1', orderIndex: 1, lessons }],
+  });
+  const lesson = { id: 'l-1', title: 'Bài 1', orderIndex: 1 };
+  const noEditor = async () => {
+    await pause();
+    expect(screen.queryByRole('button', { name: 'Lưu quiz' })).not.toBeInTheDocument();
+  };
+
+  it('does not offer to write a quiz for a lesson that was deleted elsewhere', async () => {
+    await follow({ [`GET ${QUIZ_API}`]: missing, [COURSE_API]: courseNow([]) });
+    expect(await screen.findByText(/Không tìm thấy bài học này trong khóa/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Về khóa học' })).toHaveAttribute('href', '/manage/courses/c-1');
+    await noEditor();
+  });
+
+  it.each([
+    ['the course is gone', missing, missing],
+    ['the course may not be seen any more', missing, denied],
+    ['the quiz may not be seen any more', denied, courseNow([lesson])],
+  ])('shows nothing of the lesson when %s', async (_, quizNow, course) => {
+    await follow({ [`GET ${QUIZ_API}`]: quizNow, [COURSE_API]: course });
+    const back = await screen.findByRole('link', { name: 'Tất cả khóa học' });
+    expect(back).toHaveAttribute('href', '/manage/courses');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/Bài 1/)).not.toBeInTheDocument();
+    await noEditor();
+  });
+
+  it('asks again whether the lesson is there before a new quiz can be written, and can try that again', async () => {
+    let answer = (_: unknown) => {};
+    const app = await follow({ [`GET ${QUIZ_API}`]: missing, [COURSE_API]: () => new Promise((resolve) => (answer = resolve)) });
+    await waitFor(() => expect(app.reloads()).toBe(1));
+    await noEditor();
+    app.routes[COURSE_API] = courseNow([lesson]);
+    await act(async () => answer(problem(400, { detail: 'Lỗi thử' })()));
+    expect(await screen.findByText(/Lỗi thử/)).toBeInTheDocument();
+    click('Tải lại');
+    expect(await screen.findByRole('button', { name: 'Lưu quiz' })).toBeInTheDocument();
+    expect(screen.getByText('Tạo quiz')).toBeInTheDocument();
+  });
+
+  it('does not wait for the course when there is a quiz', async () => {
+    const app = await follow({ [COURSE_API]: () => new Promise(() => {}) });
+    expect(await screen.findByRole('button', { name: 'Lưu quiz' })).toBeInTheDocument();
+    expect(app.reloads()).toBe(0);
+  });
+
+  it.each([
+    ['a quiz', 400, saved], ['a quiz', 403, saved], ['a quiz', 404, saved],
+    ['no quiz', 400, missing], ['no quiz', 403, missing], ['no quiz', 404, missing],
+  ])('keeps the open editor of a lesson with %s when the course answers %i later', async (_, status, quiz) => {
+    const app = await follow({ [`GET ${QUIZ_API}`]: quiz });
+    await screen.findByRole('button', { name: 'Lưu quiz' });
+    openRow('Câu 1');
+    type('Câu hỏi', 'Đang soạn');
+    const box = field('Câu hỏi');
+    const before = app.reloads();
+    app.routes[COURSE_API] = problem(status, { detail: 'Không được.' });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_600_000);
+    act(() => void window.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(app.reloads()).toBeGreaterThan(before));
+    await pause();
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveValue('Đang soạn');
+    expect(button('Lưu quiz')).toBeEnabled();
+  });
+});
+
 describe('Opening the page', () => {
+  it.each([403, 404])('leads to all courses when the course answers %i', async (status) => {
+    openApp(QUIZ_URL, { [`GET ${QUIZ_API}`]: problem(status, { detail: 'Không được.' }), 'GET /api/manage/courses/c-1': problem(status, { detail: 'Không được.' }) });
+    expect(await screen.findByRole('link', { name: 'Tất cả khóa học' })).toHaveAttribute('href', '/manage/courses');
+  });
+
   it('says when the lesson is not in the course, and leads back to it', async () => {
     openApp('/manage/courses/c-1/lessons/gone/quiz');
     expect(await screen.findByText(/Không tìm thấy bài học này trong khóa/)).toBeInTheDocument();

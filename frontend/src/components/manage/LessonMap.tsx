@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: rê chuột thì viền ô đậm lên, bỏ cặp dark:
 // 2026-12-29: tạo file, bản đồ bài học của một người học: mỗi chương một hàng, mỗi bài một ô
 
 import { Link } from 'react-router-dom';
@@ -78,7 +79,7 @@ export function LessonMap({ chapters, lessons, linkTo }: {
                         {...linkTo(lesson, latestAttemptId)}
                         aria-label={label}
                         title={label}
-                        className={cn(cellClass, className, 'hover:brightness-95 dark:hover:brightness-125')}
+                        className={cn(cellClass, className, 'hover:border-solid hover:border-current')}
                       >
                         {content}
                       </Link>

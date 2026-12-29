@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca link về khóa học ở trang hồ sơ, phần giới thiệu khóa cuộn được bằng bàn phím
 // 2026-12-29: nhận ra trang khóa học qua số chương và tên bài, vì tên chương nay có ở cả hai khung
 // 2026-12-29: theo các đường dẫn mới của khu Quản lý (tab Nội dung, tab Cài đặt, bảng khóa học)
 // 2026-12-29: lỗi slug mất khi tên khóa điền lại slug
@@ -153,6 +154,20 @@ describe('A failed reload in the background', () => {
       expect(screen.queryByText(STALE)).not.toBeInTheDocument();
     }
   );
+});
+
+it('gives the way back from a profile that cannot be loaded one stop for the keyboard', async () => {
+  openApp('/profile', { 'GET /api/users/me/profile': problem(403, 'Không xem được.') });
+  const link = await screen.findByRole('link', { name: 'Về khóa học' });
+  expect(link).toHaveAttribute('href', '/courses');
+  expect(within(link).queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('lets the keyboard scroll a long description of a course', async () => {
+  openApp('/courses/khoa', { 'GET /api/courses/khoa': () => ({ ...detail(), description: 'Dài lắm' }) });
+  const about = await screen.findByRole('region', { name: 'Giới thiệu khóa học' });
+  expect(about).toHaveTextContent('Dài lắm');
+  expect(about).toHaveAttribute('tabindex', '0');
 });
 
 describe('The first load', () => {

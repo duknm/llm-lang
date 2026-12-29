@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: hủy hoặc lưu ngay sau khi soạn tiếp thì nháp cũ cũng mất
 // 2026-12-29: soạn tiếp nháp cũ thì vẫn giữ bản gốc của nó
 // 2026-12-29: tạo file, soạn bài giảng ngay trên trang, giữ bản nháp trên máy (tách từ ManagePage)
 
@@ -11,7 +12,7 @@ import { StatusText } from '@/components/StatusText';
 import { Button, Input, Textarea } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 import { isSameLessonText, lessonDraftKey, readLessonDraft, removeDraft, useLessonDraft } from '@/lib/authorDraft';
-import type { AuthorDraft, LessonText } from '@/lib/authorDraft';
+import type { DraftStart, LessonText } from '@/lib/authorDraft';
 import { useLeaveGuard } from '@/lib/leaveGuard';
 import { cn, formatDateTime } from '@/lib/utils';
 import type { CourseContext } from '@/pages/manage/ManageCourseLayout';
@@ -52,7 +53,7 @@ function LessonForm({
   /** What the server has. */
   server: LessonText;
   /** What to begin with: the same, or a draft and what that one started from. */
-  start: Pick<AuthorDraft<LessonText>, 'base' | 'content'>;
+  start: DraftStart<LessonText>;
 }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState(start.content);
@@ -60,7 +61,7 @@ function LessonForm({
   /** Below `xl` there is only room for one of the two. */
   const [isPreviewing, setIsPreviewing] = useState(false);
 
-  const draft = useLessonDraft(draftKey, server, start.base, text);
+  const draft = useLessonDraft(draftKey, server, start, text);
   const release = useLeaveGuard(draft.isChanged, () =>
     draft.flush()
       ? 'Bài giảng chưa lưu. Bản nháp được giữ trên máy này, mở lại bài để soạn tiếp. Rời đi?'
@@ -216,7 +217,7 @@ export function LessonEditor(props: LessonEditorProps) {
       ? { title: lesson.title, videoUrl: lesson.videoUrl ?? '', contentMarkdown: lesson.contentMarkdown }
       : NEW_LESSON
   );
-  const [start, setStart] = useState({ base: server, content: server });
+  const [start, setStart] = useState<DraftStart<LessonText>>({ base: server, content: server });
   const [found, setFound] = useState(() => {
     const draft = readLessonDraft(draftKey);
     if (!draft || !isSameLessonText(draft.content, server)) return draft;

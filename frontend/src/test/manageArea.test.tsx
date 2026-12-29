@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca đóng cửa sổ tạo khóa, hủy hoặc lưu ngay sau khi soạn tiếp
 // 2026-12-29: soạn quiz là một trang: rời thì hỏi, bản nháp được giữ
 // 2026-12-29: thêm ca từ màn thêm bài về chương, lời báo cũ, nháp giữ bản gốc, mục lục cuộn tới mục đang mở, chương và xuất bản chạy đúng
 // 2026-12-29: tạo file, đường dẫn của khu Quản lý, mục lục, hỏi trước khi rời màn đang soạn, bản nháp bài giảng
@@ -530,6 +531,20 @@ describe('Taking up a draft again', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
+  it.each([
+    ['given up', 'Hủy'],
+    ['saved', 'Lưu bài học'],
+  ])('is gone when it is %s at once, before this tab has written it', async (_, name) => {
+    store('Bản nháp');
+    openApp(`${COURSE}?lesson=l-1`, { 'PUT /api/manage/lessons/l-1': () => undefined });
+    await press('Sửa bài giảng');
+    await press('Soạn tiếp');
+    confirm.mockReturnValue(true);
+    fireEvent.click(button(name));
+    await waitFor(() => expect(screen.queryByLabelText('Tiêu đề bài học')).not.toBeInTheDocument());
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
   it('says when the lesson was changed elsewhere since', async () => {
     store('Bản nháp', 'Tên cũ');
     openApp(`${COURSE}?lesson=l-1`);
@@ -688,6 +703,53 @@ describe('The message about the last change', () => {
   });
 });
 
+describe('Closing the window for a new course', () => {
+  const ways: [string, () => void][] = [
+    ['Escape', () => void fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+    ['the X', () => void fireEvent.click(button('Đóng hộp thoại'))],
+    ['"Hủy"', () => void fireEvent.click(button('Hủy'))],
+  ];
+  const openWindow = async () => {
+    openApp('/manage/courses');
+    await press('Tạo khóa học');
+  };
+  const name = () => screen.queryByLabelText('Tên khóa học');
+
+  it.each(ways)('with %s: asks nothing while it is empty', async (_, close) => {
+    await openWindow();
+    close();
+    expect(name()).not.toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it.each(ways)('with %s: asks once something was typed, and a no keeps it', async (_, close) => {
+    await openWindow();
+    fireEvent.change(name()!, { target: { value: 'Khóa mới' } });
+    close();
+    expect(confirm.mock.calls).toEqual([['Thông tin khóa học chưa lưu, đóng cửa sổ là mất phần vừa nhập. Vẫn đóng?']]);
+    expect(name()).toHaveValue('Khóa mới');
+    confirm.mockReturnValue(true);
+    close();
+    expect(name()).not.toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('also asks when Escape comes right after the first letter, before the page is drawn again', async () => {
+  openApp('/manage/courses');
+  await press('Tạo khóa học');
+  const box = screen.getByLabelText<HTMLInputElement>('Tên khóa học');
+  // Without act(), which would finish all the work in between.
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'K');
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  vi.unstubAllGlobals();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  await settle();
+  expect(box).toBeInTheDocument();
+});
+
 describe('Changes that work', () => {
   /** What the server has from now on. */
   const serve = (routes: Routes, extra: object) => {
@@ -731,6 +793,7 @@ describe('Changes that work', () => {
     expect(where()).toBe(COURSE);
     expect(screen.getByText(/^Đã lưu thông tin khóa học/)).toBeInTheDocument();
     expect(sent('POST /api/manage/courses').map((c) => c.body)).toMatchObject([{ title: 'Khóa một', languageCode: 'zh', visibility: 'Public' }]);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('adds a chapter at the end, and opens it', async () => {

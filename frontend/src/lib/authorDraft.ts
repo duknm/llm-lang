@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xóa được đúng bản nháp vừa nhận lại, kể cả khi tab này chưa ghi lần nào
 // 2026-12-29: tách phần chung (readDraft, useAuthorDraft) để nháp quiz dùng lại
 // 2026-12-29: soạn tiếp nháp cũ thì vẫn giữ bản gốc của nó
 // 2026-12-29: tạo file, giữ bản nháp bài giảng đang soạn trên máy
@@ -22,6 +23,9 @@ export interface AuthorDraft<T, B = T> {
   base: B;
   content: T;
 }
+
+/** What an editor begins with: what the server has, or a draft that was taken up again. */
+export type DraftStart<T, B = T> = Pick<AuthorDraft<T, B>, 'base' | 'content'> & Partial<AuthorDraft<T, B>>;
 
 /** The fields of a lesson that are written by hand. */
 export type LessonText = { title: string; videoUrl: string; contentMarkdown: string };
@@ -73,10 +77,16 @@ export function removeDraft(key: string): void {
   }
 }
 
-function removeOwnDraft(key: string): void {
+/**
+ * Removes what this tab wrote, or the very draft it took up. Not what the tab that wrote that one has written since: it
+ * may still be open.
+ */
+function removeOwnDraft(key: string, start: DraftStart<unknown>): void {
   try {
     const draft = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<AuthorDraft<unknown>> | null;
-    if (draft?.owner === TAB_ID) removeDraft(key);
+    if (!draft) return;
+    const isTakenUp = start.savedAt !== undefined && draft.savedAt === start.savedAt && draft.owner === start.owner;
+    if (draft.owner === TAB_ID || isTakenUp) removeDraft(key);
   } catch {
     // Blocked or broken: not written by this tab.
   }
@@ -107,8 +117,9 @@ export function removeOldDrafts(): void {
  * `isChanged`: compared with what the server had when the editor was opened. Without a change nothing is kept. `base` is
  * what the draft started from. For one that was taken up again that is older, and must stay so, or nobody is told any
  * more that it overwrites something newer. Both `base` and `content` must stay the same object until they change.
+ * `start`: of the first render. It may never be written again from here, when there is no time or no room for that.
  */
-export function useAuthorDraft<T, B>(key: string, base: B, content: T, isChanged: boolean) {
+export function useAuthorDraft<T, B>(key: string, start: DraftStart<T, B>, base: B, content: T, isChanged: boolean) {
   const [firstKey] = useState(key);
   const [isKept, setIsKept] = useState(true);
   /** What still has to be done to the stored draft. */
@@ -125,7 +136,7 @@ export function useAuthorDraft<T, B>(key: string, base: B, content: T, isChanged
   useEffect(() => {
     pending.current = () => {
       if (!isChanged) {
-        removeOwnDraft(firstKey);
+        removeOwnDraft(firstKey, start);
         return true;
       }
       try {
@@ -160,11 +171,11 @@ export function useAuthorDraft<T, B>(key: string, base: B, content: T, isChanged
     /** After saving, or after giving the changes up. */
     remove: () => {
       pending.current = null;
-      removeOwnDraft(firstKey);
+      removeOwnDraft(firstKey, start);
     },
   };
 }
 
 /** `server` is the text when the editor was opened: the same again is no change. */
-export const useLessonDraft = (key: string, server: LessonText, base: LessonText, content: LessonText) =>
-  useAuthorDraft(key, base, content, !isSameLessonText(content, server));
+export const useLessonDraft = (key: string, server: LessonText, start: DraftStart<LessonText>, content: LessonText) =>
+  useAuthorDraft(key, start, start.base, content, !isSameLessonText(content, server));

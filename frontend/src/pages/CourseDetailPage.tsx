@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: phần giới thiệu dài cuộn được bằng bàn phím
 // 2026-12-29: chương bên trái, bài của chương đang chọn bên phải (?chapter=); đầu trang gọn, phần giới thiệu gập được
 // 2026-12-28: mục lục gập theo chương (CourseOutline); nút học tiếp kèm tên bài nằm ngay dưới tên khóa
 // 2026-12-25: thêm nhãn Riêng tư; đăng ký xong làm mới mọi cache của khóa học
@@ -200,9 +201,14 @@ export function CourseDetailPage() {
               Giới thiệu khóa học
             </summary>
             {/* The lessons below need the rest of the screen. */}
-            <p className="max-w-4xl whitespace-pre-line break-words text-sm leading-relaxed text-ink-soft focus-visible:-outline-offset-2 md:max-h-[20dvh] md:overflow-y-auto">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Giới thiệu khóa học"
+              className="max-w-4xl whitespace-pre-line break-words text-sm leading-relaxed text-ink-soft focus-visible:-outline-offset-2 md:max-h-[20dvh] md:overflow-y-auto"
+            >
               {course.description}
-            </p>
+            </div>
           </details>
         )}
       </header>

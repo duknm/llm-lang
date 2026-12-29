@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lựa chọn đã chọn chỉ tô đỏ khi biết câu đó sai; câu bỏ trống không có lựa chọn nào được ghi là đã chọn
 // 2026-12-29: cửa sổ của câu không có bài đọc cao vừa nội dung; Trước / Sau đứng yên khi chuyển câu
 // 2026-12-29: tạo file, xem từng câu của một lần làm: bộ lọc, lưới số câu, cửa sổ một câu; dùng chung cho người học và người dạy (thay danh sách thẻ của AttemptReview, AttemptDetail)
 
@@ -68,22 +69,24 @@ function Answers({ texts, hasMarks, language }: {
   );
 }
 
-function OptionLine({ letter, option, isRight, isChosen, isOwn, language }: {
+function OptionLine({ letter, option, isRight, isChosen, isWrong, isOwn, language }: {
   letter: string;
   option: string;
   isRight: boolean;
   isChosen: boolean;
+  /** Chosen, and known to be wrong. */
+  isWrong: boolean;
   isOwn: boolean;
   language: Language | null;
 }) {
   const chosen = isOwn ? 'Bạn chọn' : 'Đã chọn';
   const note = isChosen ? (isRight ? `${chosen}, đúng` : chosen) : isRight ? 'Đáp án đúng' : null;
-  const Icon = isRight ? CheckCircle2 : XCircle;
+  const Icon = isRight ? CheckCircle2 : isWrong ? XCircle : null;
   return (
     <li
       className={cn(
         'flex flex-wrap items-baseline gap-x-2 rounded-lg px-3 py-2 text-ink-soft',
-        isRight ? 'bg-success-soft text-success' : isChosen && 'bg-danger-soft text-danger'
+        isRight ? 'bg-success-soft text-success' : isWrong ? 'bg-danger-soft text-danger' : isChosen && 'bg-raised text-ink'
       )}
     >
       <span className="font-semibold">{letter}.</span>{' '}
@@ -92,7 +95,7 @@ function OptionLine({ letter, option, isRight, isChosen, isOwn, language }: {
       </span>{' '}
       {note && (
         <span className="flex items-center gap-1 text-xs font-semibold">
-          <Icon aria-hidden="true" className="h-3.5 w-3.5" /> {note}
+          {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />} {note}
         </span>
       )}
     </li>
@@ -150,17 +153,22 @@ function QuestionBody({ question, isOwn, language, voice }: {
 
       {options && options.length > 0 ? (
         <ul className="space-y-1">
-          {options.map((option, index) => (
-            <OptionLine
-              key={index}
-              letter={optionLetter(index)}
-              option={option}
-              isRight={Boolean(correctAnswers?.includes(option))}
-              isChosen={option === givenAnswer}
-              isOwn={isOwn}
-              language={language}
-            />
-          ))}
+          {options.map((option, index) => {
+            const isChosen = givenAnswer.trim() !== '' && option === givenAnswer;
+            const isRight = Boolean(correctAnswers?.includes(option));
+            return (
+              <OptionLine
+                key={index}
+                letter={optionLetter(index)}
+                option={option}
+                isRight={isRight}
+                isChosen={isChosen}
+                isWrong={isChosen && !isRight && state === 'wrong'}
+                isOwn={isOwn}
+                language={language}
+              />
+            );
+          })}
         </ul>
       ) : (
         <div className="space-y-2 text-sm text-ink-soft">
