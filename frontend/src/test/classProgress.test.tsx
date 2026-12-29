@@ -1,4 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: rời trang trước khi xóa cache, để dữ liệu của test này không lọt sang test sau
+// 2026-12-29: trang lớp gọi thêm kết quả các quiz, và tải lại chúng sau khi sửa khóa
+// 2026-12-29: thêm ca xem câu có bài đọc, lựa chọn, giải thích
+// 2026-12-29: vào lớp từ thẻ khóa học
 // 2026-12-29: lớp là một bảng; trang một người học có danh sách lớp, người trước / sau, bản đồ bài học; lần làm là cả trang với lưới số câu
 // 2026-12-29: lớp là tab Học viên của khóa, ở /learners
 // 2026-12-23: thêm ca Back sau khi đóng lần làm, focus vào danh sách câu, tải lại số liệu sau khi sửa khóa
@@ -120,6 +124,7 @@ function open(url: string, routes: Record<string, unknown> = {}, role = 'Author'
     [`GET ${API}`]: course,
     [`GET ${API}/learners`]: learners,
     [`GET ${API}/weak-words`]: weakWords,
+    [`GET ${API}/quizzes`]: { learnerCount: 3, quizzes: [], chapters: [] },
     [`GET ${API}/learners/id-An`]: progress,
     [`GET ${API}/learners/id-An/attempts/a-1`]: detail,
     ...routes,
@@ -151,7 +156,11 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
 });
 afterEach(() => {
-  // App keeps one query cache for the whole file; signing out empties it.
+  // App keeps one query cache for the whole file: signing out empties it, on a page that loads nothing.
+  act(() => {
+    window.history.pushState({}, '', '/join');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
   act(() => void window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT)));
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -160,7 +169,7 @@ afterEach(() => {
 describe('Class progress page', () => {
   it('opens from the manage page', async () => {
     const { actor, calls } = open('/manage');
-    await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
+    await actor.click(await screen.findByRole('link', { name: 'Học viên: Khóa HSK' }));
 
     expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
@@ -307,11 +316,11 @@ describe('After the course was changed', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const lesson = { id: 'l-1', title: 'Bài 1', orderIndex: 1, isCompleted: false, isLocked: false };
     const withLesson = { ...course, chapters: [{ id: 'ch-1', title: 'Chương 1', orderIndex: 1, lessons: [lesson] }] };
-    const { actor, calls } = open('/manage', {
+    const { actor, calls } = open('/manage/courses/c-1', {
       [`GET ${API}`]: withLesson,
       'DELETE /api/manage/lessons/l-1': undefined,
     });
-    const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
+    const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/quizzes`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
     const loads = () => paths.map((path) => calls.filter((c) => c.path === path).length);
     const visitTutorPages = async () => {
       await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
@@ -321,7 +330,7 @@ describe('After the course was changed', () => {
       await attemptShown();
     };
     await visitTutorPages();
-    expect(loads()).toEqual([1, 1, 1, 1]);
+    expect(loads()).toEqual([1, 1, 1, 1, 1]);
 
     closeAttempt();
     await attemptClosed();
@@ -333,7 +342,7 @@ describe('After the course was changed', () => {
     await settle();
     await visitTutorPages();
 
-    await waitFor(() => expect(loads()).toEqual([2, 2, 2, 2]));
+    await waitFor(() => expect(loads()).toEqual([2, 2, 2, 2, 2]));
   });
 });
 
@@ -447,14 +456,14 @@ describe('An attempt of a learner', () => {
 
     closeAttempt();
     await attemptClosed();
-    expect(screen.getByRole('link', LIST_LINK)).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('link', LIST_LINK)).toHaveFocus());
 
     // The same attempt from the map: back to that link, not to the one in the list.
     await actor.click(screen.getByRole('link', MAP_LINK));
     await attemptShown();
     closeAttempt();
     await attemptClosed();
-    expect(screen.getByRole('link', MAP_LINK)).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('link', MAP_LINK)).toHaveFocus());
 
     act(() => window.history.back());
     await waitFor(() => expect(window.location.pathname).toBe(CLASS_URL));
@@ -535,6 +544,41 @@ describe('An attempt of a learner', () => {
     expect(screen.getByRole('dialog', { name: 'Câu 4' })).toHaveTextContent('Đúng');
     expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Câu đã xóa khỏi quiz', hidden: true })).toHaveTextContent('1/1 đúng');
+  });
+
+  it('shows a question as the learner saw it, with its passage, options and explanation', async () => {
+    const reading = {
+      options: ['any', 'no'], currentAnswers: ['no'], givenAnswer: 'any', explanation: 'Vì là câu phủ định.', audioText: null, passageId: 'p-1',
+    };
+    open(`${LEARNER_URL}?attempt=a-1`, {
+      [`GET ${API}/learners/id-An/attempts/a-1`]: {
+        ...detail,
+        answers: [
+          answer({ ...reading, prompt: 'Chỗ trống (17)' }),
+          answer({ ...reading, prompt: 'Chỗ trống (18)', questionState: 'Edited', givenAnswer: 'some' }),
+          answer({ prompt: 'Gõ từ', options: [], currentAnswers: ['[b]'], givenAnswer: '[u]x[/u]', explanation: null, audioText: '你好', passageId: null }),
+          // The API sends no options: the answer may still be one of them, with marks.
+          answer({ prompt: 'Đề cũ', questionState: 'PromptChanged', options: [], givenAnswer: '[u]y[/u]', explanation: null, audioText: null, passageId: null }),
+        ],
+        passages: [{ id: 'p-1', title: 'Thư gửi bạn', content: 'There is (17) time.', source: null, isEdited: true }],
+      } satisfies LearnerAttemptDetail,
+    });
+    const group = await screen.findByRole('region', { name: 'Bài đọc 1' });
+    expect(within(group).getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Câu 1, sai' }));
+    const body = () => screen.getByRole('region', { name: 'Câu hỏi' });
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+
+    expect(screen.getByRole('region', { name: 'Bài đọc' })).toHaveTextContent(/^Bài đọc này đã thay đổi.*Thư gửi bạnThere is \(17\) time\.$/);
+    expect(body()).toHaveTextContent('Chỗ trống (17)A. any Đã chọnB. no Đáp án đúngGiải thích: Vì là câu phủ định.');
+    next();
+    expect(body()).toHaveTextContent('Đã trả lời: someA. any B. no Đáp án hiện tạiCâu này đã thay đổi sau lần làm');
+    next();
+    expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
+    expect(within(body()).getByRole('button', { name: 'Hiện chữ' })).toBeInTheDocument();
+    expect(body()).toHaveTextContent('Đã trả lời: [u]x[/u]Đáp án đúng: [b]');
+    next();
+    expect(body()).toHaveTextContent('Đã trả lời: yĐề của câu này đã được sửa sau lần làm');
   });
 
   it('says when it does not exist, and the way back still works', async () => {

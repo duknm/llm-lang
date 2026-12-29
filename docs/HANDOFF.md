@@ -13,8 +13,8 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10L (bố cục mới), xong code **cả 3 đợt** trên nhánh `feat/layout`, **chưa merge**: menu trái, khu Quản lý chia theo khóa, chặn mất bản nháp (đợt 1); trang soạn quiz, Học viên, xem bài làm từng câu (đợt 2); trang chủ, danh sách khóa, trang một khóa (đợt 3), và lượt sửa sau vòng soát độc lập. Chỉ sửa frontend, không đổi API, không có migration.
-- **`main`:** tới hết giai đoạn 10W (PR #19, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10L4 (tab Bài tập: kết quả của lớp theo từng bài), đã commit trên nhánh `feat/manage-course-cards` cùng 10L2 và 10L3, chưa merge. Lượt sửa sau vòng soát độc lập (chỉ frontend) xong code, **chưa commit**. 10L4 thêm hai API chỉ đọc, không có migration.
+- **`main`:** tới hết giai đoạn 10L (PR #20, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
 
@@ -22,16 +22,16 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L đợt 3 |
-| `dotnet test backend/App.sln` | 478 passed, 0 failed | 10L đợt 3 |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L4 |
+| `dotnet test backend/App.sln` | 499 passed, 0 failed | 10L4 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10L sửa lần 2 |
-| `npm test` (frontend) | 29 file, 1108 passed, 0 failed | 10L sửa lần 2 |
-| `npm run build` (frontend) | Thành công | 10L sửa lần 2 |
+| `npm run lint` (frontend) | Không lỗi | 10L4 (lượt sửa) |
+| `npm test` (frontend) | 31 file, 1192 passed, 0 failed | 10L4 (lượt sửa) |
+| `npm run build` (frontend) | Thành công | 10L4 (lượt sửa) |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
-`scripts/` không đổi từ 9B nên không chạy lại.
+`scripts/` không đổi từ 9B, backend không đổi ở lượt sửa 10L4, nên không chạy lại.
 
 **Migration** (theo thứ tự, đã áp lên Postgres dev):
 
@@ -97,9 +97,12 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 | 9B | Nhập chương từ file JSON | #17 |
 | 10A | Mục lục, trang chủ, menu; trang làm quiz riêng; nút hiện mật khẩu | #18 |
 | 10W | Nhập câu hỏi từ Word / Excel, từ vựng từ Excel | #19 |
-| 10L đợt 1 | Menu trái, khu Quản lý mới, chặn mất bản nháp | chưa merge |
-| 10L đợt 2 | Trang soạn quiz có nháp trên máy, bảng Học viên, xem bài làm từng câu | chưa merge |
-| 10L đợt 3 | Trang chủ, danh sách khóa mỗi khóa một dòng, trang một khóa chia chương / bài | chưa merge |
+| 10L đợt 1 | Menu trái, khu Quản lý mới, chặn mất bản nháp | #20 |
+| 10L đợt 2 | Trang soạn quiz có nháp trên máy, bảng Học viên, xem bài làm từng câu | #20 |
+| 10L đợt 3 | Trang chủ, danh sách khóa mỗi khóa một dòng, trang một khóa chia chương / bài | #20 |
+| 10L2 | Trang chọn khóa: `/manage` về danh sách, khóa thành thẻ, bộ lọc | chưa merge |
+| 10L3 | Người dạy xem câu sai có đủ bài đọc, lựa chọn, giải thích | chưa merge |
+| 10L4 | Tab Bài tập: kết quả theo từng bài, câu lớp hay sai, tỉ lệ đúng theo chương | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -122,20 +125,21 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem lượt sửa sau vòng soát của 10L (`feat/layout`), rồi commit và merge. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem lượt sửa 10L4 (`feat/manage-course-cards`), commit rồi merge cả nhánh (10L2, 10L3, 10L4). Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 7 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 2 | **10L** Bố cục mới | Xong code cả 3 đợt, chờ duyệt và merge |
+| 1 | **10L2, 10L3, 10L4** Trang chọn khóa, xem câu sai, kết quả bài tập | Đã commit cả ba; lượt sửa 10L4 xong code, chờ duyệt |
+| 2 | **Admin xóa tài khoản và đặt lại mật khẩu** | Tách từ 10D |
 | 3 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
-| 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, thống kê từng câu; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: tab "Kết quả" của khóa, "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
+| 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
 | 5 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
 | 6 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
-| 7 | **10D** Admin quản lý tài khoản | |
-| 8 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
-| 9 | **10E** Bài tập có hạn nộp | |
+| 7 | **10E** Bài về nhà có hạn nộp | Nằm **trong tab "Bài tập"** của 10L4, là nhóm "Bài về nhà" phía trên các chương, **không nằm trong một chương**. Cần migration |
+| 8 | **10D** Admin quản lý tài khoản | Phần còn lại, sau việc 2 |
+| 9 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
 | 10 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
 | 11 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
 
@@ -214,6 +218,8 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - **Hai file dùng chung hai bên nhưng CI chỉ chạy một bên:** sửa `frontend/public/chuong-mau.json` thì CI backend không chạy; sửa `backend/tests/Application.Tests/Lessons/word-match-cases.json` thì CI frontend không chạy. Tự chạy test bên kia ở máy.
 - **`npm test` cố ý in ra vài lỗi:** `reading 'slice'` hai lần (thẻ hỏng, `review.test.tsx`), `reading 'flatMap'` hai lần (`CrashPage`, `easierUi.test.tsx`), `is not a decodable element ID` hai lần (link mời hỏng, `privateCourses.test.tsx`; có khi chỉ hiện với `--reporter=verbose`). Lỗi khác, hay cảnh báo `not wrapped in act(...)`, là do thay đổi mới.
 - **Ca sinh quiz "for every seed"** mất khoảng 6 giây, giới hạn 15 giây. Máy bận thì có thể đỏ vì quá giờ: chạy lại một mình.
+- **`examImport.test.tsx` chạy khoảng 45 giây**, có thể đỏ vì quá giờ khi máy bận (chưa kịp đọc xong file). Chạy lại một mình thì xanh.
+- **Đừng chạy nhiều `vitest` cùng lúc** (vd ba `--shard` song song): mỗi tiến trình mở đủ luồng, trang hiện chậm hơn mốc chờ 1 giây nên vài ca đỏ ngẫu nhiên. Một lệnh `npm test` mất khoảng 1 phút.
 - **`quizEditorPage` "gives the focus back … after saving"** từng đỏ một lần khi chạy cùng lúc với build và test backend, vì trang chưa kịp hiện trong 1 giây. Chạy lại một mình thì xanh.
 
 **Máy dev**

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: findBy và waitFor chờ tới 5 giây: máy CI chậm hơn máy của người viết
 // 2026-12-29: thêm File.arrayBuffer (chuyển từ words.test.tsx)
 // 2026-12-28: thêm scrollIntoView giả
 // 2026-12-28: thêm window.scrollTo giả
@@ -6,7 +7,10 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// Only a test that is about to fail waits this long. One second, the default, is too short on a busy machine.
+configure({ asyncUtilTimeout: 5000 });
 
 class MemoryStorage implements Storage {
   private store = new Map<string, string>();

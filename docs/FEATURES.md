@@ -93,13 +93,13 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Lùi về bản trước 9A: [DEPLOY.md](DEPLOY.md) mục 9.
 
 **Nợ**
-- Trang gia sư chưa hiện bài đọc khi xem lại một lần làm (10B), và hiểu hai dấu ở mọi câu, kể cả câu gõ (API không trả loại câu).
+- Trang gia sư hiểu hai dấu trong câu trả lời của câu đã đổi đề hoặc đã xóa, kể cả câu gõ, vì không còn biết loại câu.
 - Trình đọc màn hình thường không đọc phần gạch chân, nên câu phát âm khó làm với người dùng nó.
 
 ## 5. Trang làm quiz
 
 - Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`, `QuizAttempt`), không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
-- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn để 10B dùng lại.
+- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn. Câu bỏ trống ghi "(bỏ trống)" phía trên các lựa chọn.
 - Cuối bài học chỉ có khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
 - Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
 
@@ -214,16 +214,30 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 14. Trang gia sư
 
-- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Là tab "Học viên" của khóa trong khu Quản lý. Trang: `/manage/courses/{id}/learners` (bảng người học, từ lớp hay sai; link cũ `/progress` tự chuyển sang, giữ nguyên query) và `/manage/courses/{id}/learners/{userId}` (bài đã làm, bản đồ bài học, mục còn yếu).
-- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`. Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
+- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Là tab "Học viên" của khóa trong khu Quản lý. Trang: `/manage/courses/{id}/learners` (bảng người học, tỉ lệ đúng theo chương, từ lớp hay sai; link cũ `/progress` tự chuyển sang, giữ nguyên query) và `/manage/courses/{id}/learners/{userId}` (bài đã làm, bản đồ bài học, mục còn yếu). Tab "Bài tập" bên cạnh cho xem theo từng bài: `/manage/courses/{id}/exercises` và `.../exercises/lessons/{lessonId}`.
+- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`, `/quizzes` (mọi quiz của khóa và tỉ lệ đúng theo chương), `/quizzes/{lessonId}` (một quiz: ai đã làm, ai chưa, từng câu). Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
 - Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
-- Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 5. Thêm tính năng thì giữ như vậy.
+- Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 6 / 5 / 9 (chưa tính lần kiểm tra vai trò chung của mọi API). Thêm tính năng thì giữ như vậy.
 - Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
 - **Bảng người học:** tiến độ, lần học gần nhất, số mục còn yếu; dòng tóm tắt đếm người học trong 7 ngày qua, nghỉ hơn 7 ngày và chưa học. Tất cả tính từ dữ liệu đã tải; danh sách bị cắt ở 500 thì ghi rõ "trong phần đang hiện". Link mang theo `?sort=` để "Người trước / Người sau" đi đúng thứ tự của bảng. Từ `lg`, trang một người có danh sách lớp bên trái, có ô tìm.
-- **Xem một lần làm** cũng ở trang của người đó: `?attempt=<id>` là đúng lần ấy; `?lesson=<id>` là lần gần nhất của bài (lấy `latestAttemptId` trong `lessons`, không lấy từ `recentAttempts` vì danh sách đó bị cắt ở 20). "Người sau" ở đây sang cùng bài của người kế tiếp; người đó chưa làm thì ghi rõ và vẫn đi tiếp được.
-- API không trả đủ lựa chọn, bài đọc, giải thích của lần làm, nên cửa sổ câu của người dạy chỉ có đề, câu trả lời và đáp án. Phần còn lại làm ở 10B.
+- **Xem một lần làm** cũng ở trang của người đó: `?attempt=<id>` là đúng lần ấy; `?lesson=<id>` là lần gần nhất của bài (lấy `latestAttemptId` trong `lessons`, không lấy từ `recentAttempts` vì danh sách đó bị cắt ở 20). "Người sau" ở đây sang cùng bài của người kế tiếp; người đó chưa làm, hoặc bài không có quiz, thì ghi rõ và vẫn đi tiếp được.
+- **Cửa sổ câu** giống của người học: bài đọc, các lựa chọn, giải thích, nút nghe. API lấy từ câu hỏi **hiện tại** (`options`, `explanation`, `audioText`, `passageId`), chỉ khi câu là `Unchanged` hoặc `Edited`; bài đọc nằm ở `passages`, mỗi bài một lần. Các trường này là tùy chọn ở frontend: API cũ chưa gửi thì trang hiện như trước.
+  - Đúng / Sai luôn theo điểm lúc chấm. Câu `Edited` ghi "Đáp án hiện tại" và có cảnh báo; câu trả lời không còn trong các lựa chọn hiện nay thì ghi "Đã trả lời: ...".
+  - Bài đọc có cờ riêng `isEdited` (lưu đúng lúc nộp hoặc sau đó, kể cả bài mới thêm), vì sửa bài đọc không làm câu hỏi thành `Edited`. Có cờ thì đầu bài đọc có dòng cảnh báo.
+  - Câu đã đổi đề không có `passageId`, nên trong quiz có bài đọc thì lưới số câu xếp riêng vào nhóm "Câu đã sửa đề sau lần làm".
+
+- **Tab Bài tập** tính trên **cả lớp** (người đã ghi danh, trừ chủ khóa) theo **lần làm gần nhất** của mỗi người, ở máy chủ; chỉ hai danh sách tên bị cắt ở 500. Phần trăm luôn làm tròn xuống. Điểm trung bình tính từ số câu đúng của từng người rồi làm tròn một lần, không lấy trung bình của các số đã làm tròn.
+  - `ExerciseRow` là một dòng bài, chỉ nhận chữ và đường dẫn: 10E (bài về nhà có hạn nộp) thêm nhóm "Bài về nhà" vào chính trang này, phía trên các chương.
+  - Danh sách lọc bằng `?q=&state=taken|untaken`; đang lọc thì có nút "Xóa bộ lọc", bấm lại tab Bài tập cũng về danh sách đủ. Trang một bài sắp học viên bằng `?sort=high|recent|name` (không có là điểm thấp trước).
+  - **Thống kê từng câu** chỉ đếm câu trả lời cho đúng đề hiện tại: câu đổi đề thì đếm lại từ đầu. Đúng / sai lấy theo lúc nộp. Bỏ trống tính là sai. Câu tự gõ gom theo cách so của lúc chấm (`QuizGrading.NormalizeTyped`), hiện nhiều nhất 5 câu trả lời sai. Câu lưu lại sau khi có người làm thì có cảnh báo và ghi "Đáp án hiện tại".
+  - Câu đang mở mà bị xóa ở nơi khác (dữ liệu tự tải lại): cửa sổ đóng hẳn, focus về tiêu đề "Câu nào lớp hay sai" (không còn phần đó thì về tên bài), có lời báo. Xử lý ở `ExerciseResultPage`, vì cả phần thống kê cũng có thể mất theo.
+  - "Sai nhiều nhất" là câu có nhiều người sai nhất; bằng nhau thì câu có ít người trả lời hơn.
+  - **Mở bài làm từ đây** dùng lại trang của người học: `?lesson=<id>&from=exercises&sort=`. Có `from=exercises` thì tab Bài tập sáng, nút quay lại về đúng bài, "Người trước / Người sau" đi theo danh sách người đã làm bài ấy. Đọc và viết địa chỉ này chỉ ở `lib/exercises.ts` (`takerLink`, `readTakerLink`).
+  - Cửa sổ một câu và cách gom câu theo bài đọc nằm ở `QuestionWindow.tsx`, dùng chung với xem bài làm.
 
 **Nợ**
+- Thống kê từng câu không báo khi **bài đọc** bị sửa sau lúc làm, chỉ báo khi câu hỏi bị sửa. Trang một lần làm thì có báo.
+- Điểm của người làm trước khi đổi đề vẫn tính cả câu cũ, nên số ở ô "Điểm trung bình" không suy ra được từ lưới số câu.
 - Câu không có `WordText` gom theo đề bài: nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
 - Từ đồng tự khác âm bị gộp (行 xíng / háng), vì `WordText` chỉ lưu chữ.
 - Từ còn yếu có thể ở lại mãi: người đã đạt quiz thường không làm lại, nên từ sai ở lần gần nhất vẫn tính là yếu, kể cả khi Author đã xóa câu đó.
@@ -237,13 +251,17 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 | Đường dẫn | Là gì |
 | --- | --- |
-| `/manage` | Vào thẳng khóa mở gần nhất **trên trình duyệt đó** (`llm_last_managed_course_<userId>`), không có thì khóa đầu tiên. Khóa nhớ đã mất thì quên nó và về danh sách, kèm lời báo |
-| `/manage/courses` | Bảng mọi khóa, số liệu một dòng, nút tạo khóa |
+| `/manage` | Chuyển sang `/manage/courses` (`replace`) |
+| `/manage/courses` | Danh sách khóa: mỗi khóa một thẻ, bộ lọc, số liệu một dòng, nút tạo khóa |
 | `/manage/courses/{id}` | Tab **Nội dung**: mục lục bên trái, chương hoặc bài đang chọn bên phải |
 | `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
+| `/manage/courses/{id}/exercises`, `.../exercises/lessons/{lessonId}` | Tab **Bài tập**: kết quả của lớp theo từng bài, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/lessons/{lessonId}/quiz` | **Trang soạn quiz**, không có đầu trang của khóa |
 | `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
 
+- **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, kết quả bài tập, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
+- **Xuất bản, đổi chế độ, xóa** nằm ở một chỗ, `useCourseActions`, cho cả thẻ và tab Cài đặt. Nút khóa theo **khóa học** (`mutationKey`), không theo thẻ: thẻ bị lọc mất rồi hiện lại khi đang gửi thì vẫn khóa. Lúc bấm còn hỏi thẳng `queryClient.isMutating`, vì nút chỉ mờ đi ở lần vẽ sau: hai lần bấm liền nhau chỉ gửi một. Đổi chế độ từ thẻ thì tải khóa mới nhất rồi mới gửi, vì API lưu cả khóa.
+- **Bộ lọc** (`lib/courseFilter.ts`): tên khóa (Admin: cả tác giả), trạng thái, chế độ; lọc trên danh sách đã tải, giữ ở `?q=&status=&visibility=`. Khóa của API cũ không có `visibility` chỉ hiện khi không lọc chế độ. Khóa vừa đổi mà không còn khớp thì thẻ mất, focus về tiêu đề trang.
 - Mục đang chọn nằm trong query: `?lesson=<id>&tab=words|quiz`, `?chapter=<id>`, `?chapter=<id>&new=1` (thêm bài). Chọn mục khác thì thêm một bước lịch sử, đổi tab của bài thì thay bước hiện tại, nên trên điện thoại bấm Back một lần là về mục lục. `CourseContentPage` chọn màn bên phải ở một chỗ duy nhất.
 - `ManageArea` là route cha, giữ dòng báo kết quả và trạng thái "mất phản hồi" cho cả khu: đổi tab không mở khóa nút quá sớm. Lời báo mất ở lần chuyển trang kế tiếp; thao tác tự chuyển trang sau khi báo thì truyền `state: KEEP_FEEDBACK` cho `navigate`. Mất phản hồi khi ghi thì trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
 - Phần **xem** từ vựng lấy từ `GET /api/lessons/{id}`, phần xem quiz dùng key riêng `manage-quiz-view`: không dùng chung key với trình soạn (lý do ở [CONTEXT.md](../CONTEXT.md)).
@@ -272,7 +290,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
 - `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
 - **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
-- **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseRows`: mỗi khóa một dòng, cả dòng bấm được nhưng bàn phím chỉ dừng một lần.
+- **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseCards`: mỗi khóa một thẻ, cả thẻ bấm được nhưng bàn phím chỉ dừng một lần. Khung thẻ và số cột (`CourseCard`, `CourseGrid`: 1, 2 từ `lg`, 3 từ `2xl`) chung với khu Quản lý.
+- **Menu nổi** (`PopupMenu`) mở xuống; thiếu chỗ mà bên trên rộng hơn thì mở lên. Không cao hơn chỗ trống, dài quá thì cuộn bên trong.
 - **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học và trang soạn quiz luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài, trang soạn quiz thì không có). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
 

@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: ClassAsync, EnrollAsync dùng chung với CourseQuizResultsTests
+// 2026-12-29: thêm ca lựa chọn, giải thích và bài đọc khi xem một lần làm
 // 2026-12-28: thêm ca câu gõ từng bị tính sai vì dấu chấm cuối
 // 2026-12-23: thêm ca đáp án bị sửa lúc đang nộp bài, sửa cùng thời điểm nộp, và lượt sai cũ của người đã làm đúng
 // 2026-12-23: đổi tên từ CourseLearnersTests; thêm từ còn yếu, hoạt động gần nhất, chi tiết người học và lần làm
@@ -32,14 +34,14 @@ public class CourseProgressServiceTests
         new(db, user ?? FakeCurrentUser.Author);
 
     /// <summary>Three learners, enrolled one minute apart.</summary>
-    private static async Task<AppDbContext> ClassAsync()
+    internal static async Task<AppDbContext> ClassAsync()
     {
         var db = await TestDb.CreateSeededAsync();
         await EnrollAsync(db, Course, Learner, Minh, Linh);
         return db;
     }
 
-    private static Task EnrollAsync(AppDbContext db, Guid courseId, params Guid[] userIds)
+    internal static Task EnrollAsync(AppDbContext db, Guid courseId, params Guid[] userIds)
     {
         db.Enrollments.AddRange(userIds.Select((id, i) => new Enrollment { UserId = id, CourseId = courseId, CreatedAt = T0.AddMinutes(i) }));
         return db.SaveChangesAsync();
@@ -96,6 +98,8 @@ public class CourseProgressServiceTests
     [
         () => Service(db, user).GetLearnersAsync(courseId, Ct),
         () => Service(db, user).GetWeakWordsAsync(courseId, Ct),
+        () => Service(db, user).GetQuizzesAsync(courseId, Ct),
+        () => Service(db, user).GetQuizAsync(courseId, SeedIds.CppLesson1, Ct),
         () => Service(db, user).GetLearnerAsync(courseId, userId, Ct),
         () => Service(db, user).GetAttemptAsync(courseId, userId, attemptId, Ct),
     ];
@@ -604,5 +608,127 @@ public class CourseProgressServiceTests
         var answer = Assert.Single((await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct)).Answers);
 
         Assert.Equal(QuestionState.Edited, answer.QuestionState);
+    }
+
+    /// <summary>
+    /// "alone" stands on its own; "a1", "a2" and "a3" are about passage A, "b1" about passage B, and "typed" has no options.
+    /// </summary>
+    private static async Task<(Quiz Quiz, QuizPassage A, QuizPassage B)> ReadingQuizAsync(AppDbContext db, int minuteOfA = 0)
+    {
+        var quiz = await QuizAsync(db, SeedIds.CppLesson1, "alone", "a1", "a2", "a3", "b1", "typed");
+        var a = new QuizPassage { QuizId = quiz.Id, Title = "Title A", Content = "Content A", Source = "Source A", CreatedAt = T0.AddMinutes(minuteOfA) };
+        var b = new QuizPassage { QuizId = quiz.Id, Content = "Content B", CreatedAt = T0 };
+        db.QuizPassages.AddRange(b, a);
+        foreach (var question in quiz.Questions)
+        {
+            question.Type = question.WordText == "typed" ? QuizQuestionType.TypedAnswer : QuizQuestionType.SingleChoice;
+            question.Options = question.WordText == "typed" ? [] : [question.Answers[0], $"other {question.WordText}"];
+            question.Explanation = $"because {question.WordText}";
+            question.AudioText = $"audio {question.WordText}";
+            question.PassageId = question.WordText![0] switch { 'b' => b.Id, 'a' when question.WordText != "alone" => a.Id, _ => null };
+        }
+        await db.SaveChangesAsync();
+        return (quiz, a, b);
+    }
+
+    /// <summary>Minutes from T0 to a moment after everything the test saves.</summary>
+    private static int Later => (int)(DateTime.UtcNow.AddDays(1) - T0).TotalMinutes;
+
+    [Fact]
+    public async Task Attempt_ShowsOptionsAndExplanations_AndEachPassageOnce()
+    {
+        await using var db = await ClassAsync();
+        var (quiz, a, b) = await ReadingQuizAsync(db);
+        var attempt = await AttemptAsync(db, Learner, quiz, Later, [0, 1, 2, 3, 4, 5]);
+        db.ChangeTracker.Clear();
+
+        var response = await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct);
+
+        Assert.All(response.Answers, x => Assert.Equal(QuestionState.Unchanged, x.QuestionState));
+        Assert.Equal(
+            [
+                ("answer 0,other alone", "because alone", "audio alone", null),
+                ("answer 1,other a1", "because a1", "audio a1", a.Id),
+                ("answer 2,other a2", "because a2", "audio a2", a.Id),
+                ("answer 3,other a3", "because a3", "audio a3", a.Id),
+                ("answer 4,other b1", "because b1", "audio b1", b.Id),
+                ("", "because typed", "audio typed", (Guid?)null),
+            ],
+            response.Answers.Select(x => (string.Join(",", x.Options), x.Explanation!, x.AudioText!, x.PassageId)));
+        Assert.Equal(
+            [new(a.Id, "Title A", "Content A", "Source A", false), new(b.Id, null, "Content B", null, false)],
+            response.Passages);
+    }
+
+    [Fact]
+    public async Task Attempt_ShowsNothingOfAQuestionWithAnotherPrompt_NorItsPassage()
+    {
+        await using var db = await ClassAsync();
+        var (quiz, a, _) = await ReadingQuizAsync(db);
+        var attempt = await AttemptAsync(db, Learner, quiz, Later, [0, 1, 2, 3, 4, 5]);
+        QuizQuestion Find(string word) => quiz.Questions.Single(q => q.WordText == word);
+        Find("a1").Options = ["new option", "answer 1"];
+        Find("a2").Prompt = "Another question";
+        Find("b1").Prompt = "Another question";
+        db.QuizQuestions.Remove(Find("a3"));
+        await db.SaveChangesAsync();
+        attempt.CreatedAt = Find("a1").UpdatedAt!.Value;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var response = await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct);
+
+        var byWord = response.Answers.ToDictionary(x => x.WordText!);
+        Assert.Equal(
+            (QuestionState.Edited, "new option,answer 1", "because a1", a.Id),
+            (byWord["a1"].QuestionState, string.Join(",", byWord["a1"].Options), byWord["a1"].Explanation, byWord["a1"].PassageId));
+        foreach (var (word, state) in new[]
+                 {
+                     ("a2", QuestionState.PromptChanged), ("b1", QuestionState.PromptChanged), ("a3", QuestionState.Deleted),
+                 })
+        {
+            var answer = byWord[word];
+            Assert.Equal((state, null, null, null), (answer.QuestionState, answer.Explanation, answer.AudioText, answer.PassageId));
+            Assert.Empty(answer.Options);
+            Assert.Empty(answer.CurrentAnswers);
+        }
+        Assert.Equal(a.Id, Assert.Single(response.Passages).Id);
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Attempt_SaysWhichPassageWasSavedSince_WithoutCallingItsQuestionsEdited(int msAfterTheEdit, bool isEdited)
+    {
+        await using var db = await ClassAsync();
+        var (quiz, a, b) = await ReadingQuizAsync(db);
+        var attempt = await AttemptAsync(db, Learner, quiz, 1, [0, 1, 2, 3, 4, 5]);
+        // The questions were saved just now: they must be older than every moment tested.
+        await Task.Delay(50);
+        a.Content = "New content";
+        await db.SaveChangesAsync();
+        attempt.CreatedAt = a.UpdatedAt!.Value.AddMilliseconds(msAfterTheEdit);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var response = await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct);
+
+        Assert.Equal([(a.Id, "New content", isEdited), (b.Id, "Content B", false)], response.Passages.Select(p => (p.Id, p.Content, p.IsEdited)));
+        Assert.All(response.Answers, x => Assert.Equal(QuestionState.Unchanged, x.QuestionState));
+    }
+
+    /// <summary>It has no UpdatedAt yet, but the learner cannot have read it.</summary>
+    [Fact]
+    public async Task Attempt_CountsAPassageAddedSince_AsSavedSince()
+    {
+        await using var db = await ClassAsync();
+        var (quiz, a, b) = await ReadingQuizAsync(db, minuteOfA: 6);
+        var attempt = await AttemptAsync(db, Learner, quiz, 5, [0, 1, 2, 3, 4, 5]);
+        db.ChangeTracker.Clear();
+
+        var passages = (await Service(db).GetAttemptAsync(Course, Learner, attempt.Id, Ct)).Passages;
+
+        Assert.Equal([(a.Id, true), (b.Id, false)], passages.Select(p => (p.Id, p.IsEdited)));
     }
 }

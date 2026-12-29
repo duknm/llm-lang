@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm type kết quả của lớp theo từng bài quiz
+// 2026-12-29: xem một lần làm của người học có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
 // 2026-12-28: thêm type nhập chương từ file
 // 2026-12-28: quiz có bài đọc dùng chung và giới hạn thời gian
 // 2026-12-26: thêm WordForm, User.wordForms, tên và font hai dạng chữ của Language, ReviewWord
@@ -439,12 +441,122 @@ export interface LearnerAnswer {
   questionState: QuestionState;
   /** The answers of the question as it is now. Empty for `PromptChanged` and `Deleted`. */
   currentAnswers: string[];
+  // Also of the question as it is now, and also empty for those two. Not sent by an API older than these fields.
+  /** Also empty for TypedAnswer. */
+  options?: string[];
+  explanation?: string | null;
+  audioText?: string | null;
+  passageId?: string | null;
+}
+
+/** The passage as it is now. */
+export interface LearnerAttemptPassage extends QuizPassage {
+  /** Saved since the attempt. Its questions can still be `Unchanged`. */
+  isEdited: boolean;
 }
 
 export interface LearnerAttemptDetail {
   language: Language | null;
   attempt: LearnerAttempt;
   answers: LearnerAnswer[];
+  /** Each passage of the answers once. Not sent by an API older than this field. */
+  passages?: LearnerAttemptPassage[];
+}
+
+// How the class did at each quiz, by the latest attempt of each learner. Percentages are rounded down.
+
+export interface CourseQuizSummary {
+  lessonId: string;
+  title: string;
+  chapterId: string;
+  chapterTitle: string;
+  attemptedLearners: number;
+  passedLearners: number;
+  /** Like `lastSubmittedAt`, null before the first attempt. */
+  averageScorePercent: number | null;
+  lastSubmittedAt: string | null;
+}
+
+/** Counts the questions of the latest attempts at every quiz of the chapter. */
+export interface ChapterScore {
+  chapterId: string;
+  title: string;
+  correctCount: number;
+  totalCount: number;
+  correctPercent: number;
+  attemptedLearners: number;
+}
+
+export interface CourseQuizzes {
+  learnerCount: number;
+  /** Every lesson with a quiz, in course order. */
+  quizzes: CourseQuizSummary[];
+  /** Only those where someone has taken a quiz, in course order. */
+  chapters: ChapterScore[];
+}
+
+/** The latest attempt, except `bestScorePercent`. */
+export interface QuizLearner {
+  userId: string;
+  displayName: string;
+  email: string;
+  latestAttemptId: string;
+  submittedAt: string;
+  scorePercent: number;
+  passed: boolean;
+  bestScorePercent: number;
+  attemptCount: number;
+}
+
+export interface AnswerCount {
+  text: string;
+  learners: number;
+}
+
+/** A question as it is now. Only counts answers to this very prompt, not those from before it was changed. */
+export interface QuestionStats {
+  id: string;
+  type: QuizQuestionType;
+  prompt: string;
+  answers: string[];
+  explanation: string | null;
+  audioText: string | null;
+  wordText: string | null;
+  passageId: string | null;
+  answeredLearners: number;
+  /** Includes `blankLearners`. */
+  wrongLearners: number;
+  blankLearners: number;
+  /** null when nobody has answered. */
+  wrongPercent: number | null;
+  /** Every option; empty for TypedAnswer. */
+  options: AnswerCount[];
+  /** Chose an option that is not there any more. */
+  unmatchedLearners: number;
+  /** For TypedAnswer: at most 5, the most common first, without blank ones. */
+  wrongAnswers: AnswerCount[];
+  /** Someone answered before the question was saved last, so it may have been graded with other answers. */
+  hasEditedAnswers: boolean;
+}
+
+export interface CourseQuiz {
+  language: Language | null;
+  lessonId: string;
+  title: string;
+  /** Of today. Whether someone passed was decided when they submitted. */
+  passPercent: number;
+  learnerCount: number;
+  attemptedLearners: number;
+  passedLearners: number;
+  averageScorePercent: number | null;
+  highestScorePercent: number | null;
+  lowestScorePercent: number | null;
+  /** At most 500 each, by enrollment. The numbers are about everyone. */
+  attempted: QuizLearner[];
+  notAttempted: { userId: string; displayName: string; email: string }[];
+  questions: QuestionStats[];
+  /** Each one once, in the order of the questions. */
+  passages: QuizPassage[];
 }
 
 // Vocabulary and reviews. All times are UTC ISO strings.

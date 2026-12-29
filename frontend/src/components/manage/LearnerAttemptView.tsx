@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: cửa sổ câu có thêm bài đọc, lựa chọn, giải thích và nút nghe
 // 2026-12-29: tạo file, trang xem một lần làm của người học (thay cửa sổ AttemptDetail)
 
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +11,9 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { formatDateTime } from '@/lib/utils';
 import type { LearnerAnswer, LearnerAttemptDetail } from '@/types/api';
+
+/** The API sends no options for these two, which does not mean that the answer was typed. */
+const hasQuestion = ({ questionState }: LearnerAnswer) => questionState === 'Unchanged' || questionState === 'Edited';
 
 const stateOf = (answer: LearnerAnswer) =>
   answer.isCorrect ? 'correct' : answer.givenAnswer.trim() ? 'wrong' : 'skipped';
@@ -63,6 +67,10 @@ export function LearnerAttemptView({ query }: { query: UseQueryResult<LearnerAtt
                   correctAnswers: answer.currentAnswers,
                   change: answer.questionState,
                   wordText: answer.wordText,
+                  options: hasQuestion(answer) ? answer.options : undefined,
+                  passage: data.passages?.find((passage) => passage.id === answer.passageId),
+                  explanation: answer.explanation,
+                  audioText: answer.audioText,
                 }))}
               />
             </>

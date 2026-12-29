@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mỗi khóa một thẻ có mô tả; tìm khóa không cần gõ dấu; /manage chuyển sang danh sách khóa
 // 2026-12-29: trang khóa học có danh sách chương và bài của chương đang chọn; danh sách khóa mỗi khóa một dòng; link không chứa nút
 // 2026-12-29: lần làm của người học là cả trang, mở thì lên đầu, về thì đúng chỗ cũ
 // 2026-12-29: menu của người đã đăng nhập là cột bên trái, mục Quản lý; lớp ở /learners; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
@@ -352,19 +353,19 @@ describe('Course page', () => {
 describe('List of courses', () => {
   const rows = () => within(screen.getByRole('main')).getAllByRole('listitem');
 
-  it('has one row and one way in for each course', async () => {
+  it('has one card and one way in for each course', async () => {
     openApp('/courses', {
       courses: [
         course(1, { track: 'HSK' }),
-        course(4, { title: 'Đã xong', visibility: 'Private' }, 'b'),
+        course(4, { title: 'Đã xong', visibility: 'Private', description: ' ' }, 'b'),
         course(0, { title: 'Chưa vào', isEnrolled: false, level: 'Advanced' }, 'c'),
       ],
     });
     await screen.findByRole('heading', { level: 2, name: 'Tên khoa' });
     expect(rows().map((row) => row.textContent!.replace(/\s+/g, ' '))).toEqual([
-      'Cơ bảnTiếng TrungHSKTên khoa2 chương · 4 bàiĐã học 1/4 bài25%Học tiếp: Tên khoa',
+      'Cơ bảnTiếng TrungHSKTên khoa2 chương · 4 bàiMô tảĐã học 1/4 bài25%Học tiếp: Tên khoa',
       'Cơ bảnTiếng Trung Riêng tưĐã xong2 chương · 4 bàiĐã học xong100%Xem lại: Đã xong',
-      'Nâng caoTiếng TrungChưa vào2 chương · 4 bàiĐã học 0/4 bài0%Xem khóa học: Chưa vào',
+      'Nâng caoTiếng TrungChưa vào2 chương · 4 bàiMô tảĐã học 0/4 bài0%Xem khóa học: Chưa vào',
     ]);
     expect(rows().map((row) => within(row).getAllByRole('link').map((link) => link.getAttribute('href')))).toEqual(
       ['khoa', 'b', 'c'].map((name) => [`/courses/${uid(name)}`])
@@ -382,6 +383,13 @@ describe('List of courses', () => {
     await actor.clear(screen.getByRole('textbox', { name: 'Tìm khóa học' }));
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toHaveTextContent('Tên khoa');
+  });
+
+  it.each(['tieng duc', 'TIẾNG ĐỨC', ' Đức '])('finds a course by "%s", whatever the case and the accents', async (typed) => {
+    const { actor } = openApp('/courses', { courses: [course(1), course(0, { title: 'Tiếng Đức' }, 'b')] });
+    await screen.findByRole('heading', { level: 2, name: 'Tên khoa' });
+    await actor.type(screen.getByRole('textbox', { name: 'Tìm khóa học' }), typed);
+    expect(rows().map((row) => within(row).getByRole('heading').textContent)).toEqual(['Tiếng Đức']);
   });
 });
 
@@ -589,7 +597,7 @@ describe('Menu', () => {
     await actor.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
     expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/manage', '/admin/users', '/profile']);
     await actor.click(region('Tất cả các mục').getByRole('link', { name: 'Quản lý' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/manage'));
+    await waitFor(() => expect(window.location.pathname).toBe('/manage/courses'));
     expect(screen.queryByRole('navigation', { name: 'Tất cả các mục' })).not.toBeInTheDocument();
   });
 

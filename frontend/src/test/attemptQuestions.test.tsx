@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca câu và bài đọc đã sửa sau lần làm, câu trả lời không còn trong các lựa chọn, câu đã đổi đề nằm giữa một bài đọc
 // 2026-12-29: thêm ca lựa chọn đã chọn khi không có kết quả chấm, câu bỏ trống
 // 2026-12-29: cửa sổ không đổi bề ngang khi chuyển câu
 // 2026-12-29: tạo file, lưới số câu và cửa sổ một câu của lần làm: bộ lọc, Trước / Sau, phím, focus, bài đọc giữ chỗ, giọng đọc
@@ -83,6 +84,35 @@ describe('The numbers', () => {
     click('Câu 1');
     expect(within(dialog()).getByRole('status')).toHaveTextContent('Câu 1 1/1');
     expect(dialog()).not.toHaveTextContent(/Đúng|Sai|Đáp án/);
+  });
+});
+
+describe('What changed since the attempt', () => {
+  it('is said above a passage, and only above that one', () => {
+    show([
+      question('a', 'wrong', { passage: { ...first, isEdited: true } }),
+      question('b', 'wrong', { passage: { ...second, isEdited: false } }),
+    ], false);
+    click('Câu 1, sai');
+    const text = () => screen.getByRole('region', { name: 'Bài đọc' });
+    expect(text()).toHaveTextContent('Bài đọc này đã thay đổi sau lần làm, nội dung lúc đó có thể khác.A tripText of p-1');
+    click('Sau');
+    expect(text()).not.toHaveTextContent('đã thay đổi');
+  });
+
+  const changed = question('c', 'wrong', { change: 'PromptChanged', correctAnswers: [] });
+
+  it('does not split a passage around a question whose passage is not known', () => {
+    show([question('a', 'correct', { passage: first }), changed, question('b', 'wrong', { passage: first })], false);
+    expect(screen.getAllByRole('region').map((region) => [region.getAttribute('aria-label'), cells(region)])).toEqual([
+      ['Bài đọc 1', ['Câu 1, đúng', 'Câu 3, sai']],
+      ['Câu đã sửa đề sau lần làm', ['Câu 2, sai']],
+    ]);
+  });
+
+  it('leaves such a question in its place when there are no passages', () => {
+    show([question('a', 'correct'), changed, question('b', 'wrong')], false);
+    expect(cells()).toEqual(['Câu 1, đúng', 'Câu 2, sai', 'Câu 3, sai']);
   });
 });
 
@@ -201,6 +231,47 @@ describe('One question', () => {
       show([question('a', state, { options, givenAnswer: 'one', correctAnswers: right && [...right] })]);
       click(state ? 'Câu 1, đúng' : 'Câu 1');
       expect(lines()[0]).toEqual(['A. one Bạn chọn', false, 'raised']);
+    });
+
+    const teacherSees = (state: AttemptState, extra: Partial<AttemptQuestion>) => {
+      show([question('a', state, { options, change: 'Edited', ...extra })], false);
+      fireEvent.click(screen.getByRole('button', { name: /^Câu 1/ }));
+    };
+    const EDITED = 'Câu này đã thay đổi sau lần làm, đáp án lúc đó có thể khác.';
+
+    it('says that an edited question has changed, and calls its answer the one of today', () => {
+      teacherSees('wrong', { givenAnswer: 'one', correctAnswers: ['two'] });
+      expect(dialog()).toHaveTextContent(EDITED);
+      expect(lines()).toEqual([['A. one Đã chọn', true, 'danger'], ['B. two Đáp án hiện tại', true, 'success'], ['C. three', false, '']]);
+      expect(dialog()).not.toHaveTextContent('Đã trả lời');
+    });
+
+    it('does not say so about a question that has not changed', () => {
+      teacherSees('correct', { change: 'Unchanged', givenAnswer: 'two', correctAnswers: ['two'] });
+      expect(dialog()).not.toHaveTextContent(EDITED);
+      expect(lines()[1]).toEqual(['B. two Đã chọn, đúng', true, 'success']);
+    });
+
+    it.each([
+      ['wrong', 'two', 'Sai', ['B. two Đã chọn · Đáp án hiện tại', true, 'success']],
+      ['correct', 'one', 'Đúng', ['A. one Đã chọn', false, 'raised']],
+    ] as const)('keeps the grade of then, %s, when the answers of today say otherwise', (state, givenAnswer, verdict, line) => {
+      teacherSees(state, { givenAnswer, correctAnswers: ['two'] });
+      expect(within(dialog()).getByRole('status')).toHaveTextContent(`Câu 1 ${verdict} 1/1`);
+      expect(lines()).toContainEqual([...line]);
+      expect(dialog()).not.toHaveTextContent('Đã chọn, đúng');
+    });
+
+    it('keeps an answer that is no longer among the options', () => {
+      teacherSees('wrong', { givenAnswer: '[u]o[/u]ld', correctAnswers: ['two'] });
+      expect(dialog()).toHaveTextContent('Đã trả lời: old');
+      expect(lines().map(([text]) => text)).toEqual(['A. one', 'B. two Đáp án hiện tại', 'C. three']);
+    });
+
+    it('says that nothing was answered, and still shows the right one', () => {
+      teacherSees('skipped', { change: 'Unchanged', givenAnswer: ' ', correctAnswers: ['two'] });
+      expect(dialog()).toHaveTextContent('Đã trả lời: (bỏ trống)');
+      expect(lines()).toEqual([['A. one', false, ''], ['B. two Đáp án đúng', true, 'success'], ['C. three', false, '']]);
     });
 
     it.each(['skipped', null] as const)('calls none of them chosen when nothing was answered: %s', (state) => {

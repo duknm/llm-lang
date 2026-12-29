@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang lớp gọi thêm kết quả các quiz
+// 2026-12-29: nhãn Riêng tư ở khu Quản lý nằm trên thẻ khóa học
 // 2026-12-29: sửa khóa và mã mời ở tab Cài đặt; bảng khóa học ở /manage/courses; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-25: tạo file, khóa Riêng tư: form khóa học, mã mời, trang /join, xóa người học, đổi người dùng, API cũ
 
@@ -41,6 +43,7 @@ function openApp(path: string, extra: Routes = {}, user: ReturnType<typeof perso
     'GET /api/manage/stats': () => ({ scope: 'author', publishedCourses: 1, draftCourses: 0, totalLessons: 0, totalLearners: 0 }),
     'GET /api/manage/courses/c-1': () => course(),
     'GET /api/manage/courses/c-1/invite-code': () => ({ code: 'ABCDE23456' }),
+    'GET /api/manage/courses/c-1/quizzes': () => ({ learnerCount: 2, quizzes: [], chapters: [] }),
     'GET /api/manage/courses/c-1/weak-words': () => ({ language: chinese, attemptedLearners: 0, total: 0, items: [] }),
     'GET /api/users/me/profile': () => ({ user, enrolledCourses: [course()] }),
     ...extra,
@@ -54,6 +57,8 @@ function openApp(path: string, extra: Routes = {}, user: ReturnType<typeof perso
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
+/** "Riêng tư" is also a choice of the filter. */
+const badge = () => screen.queryAllByText('Riêng tư', { ignore: 'option' });
 const codeBox = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Mã mời' });
 
 beforeEach(() => {
@@ -216,7 +221,7 @@ describe('Visibility in the course form', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Tất cả khóa học' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }));
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.queryByText('Riêng tư')).not.toBeInTheDocument();
+    expect(badge()).toHaveLength(0);
   });
 
   /** Fills in a new private course, up to the save button. */
@@ -471,8 +476,7 @@ describe('Joining with a code', () => {
 describe.each(['/', '/courses', '/courses/lop-kin', '/profile', '/manage/courses', '/manage/courses/c-1'])('The badge on %s', (path) => {
   it('is there for a private course', async () => {
     openApp(path);
-    // The table has it twice: in a column, and below the name on a phone.
-    expect((await screen.findAllByText('Riêng tư'))[0]).toBeInTheDocument();
+    await waitFor(() => expect(badge()).toHaveLength(1));
   });
 
   it('is not there for a public course', async () => {
@@ -485,7 +489,7 @@ describe.each(['/', '/courses', '/courses/lop-kin', '/profile', '/manage/courses
       'GET /api/users/me/profile': () => ({ user: author, enrolledCourses: [open] }),
     });
     expect((await screen.findAllByText(TITLE))[0]).toBeInTheDocument();
-    expect(screen.queryByText('Riêng tư')).not.toBeInTheDocument();
+    expect(badge()).toHaveLength(0);
   });
 });
 

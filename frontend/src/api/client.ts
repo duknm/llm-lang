@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm getCourseQuizzes, getCourseQuiz
 // 2026-12-29: thêm itemErrors: lỗi của từng mục kèm vị trí, để bấm tới đúng mục
 // 2026-12-29: kiểu trả về của createChapter và upsertLesson có id của mục mới, đúng như backend trả
 // 2026-12-28: thêm importChapters; itemErrorMessages hiểu đường dẫn nhiều cấp (withItemPlace)
@@ -27,6 +28,8 @@ import type {
   AuthResponse,
   CourseDetail,
   CourseLearners,
+  CourseQuiz,
+  CourseQuizzes,
   CourseSummary,
   CourseWeakWords,
   DueCards,
@@ -605,6 +608,17 @@ export const apiClient = {
 
   getCourseWeakWords(courseId: string): Promise<CourseWeakWords> {
     return requestJson<CourseWeakWords>(`/api/manage/courses/${encodeURIComponent(courseId)}/weak-words`);
+  },
+
+  getCourseQuizzes(courseId: string): Promise<CourseQuizzes> {
+    return requestJson<CourseQuizzes>(`/api/manage/courses/${encodeURIComponent(courseId)}/quizzes`);
+  },
+
+  /** 404 for a lesson without a quiz, or of another course. */
+  getCourseQuiz(courseId: string, lessonId: string): Promise<CourseQuiz> {
+    return requestJson<CourseQuiz>(
+      `/api/manage/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(lessonId)}`
+    );
   },
 
   getLearnerProgress(courseId: string, userId: string): Promise<LearnerProgress> {

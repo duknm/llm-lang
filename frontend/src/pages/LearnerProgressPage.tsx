@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bài không có quiz thì ghi rõ, không ghi là chưa làm
+// 2026-12-29: bài làm mở từ tab Bài tập thì quay về bài đó, người trước / sau đi theo danh sách người đã làm
 // 2026-12-29: danh sách lớp bên trái, người trước / sau, bản đồ bài học, còn yếu gom theo bài; xem lần làm là cả trang thay cho cửa sổ, mở được bằng ?lesson=
 // 2026-12-29: nằm trong khung chung của khóa; link về tab Học viên
 // 2026-12-28: mở hay đóng một lần làm thì trang giữ nguyên chỗ đang cuộn
@@ -20,6 +22,7 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { SplitView } from '@/components/SplitView';
 import { WeakItemText } from '@/components/WeakItemText';
 import { ProgressBar, buttonClass } from '@/components/ui/primitives';
+import { readTakerLink, resultLink, sortTakers, takerLink, useCourseQuiz } from '@/lib/exercises';
 import { learnerSearch, sortLearners, toLearnerSort } from '@/lib/learners';
 import { cn, formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -175,7 +178,8 @@ function LearnerDetails({ data, chapters, linkTo }: {
 
 /**
  * One learner of a class. `?attempt=` shows one of their attempts instead, and `?lesson=` the latest one at that lesson,
- * which is how to go through a class lesson by lesson. `?sort=` is the order of the class.
+ * which is how to go through a class lesson by lesson. `?sort=` is the order of the class. Opened from the results of a
+ * lesson (`takerLink`), the way back and the learners next to this one are those of that page.
  */
 export function LearnerProgressPage() {
   const params = useParams();
@@ -187,9 +191,14 @@ export function LearnerProgressPage() {
   const location = useLocation();
   const sort = toLearnerSort(searchParams.get('sort'));
 
+  const exercise = readTakerLink(searchParams);
+  const takersQuery = useCourseQuiz(courseId, exercise?.lessonId);
+  const takers = exercise && shownData(takersQuery)?.attempted;
+
   const classQuery = useQuery({
     queryKey: ['manage-course-learners', courseId],
     queryFn: () => apiClient.getCourseLearners(courseId),
+    enabled: !exercise,
   });
   const classData = shownData(classQuery);
   const learners = classData && sortLearners(classData.learners, sort);
@@ -198,7 +207,7 @@ export function LearnerProgressPage() {
     queryFn: () => apiClient.getLearnerProgress(courseId, userId),
   });
   const data = shownData(query);
-  const learner = data?.learner ?? learners?.find((l) => l.userId === userId);
+  const learner = data?.learner ?? (takers ?? learners)?.find((l) => l.userId === userId);
 
   const wantedAttempt = searchParams.get('attempt');
   const wantedLesson = wantedAttempt ? null : searchParams.get('lesson');
@@ -250,15 +259,28 @@ export function LearnerProgressPage() {
   const steps = (extra?: Record<string, string>) => (
     <LearnerSteps learners={learners} userId={userId} onOpen={(id) => navigate(linkOf(id, extra), { replace: true })} />
   );
+  const takerSteps = exercise && (
+    <LearnerSteps
+      learners={takers ? sortTakers(takers, exercise.sort) : undefined}
+      userId={userId}
+      // The state stays: the way back is the same for all of them.
+      onOpen={(id) => navigate(takerLink(courseId, exercise.lessonId, id, exercise.sort), { replace: true, state: location.state })}
+    />
+  );
 
   if (isAttempt) {
     return (
       <div className="relative space-y-5 px-4 py-4 sm:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <Link to={linkOf(userId)} replace onClick={closeAttempt} className={backClass}>
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Về trang của người học
+          <Link
+            to={exercise ? resultLink(courseId, exercise.lessonId, exercise.sort) : linkOf(userId)}
+            replace
+            onClick={closeAttempt}
+            className={backClass}
+          >
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {exercise ? 'Về kết quả của bài' : 'Về trang của người học'}
           </Link>
-          {lessonId && steps({ lesson: lessonId })}
+          {takerSteps ?? (lessonId && steps({ lesson: lessonId }))}
         </div>
         <div>
           <h2 ref={headingRef} tabIndex={-1} className="break-words rounded text-xl font-bold text-ink">
@@ -270,7 +292,11 @@ export function LearnerProgressPage() {
           <LearnerAttemptView query={attemptQuery} />
         ) : data ? (
           <EmptyCard>
-            {latest ? `${data.learner.displayName} chưa làm bài này.` : 'Bài học này không còn trong khóa.'}
+            {!latest
+              ? 'Bài học này không còn trong khóa.'
+              : latest.hasQuiz
+                ? `${data.learner.displayName} chưa làm bài này.`
+                : 'Bài này không có quiz.'}
           </EmptyCard>
         ) : (
           <QueryStatus

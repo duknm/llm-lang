@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: khóa khác là các thẻ (CourseCards)
 // 2026-12-29: Học tiếp và Ôn tập cạnh nhau từ md, cao bằng nhau, dùng hết chiều ngang; khóa khác mỗi khóa một dòng
 // 2026-12-28: tạo file, trang chủ khi đã đăng nhập: Học tiếp, Ôn tập hôm nay, khóa khác
 
@@ -7,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, KeyRound, Layers, PlayCircle } from 'lucide-react';
 import { apiClient, isEndpointUnavailableError } from '@/api/client';
 import { Cat } from '@/components/Cat';
-import { CourseRows } from '@/components/CourseRows';
+import { CourseCards } from '@/components/CourseCards';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
@@ -171,7 +172,7 @@ export function LearnerHome({ user }: { user: User }) {
           <h2 id="other-courses-heading" className="text-lg font-bold text-ink">
             Khóa khác của bạn
           </h2>
-          <CourseRows courses={others} heading="h3" />
+          <CourseCards courses={others} heading="h3" />
         </section>
       )}
 
