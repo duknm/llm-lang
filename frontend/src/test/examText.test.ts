@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đáp án cả đề của đề đánh số trần, đáp án một phần dưới câu tự luận, "Đáp án: 2.B" dưới câu 2
 // 2026-12-29: thêm test cho đáp án cùng dòng với tiêu đề, bảng nhiều mã đề, nhãn kiểu Trung Quốc
 // 2026-12-28: tạo file
 
@@ -327,8 +328,9 @@ describe('groups of questions', () => {
     read(lead, 'One (2) ____ day.', 'Choose life, she said.', 'Câu 1. Who?', ABCD, 'Câu 2.', ABCD, 'Câu 3. Next?', ABCD);
 
   it('gives a passage the questions it names', () => {
-    const { questions, passages } = passage('Read the following passage and mark the letter for questions from 1 to 2.');
-    expect(passages).toEqual([{ title: '', content: 'One (2) ____ day.\n\nChoose life, she said.', source: '' }]);
+    const lead = 'Read the following passage and mark the letter for questions from 1 to 2.';
+    const { questions, passages } = passage(lead);
+    expect(passages).toEqual([{ lead, title: '', content: 'One (2) ____ day.\n\nChoose life, she said.', source: '' }]);
     expect(questions.map((q) => [q.passage, q.prompt])).toEqual([
       [0, 'Who?'], [0, 'Chọn đáp án đúng cho chỗ trống (2) trong bài đọc.'], [null, 'Next?'],
     ]);
@@ -489,6 +491,63 @@ describe('answers in the line of a title', () => {
   it('may mix letters and words when tabs set them apart, and may match items', () => {
     const { questions } = read(...exam, 'Câu 4. (go)', 'Câu 5. Nối cột.', 'ĐÁP ÁN', '1. A\t2. B\t3. C\t4. went', '5. 1-C, 2-A, 3-B');
     expect(questions.map((q) => q.answers[0])).toEqual(['go', 'goes', 'going', 'went', '1-C, 2-A, 3-B']);
+  });
+});
+
+describe('"Đáp án:" with numbers', () => {
+  const bare = ['1. one', ABCD, '2. two', ABCD, '3. thr', ABCD];
+
+  it.each(['ĐÁP ÁN: 1.A 2.B 3.C', '答案：1.A 2.B 3.C', 'Key: 1.A 2.B 3.C'])('is the key of an exam numbered "1.": %s', (line) => {
+    const { questions, unused } = read(...bare, line);
+    expect(questions.map((q) => [q.answers[0], q.issues])).toEqual([['go', []], ['goes', []], ['going', []]]);
+    expect(unused).toEqual([]);
+  });
+
+  it('may leave the last questions of such an exam out', () => {
+    expect(read(...bare, 'ĐÁP ÁN: 1.A 2.B').questions.map((q) => q.answers[0])).toEqual(['go', 'goes', undefined]);
+  });
+
+  it('is not the key when a question numbered "4." has its own items', () => {
+    for (const items of [['4. Nối: 1. cat 2. dog 3. pig'], ['4. Nối cột.', '1. cat', '2. dog', '3. pig']]) {
+      const { questions } = read(...bare, ...items, 'Đáp án: 1-C, 2-A, 3-B');
+      expect(questions.slice(0, 3).map((q) => q.answers)).toEqual([[], [], []]);
+    }
+    const inline = read(...bare, '4. Nối: 1. cat 2. dog', 'Đáp án: 1-C, 2-A');
+    expect(inline.questions[3].answers).toEqual(['1-C, 2-A']);
+  });
+
+  // Item 4 looks like question 4, and 3 is both an item and the question itself.
+  it.each([
+    ['3. Nối: 1. cat 2. dog', '3. pig', '4. cow'],
+    ['3. Nối cột.', '1. cat', '2. dog', '3. pig', '4. cow'],
+    ['Câu 3. Nối cột.', '1. cat', '2. dog', '3. pig', '4. cow'],
+  ])('is not the key when the items go past the number of the question: %s', (...items) => {
+    const start = items[0].startsWith('Câu') ? ['Câu 1. one', ABCD, 'Câu 2. two', ABCD] : ['1. one', ABCD, '2. two', ABCD];
+    const { questions } = read(...start, ...items, 'Đáp án: 1-C, 2-A, 3-B, 4-D');
+    expect(questions.slice(0, 2).map((q) => q.answers)).toEqual([[], []]);
+  });
+
+  it('is the key when questions with options follow one with items', () => {
+    const { questions } = read('1. one', ABCD, '2. Nối: 1. cat 2. dog', '3. thr', ABCD, '4. for', ABCD, 'Đáp án: 1.A 3.C 4.D');
+    expect(questions.map((q) => q.answers)).toEqual([['go'], [], ['going'], ['gone']]);
+  });
+
+  it('is the key where a new part starts from 1 again', () => {
+    const parts = ['PHẦN I', '1. one', ABCD, '2. two', ABCD, '3. thr', ABCD, 'PHẦN II', '1. for', ABCD, '2. fiv', ABCD];
+    const { questions } = read(...parts, 'Đáp án phần II: 1.C 2.D');
+    expect(questions.map((q) => q.answers)).toEqual([[], [], [], ['going'], ['gone']]);
+  });
+
+  it('is not typed as the answer of the last question of a part', () => {
+    const { questions } = read('Câu 1. x', ABCD, 'Câu 2. (go)', 'Đáp án: 1.A 2.B', 'Câu 3. z', ABCD);
+    expect(questions.map((q) => q.answers)).toEqual([[], [], []]);
+    expect(questions[1].issues).toEqual([expect.stringMatching(/"1\.A 2\.B" là đáp án của nhiều câu/), NO_ANSWER]);
+  });
+
+  it('may repeat the number of the question', () => {
+    const { questions } = read('Câu 1. x', ABCD, 'Đáp án: 1.D', 'Câu 2. y', ABCD, 'Đáp án: 2.B', 'Câu 3. z', ABCD, 'Đáp án: 2.B');
+    expect(questions.map((q) => q.answers)).toEqual([['gone'], ['goes'], []]);
+    expect(questions[2].issues).toEqual(['Không hiểu đáp án "2.B" trong dòng đáp án.', NO_ANSWER]);
   });
 });
 

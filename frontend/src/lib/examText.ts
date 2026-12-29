@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bài đọc giữ câu dẫn để hiện trong khung xem trước
+// 2026-12-29: đề đánh số trần nhận được "ĐÁP ÁN: 1.A 2.B"; "Đáp án: 2.B" dưới câu 2 là B; đáp án một phần không thành đáp án gõ
 // 2026-12-29: đọc đáp án cùng dòng với tiêu đề hoặc tên phần, gộp bảng không hiểu được, nhận nhãn kiểu Trung Quốc
 // 2026-12-28: tạo file
 
@@ -171,6 +173,8 @@ function findInlineKey(text: string): number | null {
 
 const questionNumber = (text: string) => Number(QUESTION.exec(text)?.[2] ?? BARE_QUESTION.exec(text)?.[1] ?? NaN);
 
+const startsOptions = (text: string) => /^\s*\(?A\s?[.)、]/.test(text) || /\sA\s?[.)、].*\sB\s?[.)、]/.test(text);
+
 /** Where the questions end and the answers begin. */
 function findEnd(lines: Line[]): number {
   let last = NaN;
@@ -183,15 +187,22 @@ function findEnd(lines: Line[]): number {
     if (!Number.isNaN(own)) number = own;
     else if (countPairs(text) >= MANY_PAIRS) number = parseInt(text.match(CLEAR_PAIR)![0]);
   }
-  /** The last "Câu 4", and which of the items 1 and 2 to match it has: "Đáp án: 1-C, 2-A" is then its own answer. */
-  let word = { number: NaN, items: new Set<string>() };
+  /** The last question, and how many items 1, 2... it has to match: "Đáp án: 1-C, 2-A" is then its own answer. */
+  let question = { number: NaN, items: 0 };
+  /** "1." starts no question then, see `findStarts`. */
+  let hasWords = false;
   const isOwnAnswer = (pairs: { number: number }[]) =>
-    word.items.size === 2 && !pairs.some(({ number }) => number === word.number);
+    question.items > 1 && !(question.number > question.items && pairs.some(({ number }) => number === question.number));
+  /** Whether options stand below this line, before the next number. */
+  const hasOptions = (i: number) => {
+    const end = lines.findIndex(({ text }, j) => j > i && !Number.isNaN(questionNumber(text)));
+    return lines.slice(i, end < 0 ? undefined : end).some(({ text }) => startsOptions(text));
+  };
   /** Whether the exam goes on: a part of it may have its own key. */
   const hasOptionsAfter = (i: number) => {
     for (const { text } of lines.slice(i + 1)) {
       if (readTitle(text)) return false;
-      if (/^\s*\(?A\s?[.)、]/.test(text) || /\sA\s?[.)、].*\sB\s?[.)、]/.test(text)) return true;
+      if (startsOptions(text)) return true;
     }
     return false;
   };
@@ -210,10 +221,17 @@ function findEnd(lines: Line[]): number {
       }
     }
     const number = questionNumber(text);
+    const word = QUESTION.exec(text);
+    if (word && !/^bài/i.test(word[1])) hasWords = true;
+    if (!hasWords && headingAt(lines, i)) question = { number: NaN, items: 0 };
+    // Where the numbers started again inside a question, those that go on counting are its items, unless they have options.
+    const isItem = number <= question.number || (question.items > 1 && number === question.items + 1 && !hasOptions(i));
+    const label = word ?? (!hasWords && !isItem ? BARE_QUESTION.exec(text) : null);
+    if (label) question = { number, items: 0 };
     if (!Number.isNaN(number)) last = number;
-    const label = QUESTION.exec(text);
-    if (label) word = { number, items: new Set() };
-    for (const [, item] of text.slice(label?.[0].length ?? 0).matchAll(/(?:^|\s)([12])\s*[.)\-–](?!\d)/g)) word.items.add(item);
+    for (const [, item] of text.slice(label?.[0].length ?? 0).matchAll(/(?:^|\s)(\d{1,2})\s*[.)\-–](?!\d)/g)) {
+      if (Number(item) === question.items + 1) question.items++;
+    }
   }
   return lines.length;
 }
@@ -378,8 +396,11 @@ function readChoice(text: string, options: string[]): { indexes: number[]; rest:
 
 function addAnswer(draft: Draft, name: string, text: string) {
   if (!/[\p{L}\p{N}]/u.test(text)) return;
+  const pairs = readPairs(halfWidth(text));
+  const isOfThis = pairs.some(({ number }) => number === draft.number);
   if (draft.options.length > 0) {
-    const choice = readChoice(text, draft.options);
+    // "2.B" below question 2.
+    const choice = readChoice(text, draft.options) ?? (isOfThis && pairs.length === 1 ? readChoice(pairs[0].letter, draft.options) : null);
     if (!choice) {
       draft.issues.push(`Không hiểu đáp án "${text.trim()}" trong ${name}.`);
       return;
@@ -388,6 +409,9 @@ function addAnswer(draft: Draft, name: string, text: string) {
     if (choice.rest) draft.explanations.push(choice.rest);
   } else if (/^\s*[A-H]\s*[.)]?\s*$/.test(halfWidth(text))) {
     draft.issues.push(`Đáp án trong ${name} là chữ cái ${text.trim()} nhưng không đọc được lựa chọn nào.`);
+  } else if (isOfThis && pairs.some(({ number }) => number < draft.number)) {
+    // Below question 1, "1-C, 2-A" can only match its items: question 2 was not asked yet.
+    draft.issues.push(`"${text.trim()}" là đáp án của nhiều câu nên không dùng cho câu này.`);
   } else draft.sources.push({ name, typed: splitAnswers(text) });
 }
 
@@ -882,7 +906,7 @@ class ExamReader {
     if (!range) first.issues.push('Đề không ghi bài đọc dùng cho những câu nào: hãy xem câu cuối của bài đọc có đúng không.');
     this.addNotes(first, passageLines);
     if (literalMarks(rawOf(passageLines))) first.issues.push(LITERAL_MARKS);
-    passages.push({ title: '', content, source: '' });
+    passages.push({ lead: text, title: '', content, source: '' });
     for (const draft of questions) {
       draft.passage = passages.length - 1;
       if (draft.prompt) continue;

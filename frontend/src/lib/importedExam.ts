@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bài đọc giữ câu dẫn để hiện trong khung xem trước
 // 2026-12-28: tạo file
 
 import { MAX_QUESTIONS } from '@/lib/quizPassages';
@@ -22,6 +23,8 @@ export interface ImportedQuestion {
 }
 
 export interface ImportedPassage {
+  /** The instruction above it in a Word file. Only shown before importing: its question numbers may change in the quiz. */
+  lead?: string;
   title: string;
   content: string;
   source: string;
