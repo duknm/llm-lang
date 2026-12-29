@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: khu Quản lý có nhiều đường dẫn (khóa, học viên, cài đặt); link /progress cũ chuyển sang /learners
 // 2026-12-28: thêm route /lessons/:id/quiz, không có khung chung
 // 2026-12-28: chuyển sang createBrowserRouter để nhớ vị trí cuộn; thêm màn báo lỗi khi một trang hỏng
 // 2026-12-25: thêm route /join
@@ -13,18 +14,21 @@
 import { useState } from 'react';
 import {
   Link,
+  Navigate,
   Outlet,
   Route,
   RouterProvider,
   ScrollRestoration,
   createBrowserRouter,
   createRoutesFromElements,
+  useLocation,
+  useParams,
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, ConnectionError } from '@/api/client';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { AppLayout, SPLIT_PAGE } from '@/components/layout/AppLayout';
 import { SlowRequestNotice } from '@/components/SlowRequestNotice';
 import { SessionErrorNotice } from '@/components/SessionErrorNotice';
 import { Cat } from '@/components/Cat';
@@ -36,7 +40,12 @@ import { JoinPage } from '@/pages/JoinPage';
 import { CoursesPage } from '@/pages/CoursesPage';
 import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
-import { ManagePage } from '@/pages/ManagePage';
+import { CourseContentPage } from '@/pages/manage/CourseContentPage';
+import { CourseSettingsPage } from '@/pages/manage/CourseSettingsPage';
+import { ManageArea } from '@/pages/manage/ManageArea';
+import { ManageCourseLayout } from '@/pages/manage/ManageCourseLayout';
+import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
+import { ManageHome } from '@/pages/manage/ManageHome';
 import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
@@ -112,6 +121,13 @@ function QuizRoute() {
   );
 }
 
+/** Links from before the class moved into a tab of the course. */
+function OldProgressLink() {
+  const { courseId } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: `/manage/courses/${courseId}/learners`, search }} replace />;
+}
+
 const routes = createRoutesFromElements(
   <Route
     element={
@@ -158,26 +174,20 @@ const routes = createRoutesFromElements(
         path="/manage"
         element={
           <ProtectedRoute roles={['Author', 'Admin']}>
-            <ManagePage />
+            <ManageArea />
           </ProtectedRoute>
         }
-      />
-      <Route
-        path="/manage/courses/:courseId/progress"
-        element={
-          <ProtectedRoute roles={['Author', 'Admin']}>
-            <ClassProgressPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/manage/courses/:courseId/learners/:userId"
-        element={
-          <ProtectedRoute roles={['Author', 'Admin']}>
-            <LearnerProgressPage />
-          </ProtectedRoute>
-        }
-      />
+      >
+        <Route index element={<ManageHome />} />
+        <Route path="courses" element={<ManageCoursesPage />} />
+        <Route path="courses/:courseId/progress" element={<OldProgressLink />} />
+        <Route path="courses/:courseId" element={<ManageCourseLayout />}>
+          <Route index element={<CourseContentPage />} handle={SPLIT_PAGE} />
+          <Route path="learners" element={<ClassProgressPage />} />
+          <Route path="learners/:userId" element={<LearnerProgressPage />} />
+          <Route path="settings" element={<CourseSettingsPage />} />
+        </Route>
+      </Route>
       <Route
         path="/admin/users"
         element={

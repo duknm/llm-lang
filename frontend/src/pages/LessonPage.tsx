@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: chừa chỗ theo --header-height thay cho số viết cứng; khung video tách ra LessonVideo
 // 2026-12-28: quiz chuyển sang trang riêng, cuối bài chỉ còn khung giới thiệu; "Làm quiz" mở trang đó
 // 2026-12-28: mục lục dưới lg mở bằng cửa sổ trượt; một cụm Trước / Mục lục / nút chính thay cho thanh đầu trang và hai thẻ cuối bài; nhớ khóa mở gần nhất
 // 2026-12-28: quiz nhận người dùng để lưu nháp bài làm tính giờ
@@ -29,6 +30,7 @@ import { BottomBar } from '@/components/BottomBar';
 import { CourseOutline } from '@/components/CourseOutline';
 import { LessonLoadError } from '@/components/LessonLoadError';
 import { LessonReviewPanel } from '@/components/LessonReviewPanel';
+import { LessonVideo } from '@/components/LessonVideo';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
@@ -38,7 +40,7 @@ import { Button, Card, Modal, ProgressBar, buttonClass } from '@/components/ui/p
 import { useAuth } from '@/context/AuthContext';
 import { saveLastCourseId } from '@/lib/courseProgress';
 import { quizLink, useLessonRefresh } from '@/lib/lessonQuiz';
-import { cn, getYoutubeEmbedUrl } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 /** Every lesson starts afresh: no open outline, message or running request of the one before. */
 export function LessonPage() {
@@ -130,7 +132,6 @@ function Lesson({ id }: { id: string }) {
     return <LessonLoadError error={error} onRetry={() => void refetch()} />;
   }
 
-  const embedUrl = getYoutubeEmbedUrl(lesson.videoUrl);
   const coursePath = `/courses/${lesson.courseSlug}`;
   const nextPath = lesson.nextLessonId ? `/lessons/${lesson.nextLessonId}` : coursePath;
 
@@ -164,7 +165,7 @@ function Lesson({ id }: { id: string }) {
     title && <span className="hidden break-words text-xs font-normal lg:block">{title}</span>;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-4rem-var(--notice-height))] max-w-7xl flex-col gap-2 px-4 pt-2 sm:px-6 lg:min-h-0 lg:gap-4 lg:py-6">
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--header-height)-var(--notice-height))] max-w-7xl flex-col gap-2 px-4 pt-2 sm:px-6 lg:min-h-0 lg:gap-4 lg:py-6">
       <nav aria-label="Vị trí bài học" className="flex min-w-0 items-center gap-2 text-sm">
         <Link
           to={coursePath}
@@ -184,7 +185,7 @@ function Lesson({ id }: { id: string }) {
 
       <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
         <aside aria-label="Mục lục khóa học" className="hidden min-w-0 lg:col-span-4 lg:block xl:col-span-3">
-          <Card className="scroll-box sticky top-[calc(5rem+var(--notice-height))] max-h-[calc(100dvh-6rem-var(--notice-height))] scroll-p-2 overflow-y-auto px-1 py-4">
+          <Card className="scroll-box sticky top-[calc(1rem+var(--header-height)+var(--notice-height))] max-h-[calc(100dvh-2rem-var(--header-height)-var(--notice-height))] scroll-p-2 overflow-y-auto px-1 py-4">
             {outline}
           </Card>
         </aside>
@@ -226,17 +227,7 @@ function Lesson({ id }: { id: string }) {
               </StatusText>
             )}
 
-            {embedUrl && (
-              <div className="aspect-video w-full rounded-xl overflow-hidden border border-line bg-black">
-                <iframe
-                  src={embedUrl}
-                  title={lesson.title}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            )}
+            <LessonVideo url={lesson.videoUrl} title={lesson.title} />
 
             <MarkdownRenderer content={lesson.contentMarkdown} />
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mở cửa sổ quiz từ tab Quiz của bài
 // 2026-12-28: theo màn làm quiz riêng: mở từ bài học, trả lời từng câu, nộp trong bảng câu hỏi
 // 2026-12-28: theo tên nút mới của trang bài học (một cụm chuyển bài)
 // 2026-12-28: thêm ca quiz bị xóa trước khi câu hỏi tải xong
@@ -497,6 +498,7 @@ describe('Quiz editor', () => {
       'GET /api/languages': [chinese],
       'GET /api/manage/courses': [course()],
       'GET /api/manage/courses/c-1': course(),
+      [`GET /api/lessons/${lessonId()}`]: lesson(),
       [`GET /api/manage/lessons/${lessonId()}/quiz`]: stored,
       [`PUT /api/manage/lessons/${lessonId()}/quiz`]: (() => {
         const answers = [
@@ -506,10 +508,9 @@ describe('Quiz editor', () => {
         return () => answers.shift() ?? stored;
       })(),
     });
-    window.history.pushState({}, '', '/manage');
+    window.history.pushState({}, '', `/manage/courses/c-1?lesson=${lessonId()}&tab=quiz`);
     render(<App />);
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('button', { name: 'Quiz của bài Bài 1' }));
+    await actor.click(await screen.findByRole('button', { name: 'Sửa quiz' }));
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Quiz: Bài 1' }));
     await actor.click(await dialog.findByRole('button', { name: 'Đưa câu 2 lên' }));

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lớp nền của Modal luôn phủ kín, dù trang cha có space-y
 // 2026-12-28: Modal có kiểu trượt từ dưới lên (isSheet); bẫy focus bỏ qua phần đang gập
 // 2026-12-25: tách buttonClass để link trông như nút; ClipboardButton đổi được chữ
 // 2026-12-24: màu theo vai trò; viền focus dùng quy tắc chung trong index.css; thanh tiến độ một màu
@@ -265,7 +266,8 @@ export function Modal({
         if (isSheet && event.target === event.currentTarget) onClose();
       }}
       className={cn(
-        'fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
+        // A `space-y-*` on the parent must not push it down.
+        '!m-0 fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
         isSheet && 'items-end p-0 pt-12'
       )}
     >

@@ -18,7 +18,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 12. [Nút nghe](#12-nút-nghe)
 13. [Chọn dạng chữ](#13-chọn-dạng-chữ)
 14. [Trang gia sư](#14-trang-gia-sư)
-15. [Trang Quản lý](#15-trang-quản-lý)
+15. [Khu Quản lý](#15-khu-quản-lý)
 16. [Giao diện chung](#16-giao-diện-chung)
 17. [Đăng nhập và phiên](#17-đăng-nhập-và-phiên)
 18. [Mất kết nối và máy chủ ngủ](#18-mất-kết-nối-và-máy-chủ-ngủ)
@@ -39,7 +39,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 2. Khóa Riêng tư và mã mời
 
-- Quyết định D24. Form khóa học chọn Công khai hoặc Riêng tư. Khóa Riêng tư có khung mã mời ở trang Quản lý (chép mã, chép link, đổi mã) và nút "Xóa khỏi lớp" ở trang Tiến độ lớp.
+- Quyết định D24. Form khóa học chọn Công khai hoặc Riêng tư. Khóa Riêng tư có khung mã mời ở tab Cài đặt của khóa (chép mã, chép link, đổi mã) và nút "Xóa khỏi lớp" ở tab Học viên.
 - Người học vào bằng `/join`; link mời để mã sau dấu `#` nên mã không tới server và không vào log.
 - API: `POST /api/courses/join`; `GET / POST /api/manage/courses/{id}/invite-code` (xem / đổi, khóa Công khai trả 409); `DELETE /api/manage/courses/{id}/learners/{userId}`. `visibility` có trong mọi API trả khóa học, mã thì **không**.
 - Mã sai, mã cũ, khóa Nháp, khóa đã về Công khai: cùng một câu 404. Giới hạn 10 lần / 10 phút theo tài khoản, đếm cả lần đúng.
@@ -49,13 +49,13 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - **Lùi API về bản trước 8C là lộ khóa Riêng tư**: làm theo [DEPLOY.md](DEPLOY.md) mục 9 trước khi lùi.
 
 **Nợ**
-- Ai có mã cũng chuyển tiếp được cho người khác. Muốn chặn thì đổi mã; người đã vào phải xóa từng người ở trang Tiến độ lớp.
+- Ai có mã cũng chuyển tiếp được cho người khác. Muốn chặn thì đổi mã; người đã vào phải xóa từng người ở tab Học viên.
 - Mã gõ tay ở `/join` bị mất nếu bấm Đăng nhập / Đăng ký trên thanh đầu trang: thanh đó chỉ biết mã trong link. Hai nút trong khung nhập mã thì giữ.
 - Đặt slug trùng khóa Riêng tư (hoặc khóa Nháp) của người khác thì nhận 409, nên Author đoán được slug đó đã có người dùng. Chấp nhận: slug phải là duy nhất, và lỗi không lộ tên khóa.
 
 ## 3. Quiz: soạn, chấm, nộp
 
-- Mỗi bài tối đa một quiz, tối đa 100 câu. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở trang Quản lý, nút "Quiz" của từng bài.
+- Mỗi bài tối đa một quiz, tối đa 100 câu. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở khu Quản lý: mở bài, tab "Quiz" cho xem câu hỏi kèm đáp án, nút "Sửa quiz" mở trình soạn.
 - API người học: `GET /api/lessons/{id}/quiz` (không có đáp án), `POST /api/lessons/{id}/quiz/attempts`. API quản lý: `GET / PUT / DELETE /api/manage/lessons/{id}/quiz`.
 - Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
 - Cách so đáp án của hai loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
@@ -82,7 +82,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Nhiều đề trong một file: chỉ đọc đề đầu, không lấy đáp án phía sau (có báo).
   - Có chú thích cuối trang thì chỉ báo ở câu đó, không đọc nội dung. Đầu trang, chân trang không đọc và không báo.
   - Ảnh và công thức không đọc được (có báo ở câu đó).
-  - Đóng cửa sổ hoặc rời trang trước khi lưu thì mất bản nháp, không hỏi lại. Dự kiến làm ở 10L.
+  - Rời trang trước khi lưu thì được hỏi, nhưng đồng ý là mất bản nháp quiz và file đang chờ: quiz chưa có nháp trên máy. Dự kiến làm ở 10L đợt 2.
 - Bảng từ nằm trong trang bài học, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.
 
 ## 4. Bài đọc và hai dấu trong quiz
@@ -124,7 +124,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 7. Từ của bài
 
-- Author soạn ở trang Quản lý, nút "Từ vựng" của từng bài: tối đa 200 từ, sửa trên bảng, nhập từ file CSV (UTF-8, tối đa 1 MB), file Excel (`.xlsx`, tối đa 5 MB, chọn được trang tính) hoặc dán từ Excel / Google Sheets.
+- Author soạn ở khu Quản lý: mở bài, tab "Từ vựng", nút "Sửa từ vựng". Tối đa 200 từ, sửa trên bảng, nhập từ file CSV (UTF-8, tối đa 1 MB), file Excel (`.xlsx`, tối đa 5 MB, chọn được trang tính) hoặc dán từ Excel / Google Sheets.
 - Nhập chỉ đổ vào bảng, bấm "Lưu từ vựng" mới ghi vào DB. Đọc ở frontend: `lib/wordCsv.ts` cho CSV, `lib/wordSheet.ts` cho Excel; cả hai kiểm tra từng dòng bằng `readWordRows`. Dấu phân cách và dòng tiêu đề được tự nhận, Author chỉnh lại được và xem trước ngay. Khung "Nhập nhanh" còn nội dung thì không cho lưu, để không mất từ chưa đưa vào bảng.
 - API: `GET /api/lessons/{id}` trả `words` và `language`; `GET / PUT /api/manage/lessons/{id}/words` đọc và thay cả danh sách. `version` là 0 khi chưa lưu lần nào; danh sách đã đổi ở nơi khác thì `PUT` trả 409. Bài học bị xóa đúng lúc đang lưu thì 404.
 - Lưu danh sách **giữ `LessonWord.Id`**: API trả và nhận `id` của từng từ. Dòng không có id (nhập CSV, tab cũ) được ghép với từ cũ, thứ tự ghép ở `CONTEXT.md`. Từ cũ không còn dòng nào nhận thì bị xóa cùng thẻ ôn; trình soạn hỏi trước khi lưu. Id lạ hoặc của bài khác: 400.
@@ -147,7 +147,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 9. Nhập chương từ file
 
-- Nút "Nhập từ file" của từng khóa ở trang Quản lý: chọn file JSON, xem tóm tắt, bấm nhập. Chương mới luôn nằm **cuối khóa**; chương đã có không bị đụng tới. Cách viết file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md); file mẫu `frontend/public/chuong-mau.json` tải được ngay trong cửa sổ nhập.
+- Nút "Nhập file" trên mục lục của khóa (khu Quản lý, tab Nội dung): chọn file JSON, xem tóm tắt, bấm nhập. Chương mới luôn nằm **cuối khóa**; chương đã có không bị đụng tới. Cách viết file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md); file mẫu `frontend/public/chuong-mau.json` tải được ngay trong cửa sổ nhập.
 - API: `POST /api/manage/courses/{id}/chapters/import`, trả 201 `{ chapters, lessons, words, questions }`. **Lưu hết hoặc không lưu gì.** Mỗi lần tối đa 5 MB (quá thì 413), 20 chương, 100 bài mỗi chương, 200 bài.
 - Khóa đã có chương trùng tên (bỏ qua hoa thường, khoảng trắng thừa) thì trả 409. Nhờ vậy nhập lại sau khi mất phản hồi, hoặc hai người nhập cùng một file, không tạo trùng. Trùng tên ngay trong file thì 400.
 - Giao diện kiểm tra **cấu trúc** (`lib/chapterFile.ts`: trường lạ, thiếu, sai kiểu, số ngoài `Int32`, danh sách quá dài), vì API bỏ qua trường lạ và báo sai kiểu bằng tiếng Anh. Danh sách từ, câu hỏi, bài đọc vượt giới hạn thì cả giao diện lẫn validator chỉ báo một lỗi, không kiểm tra từng phần tử. Quy tắc nội dung còn lại chỉ nằm ở backend, dùng lại validator của ba trình soạn. Lỗi ghi rõ chỗ: "Chương 2, bài 1, câu 3: ...".
@@ -214,12 +214,12 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 14. Trang gia sư
 
-- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Vào từ nút "Tiến độ lớp" của khóa ở trang Quản lý. Trang: `/manage/courses/{id}/progress` (người học, từ lớp hay sai) và `/manage/courses/{id}/learners/{userId}` (các bài, mục còn yếu, lần làm; `?attempt=` mở một lần làm).
+- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Là tab "Học viên" của khóa trong khu Quản lý. Trang: `/manage/courses/{id}/learners` (người học, từ lớp hay sai; link cũ `/progress` tự chuyển sang, giữ nguyên query) và `/manage/courses/{id}/learners/{userId}` (các bài, mục còn yếu, lần làm; `?attempt=` mở một lần làm).
 - API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`. Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
 - Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
 - Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 5. Thêm tính năng thì giữ như vậy.
 - Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
-- Đóng một lần làm mở từ trong trang thì lùi lịch sử, nên chỉ cần bấm Back một lần là về Tiến độ lớp. Mở thẳng bằng `?attempt=` thì đóng lại vẫn ở trang đó.
+- Đóng một lần làm mở từ trong trang thì lùi lịch sử, nên chỉ cần bấm Back một lần là về tab Học viên. Mở thẳng bằng `?attempt=` thì đóng lại vẫn ở trang đó.
 
 **Nợ**
 - Câu không có `WordText` gom theo đề bài: nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
@@ -229,18 +229,35 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Vẫn có thể ghi nhầm "Đáp án đúng" khi Author sửa đáp án đúng lúc hệ thống đang chấm bài, mà câu trả lời đúng (hoặc sai) với cả đáp án cũ lẫn mới. Rất hiếm.
 - Hai nợ trên chỉ hết khi chụp lại đáp án lúc nộp: cần migration, và chỉ có tác dụng với lần làm mới.
 
-## 15. Trang Quản lý
+## 15. Khu Quản lý
 
-- Cho Author (khóa của mình) và Admin (mọi khóa): khóa, chương, bài, từ của bài, quiz, nhập từ file, mã mời, thống kê. Trang Cấp quyền chỉ cho Admin.
-- Đang lưu từ, lưu quiz hay xóa quiz thì cả cửa sổ bị khóa (`Modal isBusy`): không sửa, không đóng được. Lỗi thì mở khóa và giữ bản nháp.
+- Cho Author (khóa của mình) và Admin (mọi khóa). Trang Cấp quyền chỉ cho Admin.
+
+| Đường dẫn | Là gì |
+| --- | --- |
+| `/manage` | Vào thẳng khóa mở gần nhất **trên trình duyệt đó** (`llm_last_managed_course_<userId>`), không có thì khóa đầu tiên. Khóa nhớ đã mất thì quên nó và về danh sách, kèm lời báo |
+| `/manage/courses` | Bảng mọi khóa, số liệu một dòng, nút tạo khóa |
+| `/manage/courses/{id}` | Tab **Nội dung**: mục lục bên trái, chương hoặc bài đang chọn bên phải |
+| `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
+| `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
+
+- Mục đang chọn nằm trong query: `?lesson=<id>&tab=words|quiz`, `?chapter=<id>`, `?chapter=<id>&new=1` (thêm bài). Chọn mục khác thì thêm một bước lịch sử, đổi tab của bài thì thay bước hiện tại, nên trên điện thoại bấm Back một lần là về mục lục. `CourseContentPage` chọn màn bên phải ở một chỗ duy nhất.
+- `ManageArea` là route cha, giữ dòng báo kết quả và trạng thái "mất phản hồi" cho cả khu: đổi tab không mở khóa nút quá sớm. Lời báo mất ở lần chuyển trang kế tiếp; thao tác tự chuyển trang sau khi báo thì truyền `state: KEEP_FEEDBACK` cho `navigate`. Mất phản hồi khi ghi thì trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
+- Phần **xem** từ vựng lấy từ `GET /api/lessons/{id}`, phần xem quiz dùng key riêng `manage-quiz-view`: không dùng chung key với trình soạn (lý do ở [CONTEXT.md](../CONTEXT.md)).
+- Chọn mục khác (kể cả bằng link, Back hay tải lại trang) mà mục đó nằm ngoài khung thì mục lục cuộn vừa đủ để thấy. Gập, mở chương hay tự cuộn thì không bị kéo về.
+- Tìm trong mục lục bỏ qua dấu và hoa thường (`searchText`), không gọi API. Mỗi màn gọi API theo khóa hoặc theo bài đang mở, không gọi cho từng dòng.
+- **Bài giảng** soạn ngay ở khung phải, cạnh phần xem trước từ `xl`, hẹp hơn thì đổi qua lại bằng nút. Form Cài đặt và bài đang soạn không bị dữ liệu tải lại nền ghi đè.
+- **Rời màn đang soạn dở thì được hỏi** (`useLeaveGuard`, `useLogout`): đổi mục, đổi tab, menu, Back, Forward, đăng xuất, tải lại trang. Câu hỏi nói đúng điều sẽ xảy ra: bài giảng còn nháp trên máy; từ vựng, quiz và Cài đặt thì mất. Hết phiên hoặc đăng xuất ở tab khác thì không hỏi.
+- **Nháp bài giảng** (`lib/authorDraft.ts`): khóa `llm_author_draft_<userId>_lesson_<lessonId>`, bài mới là `new-<chapterId>`. Chỉ ghi khi đã sửa thật, theo người mở màn soạn. Mở lại thì mời "Soạn tiếp" / "Bỏ", báo thêm nếu bài trên máy chủ đã khác bản mà nháp bắt đầu từ đó; soạn tiếp thì nháp vẫn giữ bản gốc ấy, nên lần mở sau còn báo. Xóa khi lưu xong, bấm "Bỏ", hoặc bấm "Hủy" rồi đồng ý; quá 30 ngày thì tự dọn. Nháp còn lại sau khi đăng xuất.
+- Đang lưu thì form hoặc cửa sổ bị khóa: không sửa, không đóng được. Lỗi thì mở khóa và giữ chữ đang soạn.
 - Đường dẫn (slug) của khóa học gõ tự do, tự dọn khi rời ô và khi lưu. Không sửa thì giữ nguyên slug cũ.
-- Mất phản hồi khi ghi: trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
 
 **Nợ**
 - Bấm lại sau khi mất phản hồi vẫn có thể tạo trùng chương, bài: API không nhận ra lần gửi lặp, việc tải lại chỉ giảm rủi ro.
+- Bài học không có `version`: hai người cùng sửa một bài thì người lưu sau thắng.
 - Ký tự `\0` đã bị chặn (400) ở chương, bài học, từ và quiz. Tên, slug, mô tả khóa học và tên người dùng thì chưa xem lại.
-- Có thể hiện hai hộp thoại cùng lúc: bấm "Sửa" bài học khi mạng chậm rồi mở hộp thoại khác, thì hộp thoại bài học vẫn mở ra khi tải xong (`openEditLessonModal` trong `ManagePage.tsx`).
-- Lớp nền của cửa sổ hở 24px phía trên, do `space-y-6` của trang.
+- Trình soạn từ vựng và quiz vẫn là cửa sổ. Quiz thành trang riêng ở 10L đợt 2.
+- Ở tab Học viên trên điện thoại, ô sắp xếp, tên người học và "Xóa khỏi lớp" thấp hơn 44px. Làm lại ở 10L đợt 2.
 
 ## 16. Giao diện chung
 
@@ -248,7 +265,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
 - `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
 - **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
-- **Menu:** từ `md` nằm ngang trên đầu trang; dưới `md` có thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài), nút ☰ luôn có đủ mọi mục.
+- **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
 
 **Nợ**

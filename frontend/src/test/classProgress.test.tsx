@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lớp là tab Học viên của khóa, ở /learners
 // 2026-12-23: thêm ca Back sau khi đóng lần làm, focus vào danh sách câu, tải lại số liệu sau khi sửa khóa
 // 2026-12-23: tạo file
 
@@ -98,7 +99,7 @@ const detail: LearnerAttemptDetail = {
 };
 
 const API = '/api/manage/courses/c-1';
-const CLASS_URL = '/manage/courses/c-1/progress';
+const CLASS_URL = '/manage/courses/c-1/learners';
 const LEARNER_URL = '/manage/courses/c-1/learners/id-An';
 const failure = (status: number, message?: string) => () =>
   new Response(JSON.stringify(message ? { detail: message } : {}), { status });
@@ -147,10 +148,9 @@ afterEach(() => {
 describe('Class progress page', () => {
   it('opens from the manage page', async () => {
     const { actor, calls } = open('/manage');
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('link', { name: 'Tiến độ lớp' }));
+    await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
 
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
     expect(calls.filter((c) => c.path === `${API}/learners`)).toHaveLength(1);
   });
@@ -235,10 +235,12 @@ describe('Class progress page', () => {
   });
 
   it('shows loading, then an error with a retry that leaves the other part alone', async () => {
-    const answers = [failure(400, 'Lỗi thử'), () => weakWords];
+    let fail = () => {};
+    const answers = [() => new Promise((resolve) => (fail = () => resolve(failure(400, 'Lỗi thử')()))), () => weakWords];
     const { actor } = open(CLASS_URL, { [`GET ${API}/weak-words`]: () => answers.shift()!() });
 
     expect(await screen.findByText('Đang tải từ lớp hay sai...')).toBeInTheDocument();
+    fail();
     expect(await screen.findByText('Lỗi thử')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'An' })).toBeInTheDocument();
     await actor.click(screen.getByRole('button', { name: 'Tải lại' }));
@@ -288,22 +290,21 @@ describe('After the course was changed', () => {
     const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
     const loads = () => paths.map((path) => calls.filter((c) => c.path === path).length);
     const visitTutorPages = async () => {
-      await actor.click(await screen.findByRole('link', { name: 'Tiến độ lớp' }));
+      await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
       await screen.findByText('你好');
       await actor.click(await screen.findByRole('link', { name: 'An' }));
       await actor.click(await screen.findByRole('link', { name: 'Xem lần gần nhất của bài Bài 1' }));
       await screen.findByText('Đề cũ');
     };
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
     await visitTutorPages();
     expect(loads()).toEqual([1, 1, 1, 1]);
 
     await actor.keyboard('{Escape}');
     await attemptClosed();
-    await actor.click(screen.getByRole('link', { name: 'Tiến độ lớp' }));
-    await actor.click(await screen.findByRole('link', { name: 'Quản lý khóa học' }));
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('button', { name: 'Xóa bài học Bài 1' }));
+    await actor.click(screen.getByRole('link', { name: 'Nội dung' }));
+    await actor.click((await screen.findAllByRole('link', { name: 'Bài 1' }))[0]);
+    await actor.click(await screen.findByRole('button', { name: 'Thao tác khác với bài' }));
+    await actor.click(screen.getByRole('button', { name: 'Xóa bài học' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
     await settle();
     await visitTutorPages();
@@ -376,7 +377,7 @@ describe('Learner progress page', () => {
 
     act(() => window.history.back());
     await waitFor(() => expect(window.location.pathname).toBe(CLASS_URL));
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
   });
 
   it.each([
@@ -416,7 +417,7 @@ describe('Learner progress page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     act(() => window.history.back());
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

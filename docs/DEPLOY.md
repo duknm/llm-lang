@@ -245,7 +245,7 @@ Chỉ lùi frontend, giữ API mới thì khóa Riêng tư vẫn được bảo 
 
 **Trong lúc chạy bản cũ:** không xuất bản lại các khóa đó, và báo các Author khác cũng vậy. **Không chạy Down** của migration `AddCourseVisibility`: Down xóa hai cột, mất luôn thông tin khóa nào là Riêng tư và mã mời. Bản cũ chạy được trên schema mới.
 
-**Lên lại bản mới:** xuất bản lại các khóa đã ghi ở bước 1. Nếu trước đó có khóa Riêng tư nào từng bị lộ, mở Tiến độ lớp của khóa đó và xóa người lạ: ai đã ghi danh lúc chạy bản cũ thì **vẫn còn trong lớp**.
+**Lên lại bản mới:** xuất bản lại các khóa đã ghi ở bước 1. Nếu trước đó có khóa Riêng tư nào từng bị lộ, mở tab Học viên của khóa đó (khu Quản lý) và xóa người lạ: ai đã ghi danh lúc chạy bản cũ thì **vẫn còn trong lớp**.
 
 **Dự phòng, chỉ khi không vào được giao diện:** chạy SQL thay cho bước 1 và 2. Kiểm tra **đúng database** trước (đúng project và nhánh trên Neon; câu đầu tiên phải ra tên database của web thật và số khóa đúng như trên web).
 

@@ -2,7 +2,7 @@
 
 Tài liệu này chủ yếu nói về file chương JSON. Chỉ có đề hoặc danh sách từ bằng Word, Excel thì xem [Soạn quiz bằng Word hoặc Excel](#soạn-quiz-bằng-word-hoặc-excel) và [Từ vựng bằng Excel](#từ-vựng-bằng-excel).
 
-Một file chứa một hoặc nhiều **chương**, mỗi chương có các **bài học**, mỗi bài có thể có **từ vựng** và **quiz**. Nhập ở trang Quản lý → chọn khóa → **Nhập từ file**.
+Một file chứa một hoặc nhiều **chương**, mỗi chương có các **bài học**, mỗi bài có thể có **từ vựng** và **quiz**. Nhập ở trang Quản lý → chọn khóa → **Nhập file** (khóa chưa có gì thì nút là **Nhập từ file**).
 
 - File mẫu chạy được ngay: [`frontend/public/chuong-mau.json`](../frontend/public/chuong-mau.json). Trong cửa sổ nhập cũng có nút "Tải file mẫu".
 - Chương mới được thêm vào **cuối khóa**, theo thứ tự trong file. Không sửa hay ghi đè chương đã có.
@@ -137,7 +137,7 @@ Lỗi được ghi theo vị trí **trong file, đếm từ 1**: "Chương 2, b�
 
 ## Soạn quiz bằng Word hoặc Excel
 
-Trang Quản lý → "Quiz" của bài → **Nhập từ Word, Excel**. Câu hỏi được thêm vào cuối bản nháp; xem lại rồi mới bấm "Lưu quiz". Câu nào web không chắc thì để trống đáp án và báo, không tự đoán. File `.docx` hoặc `.xlsx`, tối đa 10 MB; mỗi quiz tối đa 100 câu.
+Trang Quản lý → mở bài → tab "Quiz" → "Sửa quiz" (hoặc "Tạo quiz") → **Nhập từ Word, Excel**. Câu hỏi được thêm vào cuối bản nháp; xem lại rồi mới bấm "Lưu quiz". Câu nào web không chắc thì để trống đáp án và báo, không tự đoán. File `.docx` hoặc `.xlsx`, tối đa 10 MB; mỗi quiz tối đa 100 câu.
 
 **Word** (file mẫu: [`de-mau.docx`](../frontend/public/de-mau.docx)):
 
@@ -176,4 +176,4 @@ Câu 2. ...
 
 ## Từ vựng bằng Excel
 
-Trang Quản lý → "Từ vựng" của bài → "Nhập nhanh". File `.xlsx` tối đa 5 MB (mẫu: [`tu-vung-mau.xlsx`](../frontend/public/tu-vung-mau.xlsx)), các cột **Từ**, Phiên âm, **Nghĩa**, Ví dụ, Dạng chữ thứ hai; từ và nghĩa là bắt buộc. File có nhiều trang tính thì chọn trang cần nhập.
+Trang Quản lý → mở bài → tab "Từ vựng" → "Sửa từ vựng" → "Nhập nhanh". File `.xlsx` tối đa 5 MB (mẫu: [`tu-vung-mau.xlsx`](../frontend/public/tu-vung-mau.xlsx)), các cột **Từ**, Phiên âm, **Nghĩa**, Ví dụ, Dạng chữ thứ hai; từ và nghĩa là bắt buộc. File có nhiều trang tính thì chọn trang cần nhập.

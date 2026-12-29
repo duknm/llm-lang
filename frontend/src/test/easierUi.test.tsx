@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: menu của người đã đăng nhập là cột bên trái, mục Quản lý; lớp ở /learners; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-28: nút "Làm quiz" mở trang làm quiz
 // 2026-12-28: tạo file, mục lục, cụm chuyển bài, trang khóa học, trang chủ khi đăng nhập, menu, vị trí cuộn
 
@@ -310,7 +311,7 @@ describe('Home page of a logged in user', () => {
     await heading(2);
     expect(lastCourse(user)).toBe(uid('khoa'));
 
-    await actor.click(screen.getByRole('link', { name: 'LLMoon' }));
+    await actor.click(screen.getAllByRole('link', { name: 'LLMoon' })[0]);
     expect(await continueLink()).toHaveAttribute('href', lessonPath(2));
     expect(screen.getByRole('heading', { level: 2, name: 'Tên khoa' })).toBeInTheDocument();
   });
@@ -348,7 +349,7 @@ describe('Home page of a logged in user', () => {
     await heading(1);
     vi.spyOn(localStorage, 'getItem').mockImplementation(blocked);
     vi.spyOn(localStorage, 'setItem').mockImplementation(blocked);
-    await actor.click(screen.getByRole('link', { name: 'LLMoon' }));
+    await actor.click(screen.getAllByRole('link', { name: 'LLMoon' })[0]);
     expect(await continueLink()).toBeInTheDocument();
   });
 
@@ -427,7 +428,7 @@ describe('Home page of a logged in user', () => {
     await act(async () => answer(user));
     expect(await screen.findByRole('heading', { name: 'Chào Moi' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('Đăng xuất'));
+    fireEvent.click(screen.getAllByTitle('Đăng xuất')[0]);
     fireEvent.click(await screen.findByRole('link', { name: 'LLMoon' }));
     expect(await screen.findByText(/Học theo lộ trình/)).toBeInTheDocument();
   });
@@ -440,9 +441,9 @@ describe('Menu', () => {
     ['Learner', ['/', '/courses', '/review']],
     ['Author', ['/', '/courses', '/review', '/manage']],
     ['Admin', ['/', '/courses', '/review', '/manage', '/admin/users']],
-  ] as const)('shows a %s their pages in the header, and four in the bottom bar', async (role, expected) => {
+  ] as const)('shows a %s their pages in the side menu, and four in the bottom bar', async (role, expected) => {
     openApp('/profile', { user: person(role) });
-    await screen.findByTitle('Đăng xuất');
+    await screen.findAllByTitle('Đăng xuất');
     expect(links('Menu chính')).toEqual(expected);
     expect(links('Các trang chính')).toEqual(['/', '/courses', '/review', '/profile']);
     expect(region('Các trang chính').getByRole('link', { name: 'Hồ sơ' })).toHaveAttribute('aria-current', 'page');
@@ -460,12 +461,12 @@ describe('Menu', () => {
     const { actor } = openApp(lessonPath(1), { user: person('Admin') });
     await heading(1);
     expect(screen.queryByRole('navigation', { name: 'Các trang chính' })).not.toBeInTheDocument();
-    expect(screen.getByTitle('Đăng xuất')).toBeInTheDocument();
-    expect(screen.getByTitle(/Chuyển sang giao diện/)).toBeInTheDocument();
+    expect(screen.getAllByTitle('Đăng xuất')[0]).toBeInTheDocument();
+    expect(screen.getAllByTitle(/Chuyển sang giao diện/)).toHaveLength(2);
 
     await actor.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
     expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/manage', '/admin/users', '/profile']);
-    await actor.click(region('Tất cả các mục').getByRole('link', { name: 'Quản lý nội dung' }));
+    await actor.click(region('Tất cả các mục').getByRole('link', { name: 'Quản lý' }));
     await waitFor(() => expect(window.location.pathname).toBe('/manage'));
     expect(screen.queryByRole('navigation', { name: 'Tất cả các mục' })).not.toBeInTheDocument();
   });
@@ -497,18 +498,18 @@ describe('Menu', () => {
 
     bar.style.position = 'sticky';
     observed.get(bar)!();
-    await actor.click(screen.getByTitle('Đăng xuất'));
+    await actor.click(screen.getAllByTitle('Đăng xuất')[0]);
     await waitFor(() => expect(height()).toBe(''));
   });
 
   it('does not send the next user to the page of the one who logged out', async () => {
     const next = person('Learner', uid('next'));
     const { actor } = openApp('/manage', { user: person('Author'), routes: { 'POST /api/auth/login': { accessToken: 'jwt-2', user: next } } });
-    await actor.click(await screen.findByTitle('Đăng xuất'));
+    await actor.click((await screen.findAllByTitle('Đăng xuất'))[0]);
     await actor.type(await screen.findByPlaceholderText('ban@example.com'), 'next@example.test');
     await actor.type(screen.getByPlaceholderText('••••••••'), 'secret');
     await actor.click(within(screen.getByRole('main')).getByRole('button', { name: 'Đăng nhập' }));
-    await screen.findByTitle('Đăng xuất');
+    await screen.findAllByTitle('Đăng xuất');
     await waitFor(() => expect(window.location.pathname).toBe('/courses'));
     expect(screen.queryByText(/403/)).not.toBeInTheDocument();
   });
@@ -544,7 +545,7 @@ describe('Scrolling', () => {
       userId: name, displayName: name, email: `${name}@example.test`, enrolledAt: '2026-12-01T00:00:00Z',
       completedLessons: 0, totalLessons: 4, progressPercent: 0, lastActivityAt: null, weakWordCount: 0, weakQuestionCount: 0,
     });
-    const { actor } = openApp(`/manage/courses/${uid('khoa')}/progress`, {
+    const { actor } = openApp(`/manage/courses/${uid('khoa')}/learners`, {
       user: person('Admin'),
       routes: {
         [`GET /api/manage/courses/${uid('khoa')}`]: course(),
@@ -569,6 +570,7 @@ describe('Scrolling', () => {
     const { actor } = openApp(`/manage/courses/${uid('khoa')}/learners/an`, {
       user: person('Admin'),
       routes: {
+        [`GET /api/manage/courses/${uid('khoa')}`]: course(),
         [`GET ${api}`]: {
           courseTitle: 'Tên khoa', language: null, lessons: [], weakTotal: 0, weakWords: [], attemptTotal: 1, recentAttempts: [attempt],
           learner: { userId: 'an', displayName: 'An', email: 'an@example.test', enrolledAt: '2026-12-01T00:00:00Z', completedLessons: 0, totalLessons: 0, progressPercent: 0, lastActivityAt: null, weakWordCount: 0, weakQuestionCount: 0 },

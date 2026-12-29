@@ -86,6 +86,8 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Chỉ 401 mới đăng xuất.** Lỗi mạng, timeout, 429 và 5xx phải giữ token: API trên Render ngủ sau 15 phút là chuyện bình thường.
 - **401 về muộn không được xóa phiên mới.** Request có thể chờ tới 120 giây, nên `requestJson` so token đã gửi với token đang lưu.
 - **Timeout khi ghi không có nghĩa là chưa lưu.** Không tự gửi lại, và không tải lại `version` của từ hay quiz đang soạn: có `version` mới thì lần lưu sau ghi đè thay vì nhận 409.
+- **Xem và soạn không dùng chung query key.** Trình soạn từ và quiz tải một lần rồi giữ `version` đó (`manage-lesson-words`, `manage-quiz`). Màn chỉ xem mà dùng chung key thì lần tải lại nền đưa `version` mới vào bản đang soạn, lưu là ghi đè người khác thay vì nhận 409. Màn xem quiz dùng `manage-quiz-view`.
+- **Nháp của người dạy ghi theo người mở màn soạn, không theo `user` hiện tại.** Lần ghi cuối xảy ra lúc màn bị gỡ, khi đó `user` có thể đã trống hoặc là người khác. Dọn nháp chỉ đụng khóa bắt đầu bằng `llm_author_draft_`.
 - **Hai tab dùng chung một token.** Token đổi ở tab kia thì tab này phải kiểm tra lại (`refreshMe`). `sub` đọc từ JWT chỉ để gỡ trang của người cũ sớm, không dùng để phân quyền.
 - **Tải lại nền bị lỗi thì `data` vẫn còn.** Lấy dữ liệu để hiện qua `shownData(query)`, đừng xét `isError` trước; hàm này bỏ dữ liệu cũ khi gặp 403 và 404.
 - **Offline:** mutation đặt `networkMode: 'always'` để báo lỗi ngay thay vì treo. Query giữ mặc định nên bị tạm dừng: lúc đó `isLoading` là false, phải dùng `isPending`.

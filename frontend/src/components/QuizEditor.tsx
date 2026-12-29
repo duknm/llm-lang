@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đang sửa dở mà rời trang (Back, menu, đăng xuất, đóng tab) thì hỏi trước
 // 2026-12-29: nút "Câu N" đưa tiêu điểm tới khung câu hỏi có tên
 // 2026-12-29: nhập đề từ Word, Excel; danh sách câu cần xem lại; câu chọn đáp án bắt buộc đánh dấu đáp án đúng
 // 2026-12-28: chuyển MAX_QUESTIONS, MAX_PASSAGES sang lib/quizPassages
@@ -24,6 +25,7 @@ import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
 import { NO_ANSWER } from '@/lib/importedExam';
 import type { ImportedExam } from '@/lib/importedExam';
+import { useLeaveGuard } from '@/lib/leaveGuard';
 import {
   assignPassage,
   gatherPassages,
@@ -678,7 +680,7 @@ export function QuizEditor({
   /** Called with a message after the quiz was saved or deleted. */
   onDone: (message: string) => void;
 }) {
-  const isDirty = useRef(false);
+  const [isDirty, setIsDirty] = useState(false);
   const isSaving = useIsMutating({ mutationKey: changeKey(lesson.id) }) > 0;
   // Loaded once per opening: a background reload must not replace what is being typed.
   const quiz = useQuery({
@@ -687,12 +689,13 @@ export function QuizEditor({
     staleTime: Infinity,
     gcTime: 0,
   });
+  useLeaveGuard(isDirty, () => 'Quiz chưa lưu, rời trang là mất phần vừa sửa. Vẫn rời đi?');
 
   return (
     <Modal
       open
       onClose={() => {
-        if (!isDirty.current || window.confirm('Đóng mà không lưu quiz?')) onClose();
+        if (!isDirty || window.confirm('Đóng mà không lưu quiz?')) onClose();
       }}
       title={`Quiz: ${lesson.title}`}
       maxWidth="max-w-3xl"
@@ -716,9 +719,7 @@ export function QuizEditor({
           lessonId={lesson.id}
           quiz={quiz.data}
           language={language}
-          onDirty={() => {
-            isDirty.current = true;
-          }}
+          onDirty={() => setIsDirty(true)}
           onDone={onDone}
         />
       )}

@@ -1,9 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trình soạn quiz cần router vì có hỏi trước khi rời trang
 // 2026-12-29: đánh dấu đáp án đúng trước khi lưu, vì giờ là bắt buộc
 // 2026-12-28: tạo file
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkedText } from '@/components/MarkedText';
 import { QuizEditor } from '@/components/QuizEditor';
@@ -113,9 +115,13 @@ describe('Quiz editor with passages', () => {
   async function openEditor(get: FakeRoute, put: FakeRoute = saved) {
     const calls = fakeApi({ 'GET /api/manage/lessons/l-1/quiz': get, 'PUT /api/manage/lessons/l-1/quiz': put });
     const onDone = vi.fn();
+    // It asks before leaving the page, so it needs a router.
+    const router = createMemoryRouter([
+      { path: '/', element: <QuizEditor lesson={{ id: 'l-1', title: 'Bài 1' }} language={undefined} onClose={vi.fn()} onDone={onDone} /> },
+    ]);
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <QuizEditor lesson={{ id: 'l-1', title: 'Bài 1' }} language={undefined} onClose={vi.fn()} onDone={onDone} />
+        <RouterProvider router={router} />
       </QueryClientProvider>
     );
     await screen.findByRole('button', { name: 'Lưu quiz' });

@@ -279,7 +279,12 @@ frontend/src/
 - **Viền focus** có một quy tắc chung trong `index.css`. Không tự thêm `focus:outline-none` hay `focus:ring-*`. Trong khung cuộn thì chừa chỗ cho viền bằng `scroll-p-*`.
 - **Thanh dính đáy** chỉ làm bằng `BottomBar`, mỗi trang tối đa một thanh. Nó ghi chiều cao vào `--bottom-bar-height` để trang chừa chỗ, không để thanh che phần tử đang focus.
 - **Trang làm quiz là ngoại lệ:** cao đúng `100dvh - --notice-height`, chỉ các khung bên trong cuộn, nên thanh đầu và thanh dưới không cần dính. Đặt route ngoài `AppLayout` thì phải tự hiện `SessionErrorNotice`.
-- **Chặn rời trang** (`useBlocker`) chỉ chặn `POP` (Back, Forward). Chặn cả `PUSH`, `REPLACE` là giữ luôn những lần web tự chuyển trang.
+- **Chặn rời trang:** trang làm quiz chỉ chặn `POP` (Back, Forward). Màn soạn trong khu Quản lý dùng `useLeaveGuard(isDirty, getQuestion)`, chặn mọi lần đổi đường dẫn hoặc query khi đang sửa dở.
+  - Router chỉ giữ được **một** blocker: mỗi màn gọi `useLeaveGuard` một lần, không lồng hai màn có chặn.
+  - Web tự chuyển trang sau khi lưu thì gọi hàm mà `useLeaveGuard` trả về trước `navigate`, nếu không người dùng bị hỏi oan.
+  - `getQuestion` phải nói đúng thứ sẽ mất. Nút đăng xuất mới dùng `useLogout`, không gọi thẳng `logout()`.
+- **Trang nhiều khung** dùng `SplitView`, route khai `handle={SPLIT_PAGE}` (trang cao bằng màn hình từ `md`, không có footer), mọi thẻ ở giữa có `md:flex md:min-h-0 md:flex-1 md:flex-col`. Khung tự cuộn phải có `relative`. Dưới `md` mỗi lúc một khung và cuộn theo trang.
+- **Chừa chỗ cho thanh trên đầu** bằng `--header-height` (0 khi trang có cột trái) và `--notice-height`, không viết cứng `4rem`.
 - **Đổi query mà vẫn ở nguyên trang** thì truyền `preventScrollReset`, nếu không trang nhảy lên đầu. Link `#...` tới một chỗ trong trang thì dùng `<Link>` của router, không dùng `<a>`: để trình duyệt tự đổi hash thì router trả trang về chỗ cũ.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.
 - **Biến môi trường:** chỉ `VITE_API_BASE_URL`. Không đưa bí mật nào vào frontend.

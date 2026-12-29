@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-29: thêm --header-height, đo thay cho số viết cứng
    2026-12-28: ẩn con mắt có sẵn của Edge trong ô mật khẩu
    2026-12-28: thêm --bottom-bar-height; chừa lề hai bên cho máy có tai thỏ khi xoay ngang
    2026-12-24: chừa chỗ cho header khi cuộn tới phần tử; trình duyệt không có :has() vẫn còn viền focus
@@ -14,6 +15,8 @@
   /* Height of SlowRequestNotice while it shows. Whatever sticks to the top of the screen starts below it. */
   :root {
     --notice-height: 0px;
+    /* Height of the header at the top of the page. 0 where the menu is a column on the left. */
+    --header-height: 0px;
     /* Height of the BottomBar on the page, if any. */
     --bottom-bar-height: 0px;
     /* Scrollbars, select lists and other parts drawn by the browser. */
@@ -38,9 +41,9 @@
     display: none;
   }
 
-  /* Tab and Shift+Tab stop clear of the sticky header (4rem) and the bottom bar or window edge, with room for the ring. */
+  /* Tab and Shift+Tab stop clear of the sticky header and the bottom bar or window edge, with room for the ring. */
   html {
-    scroll-padding: calc(4.5rem + var(--notice-height)) 0 calc(0.5rem + var(--bottom-bar-height));
+    scroll-padding: calc(0.5rem + var(--header-height) + var(--notice-height)) 0 calc(0.5rem + var(--bottom-bar-height));
   }
 
   /* The page covers the whole screen (viewport-fit=cover): keep it clear of a notch when the phone lies on its side. */

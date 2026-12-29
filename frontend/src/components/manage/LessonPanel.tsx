@@ -1,0 +1,231 @@
+// LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lời báo đã xóa bài đi theo khi chuyển trang
+// 2026-12-29: tạo file, một bài học ở tab Nội dung: bài giảng, từ vựng, quiz (tách từ ManagePage)
+
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { apiClient, getUserErrorMessage } from '@/api/client';
+import { EmptyCard } from '@/components/EmptyCard';
+import { LessonVideo } from '@/components/LessonVideo';
+import { LessonWordsEditor } from '@/components/LessonWordsEditor';
+import { LessonWordTable } from '@/components/LessonWordTable';
+import { MORE_BUTTON } from '@/components/manage/ChapterPanel';
+import { LessonEditor } from '@/components/manage/LessonEditor';
+import { QuizPreview } from '@/components/manage/QuizPreview';
+import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { PopupMenu, popupItemClass } from '@/components/PopupMenu';
+import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { QuizEditor } from '@/components/QuizEditor';
+import { Button } from '@/components/ui/primitives';
+import { cn } from '@/lib/utils';
+import { CARDS_LOST, KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
+import type { CourseContext } from '@/pages/manage/ManageCourseLayout';
+import type { ChapterWithLessons, LessonDetail, LessonSummary } from '@/types/api';
+
+const TABS = [
+  { tab: 'lecture', label: 'Bài giảng' },
+  { tab: 'words', label: 'Từ vựng' },
+  { tab: 'quiz', label: 'Quiz' },
+] as const;
+export type LessonTab = (typeof TABS)[number]['tab'];
+
+/** Of the address. Anything unknown is the lecture. */
+export const toLessonTab = (text: string | null): LessonTab => TABS.find(({ tab }) => tab === text)?.tab ?? 'lecture';
+
+const tabLink = (lessonId: string, tab: LessonTab) => `?lesson=${lessonId}${tab === 'lecture' ? '' : `&tab=${tab}`}`;
+
+/** Give it the lesson id as key. */
+export function LessonPanel({
+  lesson,
+  chapter,
+  tab,
+  context,
+}: {
+  lesson: LessonSummary;
+  chapter: ChapterWithLessons;
+  tab: LessonTab;
+  context: CourseContext;
+}) {
+  const { course, courseQuery, languages, isUnconfirmed, refreshAll, showFeedback, showSuccess, showWriteError } = context;
+  const navigate = useNavigate();
+  const query = useQuery({ queryKey: ['lesson', lesson.id], queryFn: () => apiClient.getLesson(lesson.id) });
+  const detail = shownData(query);
+  const language = languages.find((l) => l.code === course.languageCode);
+
+  const [editing, setEditing] = useState<{ lesson: LessonDetail; isTitleFirst: boolean } | null>(null);
+  const [isOpening, setIsOpening] = useState(false);
+  const [dialog, setDialog] = useState<'words' | 'quiz' | null>(null);
+  /** The editor was asked for, and nobody has gone to another tab since. */
+  const isEditWanted = useRef(false);
+  const mainButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (tab === 'lecture') return;
+    isEditWanted.current = false;
+    setIsOpening(false);
+    setEditing(null);
+  }, [tab]);
+
+  // The editor had the focus, and is gone.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing && document.activeElement === document.body) mainButtonRef.current?.focus();
+    wasEditing.current = editing !== null;
+  }, [editing]);
+
+  // Starts from what the server has now: a lesson has no version, so an older text would undo what others changed.
+  const openEditor = async (isTitleFirst: boolean) => {
+    isEditWanted.current = true;
+    setIsOpening(true);
+    const { data, error } = await query.refetch();
+    if (!isEditWanted.current) return;
+    isEditWanted.current = false;
+    setIsOpening(false);
+    if (data && !error) setEditing({ lesson: data, isTitleFirst });
+    else showFeedback({ text: getUserErrorMessage(error, 'Không thể tải nội dung bài học.'), isError: true });
+  };
+
+  const remove = useMutation({
+    mutationFn: () => apiClient.deleteLesson(lesson.id),
+    onSuccess: () => {
+      showSuccess('Đã xóa bài học.');
+      void refreshAll();
+    },
+    onError: (error) => showWriteError(error, 'Không thể xóa bài học.'),
+  });
+
+  const closeDialog = (message: string) => {
+    setDialog(null);
+    showSuccess(message);
+    void refreshAll();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="break-words text-xs text-ink-muted">{chapter.title}</p>
+          <h2 className="break-words text-xl font-bold text-ink">{lesson.title}</h2>
+        </div>
+        {!editing && (
+          <PopupMenu
+            label="Thao tác khác với bài"
+            trigger={<MoreHorizontal aria-hidden="true" className="h-5 w-5" />}
+            triggerClassName={MORE_BUTTON}
+          >
+            <button
+              type="button"
+              disabled={!detail || isOpening}
+              onClick={() => {
+                if (tab !== 'lecture') navigate(tabLink(lesson.id, 'lecture'), { replace: true });
+                void openEditor(true);
+              }}
+              className={popupItemClass()}
+            >
+              <Pencil aria-hidden="true" className="h-4 w-4" /> Sửa thông tin bài
+            </button>
+            <button
+              type="button"
+              disabled={remove.isPending || isUnconfirmed(courseQuery)}
+              onClick={() => {
+                if (!window.confirm(`Xóa bài học "${lesson.title}"?${CARDS_LOST}`)) return;
+                remove.mutate(undefined, {
+                  onSuccess: () => navigate({ search: `?chapter=${chapter.id}` }, { replace: true, state: KEEP_FEEDBACK }),
+                });
+              }}
+              className={popupItemClass('text-danger hover:text-danger')}
+            >
+              <Trash2 aria-hidden="true" className="h-4 w-4" /> Xóa bài học
+            </button>
+          </PopupMenu>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line">
+        <nav aria-label="Các phần của bài" className="-mb-px flex">
+          {TABS.map(({ tab: name, label }) => (
+            <Link
+              key={name}
+              to={tabLink(lesson.id, name)}
+              // One step back in the history leads to the lesson before, not through its tabs.
+              replace
+              preventScrollReset
+              aria-current={name === tab ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-medium focus-visible:-outline-offset-2',
+                name === tab ? 'border-accent-text font-semibold text-accent-text' : 'border-transparent text-ink-soft hover:text-ink'
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {detail && !editing && (
+          <Button
+            ref={mainButtonRef}
+            className="mb-2 h-11 md:h-9"
+            disabled={isOpening}
+            onClick={() => (tab === 'lecture' ? void openEditor(false) : setDialog(tab))}
+          >
+            <Pencil aria-hidden="true" className="h-4 w-4" />
+            {isOpening ? (
+              'Đang mở...'
+            ) : tab === 'quiz' && !detail.quiz ? (
+              'Tạo quiz'
+            ) : (
+              // On a phone the tab next to it says of what.
+              <span>
+                Sửa{' '}<span className="sr-only sm:not-sr-only">{{ lecture: 'bài giảng', words: 'từ vựng', quiz: 'quiz' }[tab]}</span>
+              </span>
+            )}
+          </Button>
+        )}
+      </div>
+
+      {editing && tab === 'lecture' ? (
+        <LessonEditor
+          lesson={editing.lesson}
+          chapter={chapter}
+          context={context}
+          isTitleFirst={editing.isTitleFirst}
+          onClose={() => setEditing(null)}
+          onSaved={() => setEditing(null)}
+        />
+      ) : (
+        <>
+          <QueryStatus query={query} loading="Đang tải nội dung bài học..." fallback="Không tải được bài học." />
+          {detail && tab === 'lecture' && (
+            <div className="max-w-[76ch] space-y-4">
+              <LessonVideo url={detail.videoUrl} title={detail.title} />
+              {detail.contentMarkdown.trim() ? (
+                <MarkdownRenderer content={detail.contentMarkdown} />
+              ) : (
+                <EmptyCard>Bài này chưa có nội dung.</EmptyCard>
+              )}
+            </div>
+          )}
+          {detail && tab === 'words' && (
+            // The line above it is the one of the tabs.
+            <div className="max-w-3xl [&>section]:border-t-0 [&>section]:pt-0">
+              {detail.words.length > 0 ? (
+                <LessonWordTable words={detail.words} language={detail.language} />
+              ) : (
+                <EmptyCard>Bài này chưa có từ vựng.</EmptyCard>
+              )}
+            </div>
+          )}
+          {detail && tab === 'quiz' && <QuizPreview lessonId={lesson.id} language={detail.language} />}
+        </>
+      )}
+
+      {dialog === 'words' && (
+        <LessonWordsEditor lesson={lesson} language={language} onClose={() => setDialog(null)} onDone={closeDialog} />
+      )}
+      {dialog === 'quiz' && (
+        <QuizEditor lesson={lesson} language={language} onClose={() => setDialog(null)} onDone={closeDialog} />
+      )}
+    </div>
+  );
+}

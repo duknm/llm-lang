@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: sửa khóa và mã mời ở tab Cài đặt; bảng khóa học ở /manage/courses; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-25: tạo file, khóa Riêng tư: form khóa học, mã mời, trang /join, xóa người học, đổi người dùng, API cũ
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,7 @@ function openApp(path: string, extra: Routes = {}, user: ReturnType<typeof perso
     'GET /api/courses': () => [course()],
     'GET /api/courses/lop-kin': () => course(),
     'GET /api/manage/courses': () => [course()],
+    'GET /api/manage/stats': () => ({ scope: 'author', publishedCourses: 1, draftCourses: 0, totalLessons: 0, totalLearners: 0 }),
     'GET /api/manage/courses/c-1': () => course(),
     'GET /api/manage/courses/c-1/invite-code': () => ({ code: 'ABCDE23456' }),
     'GET /api/manage/courses/c-1/weak-words': () => ({ language: chinese, attemptedLearners: 0, total: 0, items: [] }),
@@ -71,11 +73,12 @@ afterEach(() => {
 describe('Visibility in the course form', () => {
   /** The course was `before` when the form was opened; the API answers a save with `after`. */
   async function editCourse(before: CourseVisibility | undefined, after: CourseVisibility | undefined, extra: Partial<CourseDetail> = {}) {
-    const app = openApp('/manage', {
+    const app = openApp('/manage/courses/c-1/settings', {
       'GET /api/manage/courses': () => [course({ visibility: before, ...extra })],
+      'GET /api/manage/courses/c-1': () => course({ visibility: before, ...extra }),
       'PUT /api/manage/courses/c-1': () => course({ visibility: after, ...extra }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    await screen.findByRole('button', { name: 'Lưu khóa học' });
     return {
       ...app,
       choose: (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name })),
@@ -105,7 +108,7 @@ describe('Visibility in the course form', () => {
     save();
     expect(vi.mocked(window.confirm).mock.lastCall?.[0]).toMatch(/Ai cũng sẽ thấy khóa này/);
     expect(sent('PUT /api/manage/courses/c-1')).toHaveLength(0);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Công khai/ })).toBeChecked();
 
     save();
     expect(await screen.findByText('Đã lưu thông tin khóa học.')).toBeInTheDocument();
@@ -124,7 +127,8 @@ describe('Visibility in the course form', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('CHƯA thành Riêng tư');
     expect(alert).toHaveTextContent(advice);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Saved: nothing is left to take back.
+    expect(screen.queryByRole('button', { name: 'Bỏ thay đổi' })).not.toBeInTheDocument();
   });
 
   it.each(['Private', undefined] as const)('wanted public but the API answers %s: an error that does not talk about drafts', async (after) => {
@@ -191,7 +195,7 @@ describe('Visibility in the course form', () => {
     expect(question).toMatch(/Ai cũng sẽ thấy khóa này/);
     expect(question).not.toMatch(/Riêng tư|Chuyển/);
     expect(sent('PUT /api/manage/courses/c-1')).toHaveLength(1);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Công khai/ })).toBeChecked();
 
     save();
     expect(await screen.findByText('Đã lưu thông tin khóa học.')).toBeInTheDocument();
@@ -208,8 +212,9 @@ describe('Visibility in the course form', () => {
   it('is hidden for an older API, together with the badge and the code', async () => {
     await editCourse(undefined, undefined);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    fireEvent.click(button('Đóng hộp thoại'));
-    fireEvent.click(button('Tạo khóa học'));
+    fireEvent.click(button(/Đổi khóa học/));
+    fireEvent.click(screen.getByRole('link', { name: 'Tất cả khóa học' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }));
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByText('Riêng tư')).not.toBeInTheDocument();
   });
@@ -227,7 +232,7 @@ describe('Visibility in the course form', () => {
 
   it('is sent for a new course even when the choice went away, because the list shows an older API', async () => {
     let finishList = () => {};
-    const { sent } = openApp('/manage', {
+    const { sent } = openApp('/manage/courses', {
       'GET /api/manage/courses': () =>
         new Promise((resolve) => (finishList = () => resolve([course({ visibility: undefined })]))),
       'POST /api/manage/courses': () => course({ status: 'Draft', visibility: undefined }),
@@ -261,8 +266,8 @@ describe('Visibility in the course form', () => {
 
 describe('Invite code on the manage page', () => {
   async function openPanel(extra: Routes = {}, detail: Partial<CourseDetail> = {}) {
-    const app = openApp('/manage', { 'GET /api/manage/courses/c-1': () => course(detail), ...extra });
-    fireEvent.click(await screen.findByRole('heading', { name: TITLE }));
+    const app = openApp('/manage/courses/c-1/settings', { 'GET /api/manage/courses/c-1': () => course(detail), ...extra });
+    await screen.findByRole('heading', { name: TITLE });
     return app;
   }
   const LINK = `${window.location.origin}/join#ABCDE-23456`;
@@ -333,7 +338,7 @@ describe('Invite code on the manage page', () => {
 
   it('is not there for a public course', async () => {
     const { sent } = await openPanel({}, { visibility: 'Public' });
-    await screen.findByRole('link', { name: 'Tiến độ lớp' });
+    await screen.findByRole('button', { name: 'Lưu khóa học' });
     expect(screen.queryByRole('heading', { name: 'Mã mời' })).not.toBeInTheDocument();
     expect(sent('GET /api/manage/courses/c-1/invite-code')).toHaveLength(0);
   });
@@ -463,10 +468,11 @@ describe('Joining with a code', () => {
   });
 });
 
-describe.each(['/', '/courses', '/courses/lop-kin', '/profile', '/manage'])('The badge on %s', (path) => {
+describe.each(['/', '/courses', '/courses/lop-kin', '/profile', '/manage/courses', '/manage/courses/c-1'])('The badge on %s', (path) => {
   it('is there for a private course', async () => {
     openApp(path);
-    expect(await screen.findByText('Riêng tư')).toBeInTheDocument();
+    // The table has it twice: in a column, and below the name on a phone.
+    expect((await screen.findAllByText('Riêng tư'))[0]).toBeInTheDocument();
   });
 
   it('is not there for a public course', async () => {
@@ -475,9 +481,10 @@ describe.each(['/', '/courses', '/courses/lop-kin', '/profile', '/manage'])('The
       'GET /api/courses': () => [open],
       'GET /api/courses/lop-kin': () => open,
       'GET /api/manage/courses': () => [open],
+      'GET /api/manage/courses/c-1': () => open,
       'GET /api/users/me/profile': () => ({ user: author, enrolledCourses: [open] }),
     });
-    expect(await screen.findByText(TITLE)).toBeInTheDocument();
+    expect((await screen.findAllByText(TITLE))[0]).toBeInTheDocument();
     expect(screen.queryByText('Riêng tư')).not.toBeInTheDocument();
   });
 });
@@ -486,7 +493,7 @@ describe('Removing a learner from the class', () => {
   const REMOVE = 'DELETE /api/manage/courses/c-1/learners/id-An';
   const list = (...names: string[]) => () => ({ total: names.length, learners: names.map(learner) });
   const openClass = (extra: Routes = {}) =>
-    openApp('/manage/courses/c-1/progress', { 'GET /api/manage/courses/c-1/learners': list('An', 'Bình'), ...extra });
+    openApp('/manage/courses/c-1/learners', { 'GET /api/manage/courses/c-1/learners': list('An', 'Bình'), ...extra });
   const removeAn = async () => fireEvent.click(await screen.findByRole('button', { name: 'Xóa An khỏi lớp' }));
 
   it('asks, says what is kept, and loads the class again', async () => {
@@ -534,7 +541,7 @@ describe('Removing a learner from the class', () => {
   it.each(['Public', undefined] as const)('is not offered when the visibility is %s', async (visibility) => {
     openClass({ 'GET /api/manage/courses/c-1': () => course({ visibility }) });
     await screen.findByRole('link', { name: 'An' });
-    await screen.findByText(TITLE);
+    await screen.findByRole('heading', { name: TITLE });
     expect(screen.queryByRole('button', { name: /khỏi lớp/ })).not.toBeInTheDocument();
   });
 });
@@ -570,21 +577,21 @@ describe('Another user in the same browser', () => {
     expect(await screen.findByRole('heading', { name: TITLE })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Tất cả khóa học' }));
     expect(await screen.findByRole('heading', { name: TITLE })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'LLMoon' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'LLMoon' })[0]);
     expect(await screen.findByRole('heading', { name: TITLE })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('Đăng xuất'));
+    fireEvent.click(screen.getAllByTitle('Đăng xuất')[0]);
     await screen.findByRole('heading', { name: 'Đăng nhập vào LLMoon' });
     const seen = watchPage();
     if (next) {
       fireEvent.change(screen.getByPlaceholderText('ban@example.com'), { target: { value: 'binh@example.test' } });
       fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'secret' } });
       fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Đăng nhập' }));
-      await screen.findByTitle('Đăng xuất');
+      await screen.findAllByTitle('Đăng xuất');
     }
     const finishLoading = () => act(async () => answers.splice(0).forEach((answer) => answer()));
 
-    fireEvent.click(screen.getByRole('link', { name: 'LLMoon' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'LLMoon' })[0]);
     expect(await screen.findByText('Đang tải danh sách khóa học...')).toBeInTheDocument();
     await finishLoading();
     expect(await screen.findByText('Chưa có khóa học nào được xuất bản.')).toBeInTheDocument();

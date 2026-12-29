@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: kiểu trả về của createChapter và upsertLesson có id của mục mới, đúng như backend trả
 // 2026-12-28: thêm importChapters; itemErrorMessages hiểu đường dẫn nhiều cấp (withItemPlace)
 // 2026-12-28: itemErrorMessages phân biệt câu hỏi và bài đọc; saveQuiz trả 409 cho trang soạn bản cũ
 // 2026-12-26: thêm API lưu lựa chọn dạng chữ
@@ -484,8 +485,8 @@ export const apiClient = {
     });
   },
 
-  createChapter(input: UpsertChapterInput): Promise<void> {
-    return requestJson<void>('/api/manage/chapters', {
+  createChapter(input: UpsertChapterInput): Promise<{ id: string }> {
+    return requestJson<{ id: string }>('/api/manage/chapters', {
       method: 'POST',
       body: JSON.stringify(input),
     });
@@ -515,9 +516,10 @@ export const apiClient = {
     });
   },
 
-  upsertLesson(lessonId: string | null, input: UpsertLessonInput): Promise<void> {
+  /** The id of a new lesson, nothing when one was updated. */
+  upsertLesson(lessonId: string | null, input: UpsertLessonInput): Promise<{ id: string } | undefined> {
     const path = lessonId ? `/api/manage/lessons/${encodeURIComponent(lessonId)}` : '/api/manage/lessons';
-    return requestJson<void>(path, {
+    return requestJson<{ id: string } | undefined>(path, {
       method: lessonId ? 'PUT' : 'POST',
       body: JSON.stringify(input),
     });

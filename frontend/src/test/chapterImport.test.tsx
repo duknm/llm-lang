@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mở từ tab Nội dung của khóa, đổi khóa bằng ô ở đầu trang
 // 2026-12-28: thêm ca danh sách quá dài, số quá lớn, quiz sai kiểu, cửa sổ nhập không tự bật ở khóa khác
 // 2026-12-28: tạo file, nhập chương từ file: đọc file, vị trí lỗi, cửa sổ nhập
 
@@ -205,10 +206,9 @@ async function openDialog(extra: Record<string, (req: FakeRequest) => unknown> =
     ...extra,
   };
   const calls = fakeApi(routes);
-  window.history.pushState({}, '', '/manage');
+  window.history.pushState({}, '', '/manage/courses/c-1');
   render(<App />);
   const actor = userEvent.setup();
-  await actor.click(await screen.findByRole('heading', { name: 'Khóa thử' }));
   await actor.click(await screen.findByRole('button', { name: 'Nhập từ file' }));
   const dialog = within(screen.getByRole('dialog'));
   return {
@@ -241,7 +241,7 @@ describe('Import dialog', () => {
 
     expect(await screen.findByText('Đã nhập 2 chương, 3 bài, 4 từ, 7 câu hỏi vào cuối khóa học.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByText(/Chương vừa nhập/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Chương vừa nhập/ })).toBeInTheDocument();
     expect(imports()).toHaveLength(1);
     expect(imports()[0].body).toEqual(readChapterFile(utf8(SAMPLE)).input);
   });
@@ -314,7 +314,9 @@ describe('Import dialog', () => {
     await actor.click(importButton());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await actor.click(screen.getByRole('heading', { name: 'Khóa khác' }));
+    await actor.click(screen.getByRole('button', { name: /Đổi khóa học/ }));
+    await actor.click(screen.getByRole('link', { name: 'Khóa khác' }));
+    expect(await screen.findByRole('heading', { name: 'Khóa khác' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Nhập từ file' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

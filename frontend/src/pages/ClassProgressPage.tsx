@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thành tab Học viên của khóa: tên khóa và lối về nằm ở đầu trang chung
 // 2026-12-28: đổi cách sắp xếp không làm trang nhảy lên đầu
 // 2026-12-25: xóa người học gặp lỗi mà dòng đó đã biến mất thì đưa focus về tiêu đề danh sách
 // 2026-12-25: thêm nút Xóa khỏi lớp ở khóa Riêng tư
@@ -8,9 +9,9 @@
 // 2026-12-23: tạo file
 
 import { useEffect, useRef } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, UserMinus, Users } from 'lucide-react';
+import { UserMinus } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
@@ -19,6 +20,7 @@ import { WeakItemText } from '@/components/WeakItemText';
 import { Button, Card, ProgressBar, Select } from '@/components/ui/primitives';
 import { refreshCourseData } from '@/lib/courseCache';
 import { formatDateTime } from '@/lib/utils';
+import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
 import type { CourseLearnerProgress } from '@/types/api';
 
 const weakCount = (learner: CourseLearnerProgress) => learner.weakWordCount + learner.weakQuestionCount;
@@ -253,41 +255,11 @@ function WeakWords({ courseId }: { courseId: string }) {
 
 /** How a class is doing, for the course owner and Admin. */
 export function ClassProgressPage() {
-  const courseId = useParams().courseId!;
-  // Same key as the manage page, so the title is usually there already.
-  const course = useQuery({
-    queryKey: ['manage-course-detail', courseId],
-    queryFn: () => apiClient.getManageCourseDetail(courseId),
-  });
-
+  const { course } = useManagedCourse();
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-      <div className="space-y-2">
-        <Link
-          to="/manage"
-          className="inline-flex items-center gap-1.5 py-1 text-sm text-ink-soft hover:underline rounded"
-        >
-          <ArrowLeft className="w-4 h-4" /> Quản lý khóa học
-        </Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
-          <Users className="w-6 h-6 shrink-0 text-accent-text" /> Tiến độ lớp
-        </h1>
-        {course.data && <p className="text-ink-soft break-words">{course.data.title}</p>}
-      </div>
-
-      {course.error && !course.data ? (
-        <QueryStatus
-          query={course}
-          loading=""
-          fallback="Không tải được khóa học."
-          notFound="Không tìm thấy khóa học."
-        />
-      ) : (
-        <>
-          <LearnerList courseId={courseId} isPrivate={course.data?.visibility === 'Private'} />
-          <WeakWords courseId={courseId} />
-        </>
-      )}
+    <div className="w-full max-w-4xl px-4 sm:px-6 py-6 space-y-8">
+      <LearnerList courseId={course.id} isPrivate={course.visibility === 'Private'} />
+      <WeakWords courseId={course.id} />
     </div>
   );
 }

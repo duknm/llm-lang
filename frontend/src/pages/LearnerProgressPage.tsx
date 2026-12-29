@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nằm trong khung chung của khóa; link về tab Học viên
 // 2026-12-28: mở hay đóng một lần làm thì trang giữ nguyên chỗ đang cuộn
 // 2026-12-24: màu theo vai trò, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
@@ -215,12 +216,12 @@ export function LearnerProgressPage() {
 
   return (
     <>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <div className="w-full max-w-4xl px-4 sm:px-6 py-6 space-y-8">
         <Link
-          to={`/manage/courses/${courseId}/progress`}
-          className="inline-flex items-center gap-1.5 py-1 text-sm text-ink-soft hover:underline rounded"
+          to={`/manage/courses/${courseId}/learners`}
+          className="inline-flex min-h-11 items-center gap-1.5 py-1 text-sm md:min-h-0 text-ink-soft hover:underline rounded"
         >
-          <ArrowLeft className="w-4 h-4" /> Tiến độ lớp
+          <ArrowLeft className="w-4 h-4" /> Học viên của khóa
         </Link>
         <QueryStatus
           query={query}

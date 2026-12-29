@@ -13,8 +13,8 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10W (nhập câu hỏi từ Word, Excel; từ vựng từ Excel), xong code cả hai đợt và hai lượt sửa trên nhánh `feat/import-word-excel`, **chưa merge**. Chỉ sửa frontend, không đổi API, không có migration.
-- **`main`:** tới hết giai đoạn 10A (PR #18, merge 28/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10L (bố cục mới), xong code **đợt 1 trên 3** trên nhánh `feat/layout`, **chưa merge**: menu trái, khu Quản lý chia theo khóa, chặn mất bản nháp. Chỉ sửa frontend, không đổi API, không có migration.
+- **`main`:** tới hết giai đoạn 10W (PR #19, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
 
@@ -22,16 +22,16 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 9B |
-| `dotnet test backend/App.sln` | 478 passed, 0 failed | 9B |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10L đợt 1 |
+| `dotnet test backend/App.sln` | 478 passed, 0 failed | 10L đợt 1 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10W |
-| `npm test` (frontend) | 25 file, 937 passed, 0 failed | 10W |
-| `npm run build` (frontend) | Thành công | 10W |
+| `npm run lint` (frontend) | Không lỗi | 10L đợt 1 |
+| `npm test` (frontend) | 27 file, 1009 passed, 0 failed | 10L đợt 1 |
+| `npm run build` (frontend) | Thành công | 10L đợt 1 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
-Backend và `scripts/` không đổi từ 9B nên không chạy lại.
+`scripts/` không đổi từ 9B nên không chạy lại.
 
 **Migration** (theo thứ tự, đã áp lên Postgres dev):
 
@@ -96,7 +96,8 @@ Backend và `scripts/` không đổi từ 9B nên không chạy lại.
 | 9A | Bài đọc dùng chung, gạch chân và in đậm, thi tính giờ | #16 |
 | 9B | Nhập chương từ file JSON | #17 |
 | 10A | Mục lục, trang chủ, menu; trang làm quiz riêng; nút hiện mật khẩu | #18 |
-| 10W | Nhập câu hỏi từ Word / Excel, từ vựng từ Excel | chưa merge |
+| 10W | Nhập câu hỏi từ Word / Excel, từ vựng từ Excel | #19 |
+| 10L đợt 1 | Menu trái, khu Quản lý mới, chặn mất bản nháp | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -110,24 +111,25 @@ Backend và `scripts/` không đổi từ 9B nên không chạy lại.
 - **Để kết nối rảnh lâu (`Connection Idle Lifetime=300`)** → kết nối chỉ bị bỏ sau 298 giây, sát lúc Neon ngủ (5 phút); DB cắt trước thì request kế tiếp lỗi 500 → mặc định 60 giây, và không đặt `Minimum Pool Size` hay `Keepalive`.
 - **Chèn nhiều dòng với `Id` ngẫu nhiên khi có request đồng thời** → deadlock, vì EF chèn theo thứ tự `Id` → `Guid.CreateVersion7` theo một thứ tự cố định (`CONVENTIONS.md` mục 3.9).
 - **Khóa `llm_theme` trong `localStorage`** → bản cũ tự ghi `light` cho mọi người nên không biết ai thật sự chọn nền sáng → khóa mới `llm_theme_choice`, chỉ ghi khi người dùng bấm nút.
+- **Khung tự cuộn không đặt `relative`** → cả trang dài ra và cuộn thêm một thanh thứ hai, vì chữ `sr-only` là `absolute` nên tính theo trang; chỉ thấy ở màn cao 768px, jsdom không bắt được → mỗi khung của `SplitView` có `relative`.
+- **Dấu cách nằm trong `<span className="sr-only">`** → tên nút dính liền ("Sửabài giảng") → để dấu cách ở ngoài `span`.
 - **Dùng `<a href="#...">` trong trang** → bấm chú thích trong bài không cuộn, vì router trả trang về chỗ cũ → dùng `<Link>` của router.
 - **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng duyệt và merge 10W (`feat/import-word-excel`), rồi thử với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt 1 của 10L (`feat/layout`), rồi làm đợt 2 (trang soạn quiz, Học viên, xem bài làm) và đợt 3 (trang của người học). Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 7 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **10W** Nhập từ Word / Excel | Xong code, chưa merge |
-| 2 | **10L** Bố cục trang Quản lý và phần soạn quiz | Kèm giữ bản nháp và cảnh báo khi rời trang |
+| 2 | **10L** Bố cục mới | Xong đợt 1. Còn đợt 2: trang soạn quiz, Học viên, xem bài làm; đợt 3: trang chủ, danh sách khóa, trang một khóa |
 | 3 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
-| 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, thống kê từng câu; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã |
+| 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, thống kê từng câu; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: tab "Kết quả" của khóa, "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
 | 5 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
-| 6 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào |
+| 6 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
 | 7 | **10D** Admin quản lý tài khoản | |
 | 8 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
 | 9 | **10E** Bài tập có hạn nộp | |
@@ -204,7 +206,7 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 
 **Test và CI**
 - **Chưa có test tự động với Postgres**; test backend dùng EF InMemory (mục 5).
-- **Test frontend dùng `fetch` giả.** Còn thiếu ca chạy đúng (mới có ca lỗi) cho: xuất bản, xóa, chương và bài ở trang Quản lý; hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ); cấp quyền.
+- **Test frontend dùng `fetch` giả.** Còn thiếu ca chạy đúng (mới có ca lỗi) cho: hồ sơ (trừ nhãn Riêng tư và khung Dạng chữ); cấp quyền.
 - **CI chỉ build + test**: frontend chưa chạy `npm run lint`, `scripts/` không có CI.
 - **Hai file dùng chung hai bên nhưng CI chỉ chạy một bên:** sửa `frontend/public/chuong-mau.json` thì CI backend không chạy; sửa `backend/tests/Application.Tests/Lessons/word-match-cases.json` thì CI frontend không chạy. Tự chạy test bên kia ở máy.
 - **`npm test` cố ý in ra vài lỗi:** `reading 'slice'` hai lần (thẻ hỏng, `review.test.tsx`), `reading 'flatMap'` hai lần (`CrashPage`, `easierUi.test.tsx`), `is not a decodable element ID` hai lần (link mời hỏng, `privateCourses.test.tsx`; có khi chỉ hiện với `--reporter=verbose`). Lỗi khác, hay cảnh báo `not wrapped in act(...)`, là do thay đổi mới.
