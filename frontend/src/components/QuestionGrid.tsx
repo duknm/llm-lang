@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: số của ô do nơi gọi đặt được, chú giải tách riêng để nhiều lưới dùng chung một chú giải
 // 2026-12-28: tạo file, bảng số câu dùng lúc làm bài và lúc xem kết quả
 
 import { Check, Flag, Minus, X } from 'lucide-react';
@@ -17,6 +18,8 @@ export type QuestionState = keyof typeof STATES;
 
 export interface QuestionCell {
   id: string;
+  /** Its place in the list when left out. */
+  number?: number;
   /** Null when it is not known, and then nothing is said about it. */
   state: QuestionState | null;
   isFlagged?: boolean;
@@ -25,39 +28,57 @@ export interface QuestionCell {
 
 const cellClass = 'relative flex items-center justify-center rounded-lg border text-sm font-semibold tabular-nums';
 
+export function QuestionLegend({ isDuringAttempt }: { isDuringAttempt: boolean }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
+      {(isDuringAttempt ? (['done', 'blank'] as const) : (['correct', 'wrong', 'skipped'] as const)).map((state) => {
+        const { text, className, Icon } = STATES[state];
+        return (
+          <li key={state} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn(cellClass, 'h-5 w-5', className)}>
+              {Icon && <Icon className="h-3 w-3" />}
+            </span>
+            {text}
+          </li>
+        );
+      })}
+      {isDuringAttempt && (
+        <li className="flex items-center gap-1.5">
+          <Flag aria-hidden="true" className="h-4 w-4 fill-current text-warning" /> Đánh dấu
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /** The numbers of all questions, to see how each one stands and to go there. */
-export function QuestionGrid({ cells, onPick }: { cells: QuestionCell[]; onPick: (index: number) => void }) {
-  const isDuringAttempt = cells.some((cell) => cell.state === 'done' || cell.state === 'blank');
+export function QuestionGrid({
+  cells,
+  hasLegend = true,
+  onPick,
+}: {
+  cells: QuestionCell[];
+  /** Without it, put a `QuestionLegend` on the page. */
+  hasLegend?: boolean;
+  onPick: (index: number) => void;
+}) {
   return (
     <div className="space-y-4">
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-soft">
-        {(isDuringAttempt ? (['done', 'blank'] as const) : (['correct', 'wrong', 'skipped'] as const)).map((state) => {
-          const { text, className, Icon } = STATES[state];
-          return (
-            <li key={state} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn(cellClass, 'h-5 w-5', className)}>
-                {Icon && <Icon className="h-3 w-3" />}
-              </span>
-              {text}
-            </li>
-          );
-        })}
-        {isDuringAttempt && (
-          <li className="flex items-center gap-1.5">
-            <Flag aria-hidden="true" className="h-4 w-4 fill-current text-warning" /> Đánh dấu
-          </li>
-        )}
-      </ul>
+      {hasLegend && (
+        <QuestionLegend isDuringAttempt={cells.some((cell) => cell.state === 'done' || cell.state === 'blank')} />
+      )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2.5">
-        {cells.map(({ id, state, isFlagged, isCurrent }, index) => {
+        {cells.map(({ id, number, state, isFlagged, isCurrent }, index) => {
+          const shown = number ?? index + 1;
           const look = state && STATES[state];
           const Icon = look?.Icon;
           return (
             <button
               key={id}
               type="button"
+              data-question={id}
               aria-current={isCurrent || undefined}
-              aria-label={[`Câu ${index + 1}`, look?.label, isFlagged && 'đánh dấu'].filter(Boolean).join(', ')}
+              aria-label={[`Câu ${shown}`, look?.label, isFlagged && 'đánh dấu'].filter(Boolean).join(', ')}
               onClick={() => onPick(index)}
               className={cn(
                 cellClass,
@@ -66,7 +87,7 @@ export function QuestionGrid({ cells, onPick }: { cells: QuestionCell[]; onPick:
                 isCurrent && 'ring-2 ring-ink ring-offset-2 ring-offset-surface'
               )}
             >
-              {index + 1}
+              {shown}
               {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />}
               {isFlagged && (
                 <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 rounded-full bg-surface p-0.5 text-warning">

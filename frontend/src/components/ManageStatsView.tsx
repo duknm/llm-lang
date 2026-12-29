@@ -1,24 +1,20 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: gom thành một dòng phía trên bảng khóa học, bỏ các thẻ
 // 2026-12-24: màu theo vai trò; câu báo không có số liệu dễ hiểu hơn
 // 2026-12-24: tải lại nền bị lỗi thì giữ dữ liệu đang xem
 // 2026-12-18: gỡ thẻ bài tập, tỉ lệ AC, phân bố verdict / ngôn ngữ và bảng thống kê theo bài tập
 
-/**
- * Giao diện Dashboard Thống kê dành cho Admin và Author trong khu Quản lý (/manage):
- * hiển thị số khóa học, bài học và tài khoản / học viên.
- */
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Users } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { Card } from '@/components/ui/primitives';
 
+/** One line of numbers: of the whole site for Admin, of their own courses for an author. */
 export function ManageStatsView() {
   const query = useQuery({ queryKey: ['manage-stats'], queryFn: () => apiClient.getManageStats() });
   const stats = shownData(query);
 
   return (
-    <div className="space-y-6">
+    <>
       <QueryStatus
         query={query}
         loading="Đang tổng hợp dữ liệu thống kê..."
@@ -26,40 +22,26 @@ export function ManageStatsView() {
         notFound="Không tìm thấy số liệu thống kê. Vui lòng thử lại sau."
       />
       {stats && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          <Card className="p-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-              <span>Khóa học &amp; Bài giảng</span>
-              <BookOpen className="w-4 h-4 text-accent-text" />
-            </div>
-            <div className="text-2xl font-extrabold text-ink">
-              {stats.publishedCourses + stats.draftCourses}{' '}
-              <span className="text-xs font-medium text-ink-muted">khóa</span>
-            </div>
-            <div className="text-xs text-ink-muted">
-              <span className="text-success font-semibold">
-                {stats.publishedCourses} xuất bản
-              </span>{' '}
-              · {stats.draftCourses} bản nháp · {stats.totalLessons} bài học
-            </div>
-          </Card>
-
-          <Card className="p-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-              <span>{stats.scope === 'all' ? 'Tài khoản hệ thống' : 'Học viên tham gia'}</span>
-              <Users className="w-4 h-4 text-info" />
-            </div>
-            <div className="text-2xl font-extrabold text-ink">
-              {stats.scope === 'all' ? stats.totalUsers : stats.totalLearners}
-            </div>
-            <div className="text-xs text-ink-muted">
-              {stats.scope === 'all'
-                ? `${stats.totalLearners} người học · ${stats.totalAuthors} tác giả`
-                : 'Học viên đã đăng ký các khóa học của bạn'}
-            </div>
-          </Card>
-        </div>
+        <ul aria-label="Thống kê" className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-soft">
+          <li>
+            <b className="text-ink">{stats.publishedCourses + stats.draftCourses}</b> khóa ({stats.publishedCourses} xuất
+            bản, {stats.draftCourses} bản nháp)
+          </li>
+          <li>
+            <b className="text-ink">{stats.totalLessons}</b> bài học
+          </li>
+          <li>
+            <b className="text-ink">{stats.totalLearners}</b> người học
+            {stats.scope === 'author' && ' đã đăng ký khóa của bạn'}
+          </li>
+          {stats.scope === 'all' && (
+            <li>
+              <b className="text-ink">{stats.totalAuthors}</b> tác giả, <b className="text-ink">{stats.totalUsers}</b> tài
+              khoản
+            </li>
+          )}
+        </ul>
       )}
-    </div>
+    </>
   );
 }

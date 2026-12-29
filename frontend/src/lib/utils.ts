@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm searchText để tìm không cần gõ hoa thường và dấu
 // 2026-12-29: thêm officeErrorMessage
 // 2026-12-24: languageTextProps nhận cả từ của thẻ ôn
 // 2026-12-23: thêm languageTextProps
@@ -23,12 +24,17 @@ export function formatDateTime(iso: string): string {
   }
 }
 
-export function slugify(input: string): string {
-  return input
+/** Lower case and without diacritics, to compare what was typed with a title. Other scripts stay as they are. */
+export const searchText = (input: string) =>
+  input
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
+    .normalize('NFC');
+
+export function slugify(input: string): string {
+  return searchText(input)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }

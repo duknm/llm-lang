@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: link "Về khóa học" không còn bọc một nút bên trong
 // 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-26: thêm khung Dạng chữ
 // 2026-12-25: thêm nhãn Riêng tư
@@ -15,7 +16,7 @@ import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { WordFormSettings } from '@/components/WordFormSettings';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Card, ProgressBar, RoleBadge } from '@/components/ui/primitives';
+import { Button, Card, ProgressBar, RoleBadge, buttonClass } from '@/components/ui/primitives';
 import { formatDateTime } from '@/lib/utils';
 
 export function ProfilePage() {
@@ -58,8 +59,8 @@ export function ProfilePage() {
             <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
               Tải lại
             </Button>
-            <Link to="/courses">
-              <Button size="sm">Về khóa học</Button>
+            <Link to="/courses" className={buttonClass('primary', 'sm')}>
+              Về khóa học
             </Link>
           </div>
         </Card>

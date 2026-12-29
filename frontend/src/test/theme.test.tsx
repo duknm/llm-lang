@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-24: thêm ca localStorage đầy; token của tab dùng tới khi đăng xuất hoặc ghi được vào localStorage
 // 2026-12-24: tạo file, nền tối mặc định, lưu lựa chọn nền, trình duyệt chặn localStorage
 
@@ -151,7 +152,7 @@ describe('Browser that blocks localStorage', () => {
     expect(await screen.findByText('Chưa có bộ từ nào.')).toBeInTheDocument();
     expect(sentToken('/api/word-lists')).toBe('Bearer tab-token');
 
-    fireEvent.click(screen.getByTitle('Đăng xuất'));
+    fireEvent.click(screen.getAllByTitle('Đăng xuất')[0]);
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(getStoredToken()).toBeNull();
   });
@@ -188,7 +189,7 @@ describe('Browser whose localStorage is full', () => {
     expect(await screen.findByText('Chưa có bộ từ nào.')).toBeInTheDocument();
     expect(sentToken('/api/word-lists')).toBe('Bearer tab-token');
 
-    fireEvent.click(screen.getByTitle('Đăng xuất'));
+    fireEvent.click(screen.getAllByTitle('Đăng xuất')[0]);
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(getStoredToken()).toBeNull();
   });

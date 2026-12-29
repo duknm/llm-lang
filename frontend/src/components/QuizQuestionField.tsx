@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: key của lựa chọn là vị trí, vì bản xem trước có thể có hai lựa chọn còn trống
 // 2026-12-28: tạo file, tách từ QuizSection; lựa chọn có nhãn A, B, C; rời câu thì dừng giọng đọc
 
 import { useEffect, useState } from 'react';
@@ -90,6 +91,8 @@ export function QuizQuestionField({
   /** Focused when the question comes up. */
   fieldRef?: Ref<HTMLFieldSetElement>;
 }) {
+  // No answer is not a choice: in the preview of the editor several options may still be empty.
+  const isChosen = (option: string) => value !== '' && value === option;
   return (
     // The ring goes around the number: around everything it would run into the text.
     <fieldset ref={fieldRef} tabIndex={-1} className="group min-w-0 space-y-4 focus-visible:outline-none">
@@ -105,10 +108,10 @@ export function QuizQuestionField({
         <div className="space-y-2.5">
           {question.options.map((option, index) => (
             <label
-              key={option}
+              key={index}
               className={cn(
                 'flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-ink',
-                value === option ? 'border-accent-text bg-accent-soft' : 'border-line-strong',
+                isChosen(option) ? 'border-accent-text bg-accent-soft' : 'border-line-strong',
                 disabled ? 'cursor-default' : 'cursor-pointer'
               )}
             >
@@ -116,7 +119,7 @@ export function QuizQuestionField({
                 type="radio"
                 name={question.id}
                 value={option}
-                checked={value === option}
+                checked={isChosen(option)}
                 disabled={disabled}
                 onChange={() => onChange(option)}
                 className="h-4 w-4 shrink-0"

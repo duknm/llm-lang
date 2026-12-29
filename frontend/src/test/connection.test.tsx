@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-24: ca không tự gửi lại dùng đường dẫn riêng, vì cache của App chung cho cả file
 // 2026-12-23: tạo file, API ngủ hoặc mất kết nối: phiên đăng nhập, timeout, dòng báo chờ
 
@@ -133,12 +134,12 @@ describe('Stored session when the API cannot check it', () => {
     });
     logIn();
     await waitFor(() => expect(window.location.pathname).toBe('/courses'));
-    expect(screen.getByTitle('Đăng xuất')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Đăng xuất')[0]).toBeInTheDocument();
 
     await act(async () => answerOldCheck(problem(401, 'Bạn chưa đăng nhập.')()));
 
     expect(getStoredToken()).toBe('new-token');
-    expect(screen.getByTitle('Đăng xuất')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Đăng xuất')[0]).toBeInTheDocument();
     expect(screen.queryByText(/Chưa kết nối được/)).not.toBeInTheDocument();
   });
 
@@ -153,7 +154,7 @@ describe('Stored session when the API cannot check it', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/courses'));
     expect(screen.queryByText(/Chưa kết nối được/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTitle('Đăng xuất'));
+    fireEvent.click(screen.getAllByTitle('Đăng xuất')[0]);
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(screen.queryByText(/Chưa kết nối được/)).not.toBeInTheDocument();
     expect(getStoredToken()).toBeNull();

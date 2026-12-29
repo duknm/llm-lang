@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lớp là một bảng; trang một người học có danh sách lớp, người trước / sau, bản đồ bài học; lần làm là cả trang với lưới số câu
+// 2026-12-29: lớp là tab Học viên của khóa, ở /learners
 // 2026-12-23: thêm ca Back sau khi đóng lần làm, focus vào danh sách câu, tải lại số liệu sau khi sửa khóa
 // 2026-12-23: tạo file
 
@@ -25,7 +27,13 @@ const chinese = { code: 'zh', name: 'Tiếng Trung', nativeName: '中文', direc
 const course: CourseDetail = {
   id: 'c-1', ownerId: 'u-1', ownerName: 'Miz', slug: 'hsk', title: 'Khóa HSK', description: '', level: 'Beginner',
   languageCode: 'zh', languageName: 'Tiếng Trung', track: null, status: 'Published', orderIndex: 1, chapterCount: 0,
-  lessonCount: 2, completedLessons: 0, progressPercent: 0, chapters: [],
+  lessonCount: 2, completedLessons: 0, progressPercent: 0,
+  chapters: [['ch-1', 'Chương 1', ['l-1', 'l-2']], ['ch-2', 'Chương 2', ['l-3']]].map(([id, title, lessons]) => ({
+    id: id as string, courseId: 'c-1', title: title as string, orderIndex: 1,
+    lessons: (lessons as string[]).map((lesson) => ({
+      id: lesson, chapterId: id as string, title: `Bài ${lesson.slice(2)}`, orderIndex: 1, isCompleted: false,
+    })),
+  })),
 };
 
 const learner = (displayName: string, extra: Partial<CourseLearnerProgress> = {}): CourseLearnerProgress => ({
@@ -98,7 +106,7 @@ const detail: LearnerAttemptDetail = {
 };
 
 const API = '/api/manage/courses/c-1';
-const CLASS_URL = '/manage/courses/c-1/progress';
+const CLASS_URL = '/manage/courses/c-1/learners';
 const LEARNER_URL = '/manage/courses/c-1/learners/id-An';
 const failure = (status: number, message?: string) => () =>
   new Response(JSON.stringify(message ? { detail: message } : {}), { status });
@@ -128,9 +136,14 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50))
 /** The address changes a moment before the page is drawn again: wait for both. */
 const attemptClosed = () =>
   waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bài đã làm' })).toBeInTheDocument();
     expect(window.location.search).toBe('');
   });
+const closeAttempt = () => fireEvent.click(screen.getByRole('link', { name: 'Về trang của người học' }));
+/** The latest attempt of the first lesson, on the map. */
+const MAP_LINK = { name: /^Bài 1: Bài 1\./ };
+const LIST_LINK = { name: /^Bài 1 .*Gần nhất của bài/ };
+const attemptShown = () => screen.findByText(/Đúng 1\/4 câu \(25%\)/);
 const refocusWindow = () => act(async () => void window.dispatchEvent(new Event('visibilitychange')));
 
 // jsdom has no layout, and the dialog only moves the focus between visible elements.
@@ -147,10 +160,9 @@ afterEach(() => {
 describe('Class progress page', () => {
   it('opens from the manage page', async () => {
     const { actor, calls } = open('/manage');
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('link', { name: 'Tiến độ lớp' }));
+    await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
 
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
     expect(calls.filter((c) => c.path === `${API}/learners`)).toHaveLength(1);
   });
@@ -167,12 +179,24 @@ describe('Class progress page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(learnerNames()).toEqual(['Chi', 'An', 'Bình']);
-    const rows = within(screen.getByRole('region', { name: /^Người học/ })).getAllByRole('listitem');
+    const table = within(screen.getByRole('table', { name: 'Người học (3)' }));
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Người học', 'Tiến độ', 'Học gần nhất', 'Còn yếu']);
+    const rows = table.getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('Chưa học');
     expect(rows[0]).toHaveTextContent('Không có mục còn yếu');
     expect(rows[1]).toHaveTextContent(formatDateTime('2026-12-20T08:00:00Z'));
     expect(rows[1]).toHaveTextContent('Còn yếu: 1 từ, 2 câu hỏi');
     expect(screen.queryByText(/danh sách bị cắt/)).not.toBeInTheDocument();
+  });
+
+  it('sums up who was active in the last 7 days, who was not, and who never started', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T00:00:00Z') });
+    const people = [
+      learner('An', { lastActivityAt: '2026-12-22T08:00:00Z' }), learner('Bình', { lastActivityAt: '2026-12-16T00:00:00Z' }),
+      learner('Chi', { lastActivityAt: '2026-12-15T23:59:59Z' }), learner('Dung'),
+    ];
+    open(CLASS_URL, { [`GET ${API}/learners`]: { total: 4, learners: people } });
+    expect(await screen.findByText(/^Học trong 7 ngày qua/)).toHaveTextContent('Học trong 7 ngày qua: 2 · Nghỉ hơn 7 ngày: 1 · Chưa học: 1');
   });
 
   it.each([
@@ -235,10 +259,12 @@ describe('Class progress page', () => {
   });
 
   it('shows loading, then an error with a retry that leaves the other part alone', async () => {
-    const answers = [failure(400, 'Lỗi thử'), () => weakWords];
+    let fail = () => {};
+    const answers = [() => new Promise((resolve) => (fail = () => resolve(failure(400, 'Lỗi thử')()))), () => weakWords];
     const { actor } = open(CLASS_URL, { [`GET ${API}/weak-words`]: () => answers.shift()!() });
 
     expect(await screen.findByText('Đang tải từ lớp hay sai...')).toBeInTheDocument();
+    fail();
     expect(await screen.findByText('Lỗi thử')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'An' })).toBeInTheDocument();
     await actor.click(screen.getByRole('button', { name: 'Tải lại' }));
@@ -288,22 +314,21 @@ describe('After the course was changed', () => {
     const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
     const loads = () => paths.map((path) => calls.filter((c) => c.path === path).length);
     const visitTutorPages = async () => {
-      await actor.click(await screen.findByRole('link', { name: 'Tiến độ lớp' }));
+      await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
       await screen.findByText('你好');
       await actor.click(await screen.findByRole('link', { name: 'An' }));
-      await actor.click(await screen.findByRole('link', { name: 'Xem lần gần nhất của bài Bài 1' }));
-      await screen.findByText('Đề cũ');
+      await actor.click(await screen.findByRole('link', MAP_LINK));
+      await attemptShown();
     };
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
     await visitTutorPages();
     expect(loads()).toEqual([1, 1, 1, 1]);
 
-    await actor.keyboard('{Escape}');
+    closeAttempt();
     await attemptClosed();
-    await actor.click(screen.getByRole('link', { name: 'Tiến độ lớp' }));
-    await actor.click(await screen.findByRole('link', { name: 'Quản lý khóa học' }));
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('button', { name: 'Xóa bài học Bài 1' }));
+    await actor.click(screen.getByRole('link', { name: 'Nội dung' }));
+    await actor.click((await screen.findAllByRole('link', { name: 'Bài 1' }))[0]);
+    await actor.click(await screen.findByRole('button', { name: 'Thao tác khác với bài' }));
+    await actor.click(screen.getByRole('button', { name: 'Xóa bài học' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
     await settle();
     await visitTutorPages();
@@ -313,20 +338,40 @@ describe('After the course was changed', () => {
 });
 
 describe('Learner progress page', () => {
-  it('shows the lessons, weak words and attempts', async () => {
+  const region = (name: string) => within(screen.getByRole('region', { name }));
+
+  it('shows the attempts, the map of the lessons and what is still weak, lesson by lesson', async () => {
     open(LEARNER_URL);
 
-    expect(await screen.findByRole('heading', { name: 'An' })).toBeInTheDocument();
-    const lessons = within(screen.getByRole('region', { name: 'Các bài học' })).getAllByRole('listitem');
-    expect(lessons[0]).toHaveTextContent('đã xong');
-    expect(lessons[0]).toHaveTextContent('3 lần làm · Cao nhất 80% · Gần nhất 25%');
-    expect(lessons[1]).toHaveTextContent('chưa xong');
-    expect(lessons[1]).toHaveTextContent('Chưa làm quiz');
-    expect(lessons[2]).toHaveTextContent('Bài không có quiz');
-    const weak = screen.getByRole('region', { name: 'Còn yếu (1)' });
-    expect(weak).toHaveTextContent('Đã sai 4 lần');
-    expect(within(weak).getByText('你好')).toHaveAttribute('lang', 'zh');
+    expect(await screen.findByRole('heading', { name: 'Bài đã làm' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'An' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).slice(1).map((h) => h.textContent)).toEqual(['Bài đã làm', 'Bản đồ bài học', 'Còn yếu (1)']);
+    expect(region('Bài đã làm').getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('Đang hiện 2 lần gần nhất trong tổng 23 lần.')).toBeInTheDocument();
+
+    const [done, todo] = region('Chương 1').getAllByRole('listitem');
+    expect(within(done).getByRole('link')).toHaveAccessibleName(
+      `Bài 1: Bài 1. đã xong. 3 lần làm, cao nhất 80%, gần nhất 25%. ${formatDateTime('2026-12-20T08:00:00Z')}`
+    );
+    expect(todo).toHaveTextContent('Bài 2: Bài 2. chưa làm quiz');
+    expect(within(todo).queryByRole('link')).not.toBeInTheDocument();
+    expect(region('Chương 2').getByRole('listitem')).toHaveTextContent('Bài 1: Bài 3. chưa xong, bài không có quiz');
+
+    const weak = region('Bài 1');
+    expect(weak.getByRole('listitem')).toHaveTextContent('Đã sai 4 lần');
+    expect(weak.getByText('你好')).toHaveAttribute('lang', 'zh');
+  });
+
+  it('marks a lesson that was tried and not passed, and shows an item that is weak in two lessons in both', async () => {
+    const lessons = progress.lessons.map((lesson, index) =>
+      index === 1 ? { ...lesson, attemptCount: 1, bestScorePercent: 10, latestScorePercent: 10, latestAttemptId: 'a-9' } : lesson
+    );
+    const weakWords = [{ ...progress.weakWords[0], lessons: [{ id: 'l-2', title: 'Bài 2' }, { id: 'l-1', title: 'Bài 1' }] }];
+    open(LEARNER_URL, { [`GET ${API}/learners/id-An`]: { ...progress, lessons, weakWords, weakTotal: 101 } });
+    expect(await screen.findByRole('link', { name: /^Bài 2: Bài 2\. chưa đạt\. 1 lần làm/ })).toBeInTheDocument();
+    const weak = screen.getByRole('region', { name: 'Còn yếu (101)' });
+    expect(within(weak).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Bài 1 (1)', 'Bài 2 (1)']);
+    expect(weak).toHaveTextContent('Đang hiện 1/101 mục.');
   });
 
   it('shows a learner who has not started', async () => {
@@ -334,7 +379,7 @@ describe('Learner progress page', () => {
       [`GET ${API}/learners/id-An`]: { ...progress, learner: learner('An'), lessons: [], weakTotal: 0, weakWords: [], attemptTotal: 0, recentAttempts: [] },
     });
 
-    expect(await screen.findByText('Chưa học')).toBeInTheDocument();
+    expect(await screen.findByText(/^Chưa học · Ghi danh/)).toBeInTheDocument();
     expect(screen.getAllByText('Chưa làm quiz nào.')).toHaveLength(2);
     expect(screen.getByText('Khóa học chưa có bài nào.')).toBeInTheDocument();
   });
@@ -345,7 +390,7 @@ describe('Learner progress page', () => {
 
     expect(await screen.findByText('Lỗi thử')).toBeInTheDocument();
     await actor.click(screen.getByRole('button', { name: 'Tải lại' }));
-    expect(await screen.findByRole('heading', { name: 'An' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bài đã làm' })).toBeInTheDocument();
   });
 
   it('says when the learner is not in this class', async () => {
@@ -353,111 +398,192 @@ describe('Learner progress page', () => {
 
     expect(await screen.findByText('Không tìm thấy người học này trong khóa học.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Người sau' })).not.toBeInTheDocument();
   });
 
-  it('returns to the class with one Back after opening and closing two attempts', async () => {
-    const { actor } = open(CLASS_URL);
+  it('goes through the class in the order of its table, and leaves the history alone', async () => {
+    const { actor } = open(`${CLASS_URL}?sort=name`, { [`GET ${API}/learners/${encodeURIComponent('id-Bình')}`]: { ...progress, learner: learners.learners[0] } });
     await actor.click(await screen.findByRole('link', { name: 'An' }));
-    const link = await screen.findByRole('link', { name: `Bài 1, ${formatDateTime('2026-12-20T08:00:00Z')}` });
-    link.focus();
-    await actor.keyboard('{Enter}');
-
-    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết lần làm' });
-    expect(await within(dialog).findByText(/Đúng 1\/4 câu \(25%\)/)).toBeInTheDocument();
-    expect(window.location.search).toBe('?attempt=a-1');
-
-    await actor.keyboard('{Escape}');
-    await attemptClosed();
-    expect(link).toHaveFocus();
-
-    await actor.click(screen.getByRole('link', { name: 'Xem lần gần nhất của bài Bài 1' }));
-    await actor.click(await screen.findByRole('button', { name: 'Đóng hộp thoại' }));
-    await attemptClosed();
+    expect(window.location.search).toBe('?sort=name');
+    const next = await screen.findByRole('button', { name: 'Người sau' });
+    expect(screen.getByRole('button', { name: 'Người trước' })).toHaveAttribute('aria-disabled', 'true');
+    await actor.click(next);
+    expect(await screen.findByRole('heading', { name: 'Bình' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Người sau' })).toHaveFocus();
+    expect(decodeURI(window.location.pathname + window.location.search)).toBe(`${CLASS_URL}/id-Bình?sort=name`);
 
     act(() => window.history.back());
     await waitFor(() => expect(window.location.pathname).toBe(CLASS_URL));
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Sắp xếp' })).toHaveValue('name');
   });
 
-  it.each([
-    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
-    ['X', () => fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))],
-  ])('goes back only once when %s is pressed twice, and can close the attempt again after Forward', async (_, close) => {
+  it('finds someone in the list of the class, without accents or by email, and says when that list is cut', async () => {
+    open(LEARNER_URL, { [`GET ${API}/learners`]: { ...learners, total: 501 } });
+    const side = within(await screen.findByRole('region', { name: 'Danh sách lớp' }));
+    const search = await side.findByRole('searchbox', { name: 'Tìm người học' });
+    const names = () => side.queryAllByRole('link').map((link) => link.textContent);
+    await waitFor(() => expect(names()).toEqual(['Chi 10%', 'An 100%', 'Bình 50%']));
+    expect(side.getByRole('link', { name: 'An 100%' })).toHaveAttribute('aria-current', 'page');
+    expect(side.getByText('Đang hiện 3/501 người.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'BINH' } });
+    expect(names()).toEqual(['Bình 50%']);
+    fireEvent.change(search, { target: { value: 'chi@example' } });
+    expect(names()).toEqual(['Chi 10%']);
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(side.getByText('Không có ai khớp.')).toBeInTheDocument();
+  });
+});
+
+describe('An attempt of a learner', () => {
+  it('returns to the class with one Back after opening and closing two attempts', async () => {
     const { actor } = open(CLASS_URL);
     await actor.click(await screen.findByRole('link', { name: 'An' }));
-    await actor.click(await screen.findByRole('link', { name: 'Xem lần gần nhất của bài Bài 1' }));
-    await screen.findByRole('dialog');
+    (await screen.findByRole('link', LIST_LINK)).focus();
+    await actor.keyboard('{Enter}');
+
+    expect(await attemptShown()).toBeInTheDocument();
+    expect(window.location.search).toBe('?attempt=a-1');
+    expect(screen.getByRole('heading', { name: 'Bài 1' })).toHaveFocus();
+
+    closeAttempt();
+    await attemptClosed();
+    expect(screen.getByRole('link', LIST_LINK)).toHaveFocus();
+
+    // The same attempt from the map: back to that link, not to the one in the list.
+    await actor.click(screen.getByRole('link', MAP_LINK));
+    await attemptShown();
+    closeAttempt();
+    await attemptClosed();
+    expect(screen.getByRole('link', MAP_LINK)).toHaveFocus();
+
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe(CLASS_URL));
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
+  });
+
+  it('goes back only once when it is closed twice, and can be closed again after Forward', async () => {
+    const { actor } = open(CLASS_URL);
+    await actor.click(await screen.findByRole('link', { name: 'An' }));
+    await actor.click(await screen.findByRole('link', MAP_LINK));
+    await attemptShown();
 
     // Counted, because jsdom merges two moves asked for at the same moment and browsers may not.
     const go = vi.spyOn(window.history, 'go');
-    close();
-    close();
+    closeAttempt();
+    closeAttempt();
     await attemptClosed();
     await settle();
     expect(go.mock.calls).toEqual([[-1]]);
     expect(window.location.pathname).toBe(LEARNER_URL);
 
     act(() => window.history.forward());
-    await screen.findByRole('dialog');
-    close();
+    await attemptShown();
+    closeAttempt();
     await attemptClosed();
     expect(window.location.pathname + window.location.search).toBe(LEARNER_URL);
   });
 
-  it('stays on the page when closing an attempt opened by its address, and Back does not open it again', async () => {
+  it('stays on the page of the learner when it was opened by its address, and Back does not open it again', async () => {
     window.history.pushState({}, '', CLASS_URL);
-    const { actor } = open(`${LEARNER_URL}?attempt=a-1`);
-    await screen.findByText('Đề cũ');
+    open(`${LEARNER_URL}?attempt=a-1`);
+    await attemptShown();
 
-    await actor.keyboard('{Escape}');
+    closeAttempt();
     await attemptClosed();
     await settle();
     expect(window.location.pathname).toBe(LEARNER_URL);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     act(() => window.history.back());
-    expect(await screen.findByRole('heading', { name: 'Tiến độ lớp' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('lets the keyboard reach the answers, which scrolls them', async () => {
+  it('lets the keyboard reach the answers and what scrolls', async () => {
     const { actor } = open(`${LEARNER_URL}?attempt=a-1`);
-    const answers = await screen.findByRole('region', { name: 'Các câu trả lời' });
-    expect(within(answers).getAllByRole('listitem')).toHaveLength(4);
-
+    const first = await screen.findByRole('button', { name: 'Câu 1, sai' });
+    screen.getByRole('button', { name: 'Đúng (1)' }).focus();
     await actor.tab();
-    expect(screen.getByRole('button', { name: 'Đóng hộp thoại' })).toHaveFocus();
-    await actor.tab();
-    expect(answers).toHaveFocus();
+    expect(first).toHaveFocus();
+    await actor.keyboard('{Enter}');
+    const stops: (string | null)[] = [];
+    for (let i = 0; i < 4; i++) {
+      await actor.tab();
+      stops.push(document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!.trim());
+    }
+    expect(stops).toEqual(['Trước', 'Sau', 'Đóng hộp thoại', 'Câu hỏi']);
   });
 
-  it('opens the attempt of the address, with the word and what is known about the answer', async () => {
+  it('shows the word and what is known about each answer, and nothing the API did not send', async () => {
     open(`${LEARNER_URL}?attempt=a-1`);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Chi tiết lần làm' }));
-    await dialog.findByText('Đề cũ');
-    const [unchanged, edited, promptChanged, deleted] = dialog.getAllByRole('listitem');
+    fireEvent.click(await screen.findByRole('button', { name: 'Câu 1, sai' }));
+    const body = () => screen.getByRole('region', { name: 'Câu hỏi' });
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
-    expect(unchanged).toHaveTextContent('Nghe và chọn từ đúng.Từ được hỏi: 你好Đã trả lời: 再见Đáp án đúng: 你好');
-    expect(within(unchanged).getByText('再见')).toHaveAttribute('lang', 'zh');
-    expect(edited).toHaveTextContent('Từ được hỏi: 谢谢Đã trả lời: (bỏ trống)Đáp án hiện tại: 谢谢 / 多谢');
-    expect(edited).toHaveTextContent('Câu này đã thay đổi sau lần làm, đáp án lúc đó có thể khác.');
-    expect(edited).not.toHaveTextContent('Đáp án đúng');
-    expect(promptChanged).toHaveTextContent('Đề của câu này đã được sửa sau lần làm');
-    expect(promptChanged).not.toHaveTextContent(/Đáp án (đúng|hiện tại)|Từ được hỏi/);
-    expect(deleted).toHaveTextContent('Câu này đã bị xóa sau lần làm');
-    expect(deleted).not.toHaveTextContent(/Đáp án (đúng|hiện tại)/);
+    expect(body()).toHaveTextContent('Nghe và chọn từ đúng.Từ được hỏi: 你好Đã trả lời: 再见Đáp án đúng: 你好');
+    expect(within(body()).getByText('再见')).toHaveAttribute('lang', 'zh');
+    next();
+    expect(screen.getByRole('dialog', { name: 'Câu 2' })).toHaveTextContent('Bỏ trống');
+    expect(body()).toHaveTextContent('Từ được hỏi: 谢谢Đã trả lời: (bỏ trống)Đáp án hiện tại: 谢谢 / 多谢');
+    expect(body()).toHaveTextContent('Câu này đã thay đổi sau lần làm, đáp án lúc đó có thể khác.');
+    expect(body()).not.toHaveTextContent('Đáp án đúng');
+    next();
+    expect(body()).toHaveTextContent('Đề của câu này đã được sửa sau lần làm');
+    expect(body()).not.toHaveTextContent(/Đáp án (đúng|hiện tại)|Từ được hỏi/);
+    next();
+    expect(body()).toHaveTextContent('Câu này đã bị xóa sau lần làm');
+    expect(body()).not.toHaveTextContent(/Đáp án (đúng|hiện tại)/);
+    expect(screen.getByRole('dialog', { name: 'Câu 4' })).toHaveTextContent('Đúng');
+    expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Câu đã xóa khỏi quiz', hidden: true })).toHaveTextContent('1/1 đúng');
   });
 
-  it('says when the attempt does not exist, and the page behind still works', async () => {
+  it('says when it does not exist, and the way back still works', async () => {
     const { actor } = open(`${LEARNER_URL}?attempt=someone-elses`);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Chi tiết lần làm' }));
+    expect(await screen.findByText('Không tìm thấy lần làm quiz này.')).toBeInTheDocument();
+    closeAttempt();
+    await attemptClosed();
+    await actor.click(screen.getByRole('link', MAP_LINK));
+    expect(await attemptShown()).toBeInTheDocument();
+  });
 
-    expect(await dialog.findByText('Không tìm thấy lần làm quiz này.')).toBeInTheDocument();
-    await actor.click(dialog.getByRole('button', { name: 'Đóng hộp thoại' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.search).toBe('');
-    await actor.click(screen.getByRole('link', { name: 'Xem lần gần nhất của bài Bài 1' }));
-    expect(await screen.findByText('Đề cũ')).toBeInTheDocument();
+  describe('of one lesson after another learner', () => {
+    const binh = learners.learners[0];
+    const ofBinh = {
+      [`GET ${API}/learners/${encodeURIComponent('id-Bình')}`]: {
+        // The latest attempt is not among the recent ones.
+        ...progress, learner: binh, recentAttempts: [], lessons: [{ ...progress.lessons[0], latestAttemptId: 'b-7' }, ...progress.lessons.slice(1)],
+      },
+      [`GET ${API}/learners/${encodeURIComponent('id-Bình')}/attempts/b-7`]: { ...detail, attempt: attempt('b-7', { correctCount: 3, scorePercent: 75 }) },
+    };
+
+    it('shows the latest attempt of each, and says who has not done it', async () => {
+      const { actor } = open(`${LEARNER_URL}?attempt=a-0`, {
+        ...ofBinh,
+        [`GET ${API}/learners/id-An/attempts/a-0`]: { ...detail, attempt: attempt('a-0', { isLatest: false }) },
+        [`GET ${API}/learners/id-Chi`]: {
+          ...progress, learner: learners.learners[2], recentAttempts: [], attemptTotal: 0,
+          lessons: progress.lessons.map((lesson) => ({ ...lesson, isCompleted: false, attemptCount: 0, latestAttemptId: null })),
+        },
+      });
+      expect(await screen.findByText(/Người này đã làm lại quiz sau đó/)).toBeInTheDocument();
+      await actor.click(await screen.findByRole('button', { name: 'Người sau' }));
+      expect(await screen.findByText(/Đúng 3\/4 câu \(75%\)/)).toBeInTheDocument();
+      expect(screen.getByText('Bình')).toBeInTheDocument();
+      expect(window.location.search).toBe('?lesson=l-1');
+
+      await actor.click(screen.getByRole('button', { name: 'Người trước' }));
+      expect(await attemptShown()).toBeInTheDocument();
+      await actor.click(screen.getByRole('button', { name: 'Người trước' }));
+      expect(await screen.findByText('Chi chưa làm bài này.')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Bài 1' })).toBeInTheDocument();
+      closeAttempt();
+      await attemptClosed();
+      expect(decodeURI(window.location.pathname)).toBe(`${CLASS_URL}/id-Chi`);
+    });
+
+    it('says when the lesson is not in the course any more', async () => {
+      open(`${LEARNER_URL}?lesson=gone`);
+      expect(await screen.findByText('Bài học này không còn trong khóa.')).toBeInTheDocument();
+    });
   });
 });

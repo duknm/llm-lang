@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: danh sách câu cần xem lại còn hiện khi mở lại bản nháp (addedCount null)
 // 2026-12-29: hai ghi chú giống nhau không trùng key
 // 2026-12-29: tạo file
 
@@ -366,20 +367,23 @@ export interface ReviewItem {
   reason: string;
 }
 
-/** What is left to check after an import. Takes the focus when it appears. */
+/** What is left to check after an import. Takes the focus when it appears right after one. */
 export function ExamReview({
   addedCount,
   items,
   onOpen,
   onDismiss,
 }: {
-  addedCount: number;
+  /** Null for a draft from before, taken up again. */
+  addedCount: number | null;
   items: ReviewItem[];
   onOpen: (key: number) => void;
   onDismiss: (reason: string) => void;
 }) {
   const section = useRef<HTMLElement>(null);
-  useEffect(() => section.current?.focus(), []);
+  useEffect(() => {
+    if (addedCount !== null) section.current?.focus();
+  }, []);
 
   return (
     <section
@@ -388,9 +392,11 @@ export function ExamReview({
       aria-label="Câu cần xem lại"
       className="rounded-xl border border-line p-4 space-y-3 text-sm"
     >
-      <StatusText tone="success">
-        Đã thêm {addedCount} câu vào cuối bản nháp. Bấm "Lưu quiz" để ghi lại.
-      </StatusText>
+      {addedCount !== null && (
+        <StatusText tone="success">
+          Đã thêm {addedCount} câu vào cuối bản nháp. Bấm "Lưu quiz" để ghi lại.
+        </StatusText>
+      )}
       {items.length === 0 ? (
         <p>Không còn câu nào cần xem lại.</p>
       ) : (

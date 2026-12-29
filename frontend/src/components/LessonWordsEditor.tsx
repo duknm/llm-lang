@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đang sửa dở mà rời trang (Back, menu, đăng xuất, đóng tab) thì hỏi trước
 // 2026-12-28: chuyển phần làm sạch một từ sang cleanWord
 // 2026-12-28: itemErrorMessages nhận nhãn theo từng danh sách
 // 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; ô dạng thứ hai có lang và font riêng
@@ -16,6 +17,7 @@ import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client'
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal } from '@/components/ui/primitives';
 import { WordImportPanel } from '@/components/WordImportPanel';
+import { useLeaveGuard } from '@/lib/leaveGuard';
 import { cleanWord, matchSavedWords, MAX_WORDS, WORD_LIMITS } from '@/lib/lessonWords';
 import { languageTextProps } from '@/lib/utils';
 import { textAltLanguage, wordFormNames } from '@/lib/wordForms';
@@ -306,11 +308,9 @@ export function LessonWordsEditor({
   /** Called with a message after the words were saved. */
   onDone: (message: string) => void;
 }) {
-  const isDirty = useRef(false);
+  const [isDirty, setIsDirty] = useState(false);
   const isSaving = useIsMutating({ mutationKey: saveKey(lesson.id) }) > 0;
-  const markDirty = useCallback(() => {
-    isDirty.current = true;
-  }, []);
+  const markDirty = useCallback(() => setIsDirty(true), []);
   // Loaded once per opening: a background reload must not replace what is being typed.
   const words = useQuery({
     queryKey: ['manage-lesson-words', lesson.id],
@@ -318,12 +318,13 @@ export function LessonWordsEditor({
     staleTime: Infinity,
     gcTime: 0,
   });
+  useLeaveGuard(isDirty, () => 'Từ vựng chưa lưu, rời trang là mất phần vừa sửa. Vẫn rời đi?');
 
   return (
     <Modal
       open
       onClose={() => {
-        if (!isDirty.current || window.confirm('Đóng mà không lưu từ vựng?')) onClose();
+        if (!isDirty || window.confirm('Đóng mà không lưu từ vựng?')) onClose();
       }}
       title={`Từ vựng: ${lesson.title}`}
       maxWidth="max-w-6xl"

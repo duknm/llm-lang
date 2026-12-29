@@ -1,4 +1,7 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xóa câu đã có nội dung thì đồng ý ở hộp hỏi
+// 2026-12-29: kết quả là lưới số câu, mở từng câu; trình soạn quiz là một trang, mỗi lần mở một câu
+// 2026-12-29: mở cửa sổ quiz từ tab Quiz của bài
 // 2026-12-28: theo màn làm quiz riêng: mở từ bài học, trả lời từng câu, nộp trong bảng câu hỏi
 // 2026-12-28: theo tên nút mới của trang bài học (một cụm chuyển bài)
 // 2026-12-28: thêm ca quiz bị xóa trước khi câu hỏi tải xong
@@ -15,6 +18,7 @@ import App from '@/App';
 import { setStoredToken } from '@/api/client';
 import { findVoice } from '@/lib/speech';
 import { fakeApi } from '@/test/fakeApi';
+import { openRow, prompts } from '@/test/quizEditor';
 import type { CourseDetail, LessonDetail, ManageQuiz, Quiz, QuizAttemptResult, User } from '@/types/api';
 
 const user = (role: User['role']): User => ({
@@ -203,8 +207,10 @@ describe('Lesson quiz', () => {
     await actor.click(screen.getByRole('button', { name: 'Vẫn nộp bài' }));
 
     expect(await screen.findByText(/Chưa đạt, cần 80%\. Đúng 1\/2 câu \(50%\)/)).toBeInTheDocument();
+    await actor.click(button('Câu 2, bỏ trống'));
     expect(screen.getByText('nǐ')).toBeInTheDocument();
     expect(screen.getByText('Thanh 3')).toBeInTheDocument();
+    await actor.click(button('Đóng hộp thoại'));
     expect(screen.queryByRole('button', { name: 'Về khóa học' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bài tiếp theo' })).not.toBeInTheDocument();
 
@@ -497,6 +503,7 @@ describe('Quiz editor', () => {
       'GET /api/languages': [chinese],
       'GET /api/manage/courses': [course()],
       'GET /api/manage/courses/c-1': course(),
+      [`GET /api/lessons/${lessonId()}`]: lesson(),
       [`GET /api/manage/lessons/${lessonId()}/quiz`]: stored,
       [`PUT /api/manage/lessons/${lessonId()}/quiz`]: (() => {
         const answers = [
@@ -506,31 +513,30 @@ describe('Quiz editor', () => {
         return () => answers.shift() ?? stored;
       })(),
     });
-    window.history.pushState({}, '', '/manage');
+    window.history.pushState({}, '', `/manage/courses/c-1?lesson=${lessonId()}&tab=quiz`);
     render(<App />);
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
-    await actor.click(await screen.findByRole('button', { name: 'Quiz của bài Bài 1' }));
+    await actor.click(await screen.findByRole('link', { name: 'Sửa quiz' }));
 
-    const dialog = within(await screen.findByRole('dialog', { name: 'Quiz: Bài 1' }));
-    await actor.click(await dialog.findByRole('button', { name: 'Đưa câu 2 lên' }));
-    await actor.click(dialog.getByRole('button', { name: 'Xóa câu 2' }));
-    await actor.click(dialog.getByRole('button', { name: 'Thêm câu hỏi' }));
-    await actor.type(dialog.getAllByRole('textbox', { name: 'Câu hỏi' })[1], 'Chọn nghĩa');
-    await actor.type(dialog.getByRole('textbox', { name: 'Câu 2: lựa chọn 1' }), 'China');
-    await actor.type(dialog.getByRole('textbox', { name: 'Câu 2: lựa chọn 2' }), 'china');
-    await actor.click(dialog.getByRole('radio', { name: 'Câu 2: lựa chọn 1 là đáp án đúng' }));
-    await actor.click(dialog.getByRole('button', { name: 'Lưu quiz' }));
+    await screen.findByRole('button', { name: 'Lưu quiz' });
+    openRow('Câu 2');
+    await actor.click(button('Đưa câu 2 lên'));
+    openRow('Câu 2');
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    await actor.click(button('Xóa câu 2'));
+    await actor.click(button('Thêm câu hỏi'));
+    await actor.type(screen.getByRole('textbox', { name: 'Câu hỏi' }), 'Chọn nghĩa');
+    await actor.type(screen.getByRole('textbox', { name: 'Câu 2: lựa chọn 1' }), 'China');
+    await actor.type(screen.getByRole('textbox', { name: 'Câu 2: lựa chọn 2' }), 'china');
+    await actor.click(screen.getByRole('radio', { name: 'Câu 2: lựa chọn 1 là đáp án đúng' }));
+    await actor.click(button('Lưu quiz'));
 
-    expect(await dialog.findByText('Câu 2: Cần đúng một đáp án.')).toBeInTheDocument();
-    await actor.click(dialog.getByRole('button', { name: 'Lưu quiz' }));
-    expect(await dialog.findByText('Quiz vừa được sửa ở nơi khác.')).toBeInTheDocument();
-    expect(dialog.getAllByRole('textbox', { name: 'Câu hỏi' }).map((box) => (box as HTMLTextAreaElement).value)).toEqual([
-      'Gõ pinyin của 你',
-      'Chọn nghĩa',
-    ]);
-    await actor.click(dialog.getByRole('button', { name: 'Lưu quiz' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('Đã lưu quiz.')).toBeInTheDocument();
+    expect(await screen.findByText('Câu 2: Cần đúng một đáp án.')).toBeInTheDocument();
+    await actor.click(button('Lưu quiz'));
+    expect(await screen.findByText('Quiz vừa được sửa ở nơi khác.')).toBeInTheDocument();
+    expect(prompts()).toEqual(['Gõ pinyin của 你', 'Chọn nghĩa']);
+    await actor.click(button('Lưu quiz'));
+    expect(await screen.findByText('Đã lưu quiz.')).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe(`/manage/courses/c-1?lesson=${lessonId()}&tab=quiz`);
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
       version: 3,
       passPercent: 80,

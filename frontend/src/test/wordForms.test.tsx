@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mở cửa sổ từ vựng từ tab Từ vựng của bài
 // 2026-12-26: thử đủ thứ tự trả lời của hai lần kiểm tra /me quanh một lần lưu
 // 2026-12-26: tạo file, chọn dạng chữ trong hồ sơ và cách hiện ở thẻ ôn, bảng từ, trình soạn
 
@@ -235,7 +236,7 @@ describe('The choice in the profile', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('chưa chắc thao tác đã được lưu');
     expect(await choice('Giản thể')).toBeChecked();
-    expect(screen.getByTitle('Đăng xuất')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Đăng xuất')[0]).toBeInTheDocument();
   });
 
   it('sends quick changes one after the other, and the last one stays', async () => {
@@ -345,14 +346,17 @@ describe('The word editor', () => {
       chapters: [{ id: 'ch-1', courseId: 'c-1', title: 'Chương 1', orderIndex: 1, lessons: [{ id: 'l-1', chapterId: 'ch-1', title: 'Bài 1', orderIndex: 1, isCompleted: false }] }],
     };
     // The author's own choice must not hide a column from them.
-    const { actor } = openApp('/manage', createUser({ zh: 'Text' }), {
+    const { actor } = openApp('/manage/courses/c-1?lesson=l-1&tab=words', createUser({ zh: 'Text' }), {
       'GET /api/languages': [language],
       'GET /api/manage/courses': [course],
       'GET /api/manage/courses/c-1': course,
+      'GET /api/lessons/l-1': {
+        id: 'l-1', chapterId: 'ch-1', courseId: 'c-1', courseSlug: 'khoa', courseTitle: 'Khóa chữ', chapterTitle: 'Chương 1', title: 'Bài 1',
+        contentMarkdown: '', orderIndex: 1, language, words: [], isCompleted: false, quiz: null,
+      },
       'GET /api/manage/lessons/l-1/words': { version: 1, words: [{ id: 'w-1', ...words[0] }] },
     });
-    await actor.click(await screen.findByRole('heading', { name: 'Khóa chữ' }));
-    await actor.click(await screen.findByRole('button', { name: 'Từ vựng của bài Bài 1' }));
+    await actor.click(await screen.findByRole('button', { name: 'Sửa từ vựng' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Từ vựng: Bài 1' }));
     fireEvent.change(await dialog.findByLabelText(/Hoặc dán từ Excel/), { target: { value: '好\thǎo\ttốt\t\t號' } });
     const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((cell) => cell.textContent);

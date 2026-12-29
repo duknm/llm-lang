@@ -1,4 +1,7 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: Modal nhiều khung có kiểu cao vừa nội dung (fitsContent), mép trên đứng yên
+// 2026-12-29: Modal có nút ở đầu cửa sổ (actions), kiểu nhiều khung tự cuộn (hasPanes) và nơi trả focus khi đóng (getReturnFocus)
+// 2026-12-29: lớp nền của Modal luôn phủ kín, dù trang cha có space-y
 // 2026-12-28: Modal có kiểu trượt từ dưới lên (isSheet); bẫy focus bỏ qua phần đang gập
 // 2026-12-25: tách buttonClass để link trông như nút; ClipboardButton đổi được chữ
 // 2026-12-24: màu theo vai trò; viền focus dùng quy tắc chung trong index.css; thanh tiến độ một màu
@@ -197,6 +200,10 @@ export function Modal({
   maxWidth = 'max-w-3xl',
   isBusy = false,
   isSheet = false,
+  hasPanes = false,
+  fitsContent = false,
+  actions,
+  getReturnFocus,
 }: {
   open: boolean;
   onClose: () => void;
@@ -207,7 +214,19 @@ export function Modal({
   isBusy?: boolean;
   /** Slides up from the bottom of the screen, for something to pick on a phone. A click outside closes it. */
   isSheet?: boolean;
+  /** Always as high as it may be, and the whole screen below `lg`. The children fill it and scroll on their own. */
+  hasPanes?: boolean;
+  /** With `hasPanes`, from `lg` on: only as high as what is in it. Its top stays where it is without this. */
+  fitsContent?: boolean;
+  /** Between the title and the close button. */
+  actions?: React.ReactNode;
+  /** Where the focus goes when it closes. Without it, back to what opened the dialog. */
+  getReturnFocus?: () => HTMLElement | null | undefined;
 }) {
+  const returnFocus = React.useRef(getReturnFocus);
+  React.useEffect(() => {
+    returnFocus.current = getReturnFocus;
+  });
   const titleId = React.useId();
   const panelRef = React.useRef<HTMLDivElement>(null);
 
@@ -216,7 +235,8 @@ export function Modal({
     const opener = document.activeElement;
     panelRef.current?.focus();
     return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      const next = returnFocus.current?.() ?? opener;
+      if (next instanceof HTMLElement && next.isConnected) next.focus();
     };
   }, [open]);
 
@@ -265,8 +285,11 @@ export function Modal({
         if (isSheet && event.target === event.currentTarget) onClose();
       }}
       className={cn(
-        'fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
-        isSheet && 'items-end p-0 pt-12'
+        // A `space-y-*` on the parent must not push it down.
+        '!m-0 fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
+        isSheet && 'items-end p-0 pt-12',
+        // From the top and not centered, so that what is in its header stays in place when the height changes.
+        hasPanes && 'p-0 lg:items-start lg:p-4 lg:pt-[max(1rem,5vh)]'
       )}
     >
       <div
@@ -277,31 +300,47 @@ export function Modal({
         aria-labelledby={titleId}
         className={cn(
           'w-full rounded-2xl border border-line bg-surface shadow-2xl max-h-[min(90vh,100%)] flex flex-col',
-          maxWidth,
-          isSheet && 'max-h-full rounded-b-none pb-[env(safe-area-inset-bottom)] motion-safe:animate-sheet'
+          isSheet && 'max-h-full rounded-b-none pb-[env(safe-area-inset-bottom)] motion-safe:animate-sheet',
+          hasPanes &&
+            'h-full max-h-full max-w-none rounded-none border-0 pb-[env(safe-area-inset-bottom)] lg:h-[min(90vh,100%)] lg:rounded-2xl lg:border lg:pb-0',
+          fitsContent && 'lg:h-auto lg:max-h-[min(90vh,100%)] lg:min-h-[16rem]',
+          maxWidth
         )}
       >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line">
+        <div
+          className={cn(
+            'flex items-center justify-between gap-3 px-5 py-4 border-b border-line',
+            actions && 'flex-wrap gap-y-1 px-4 py-2'
+          )}
+        >
           <h3 id={titleId} className="min-w-0 break-words text-base font-semibold text-ink">{title}</h3>
           {isBusy && (
             <p role="status" className="ml-auto text-sm text-ink-soft">
               Đang lưu, vui lòng đợi
             </p>
           )}
+          {actions}
           <button
             onClick={onClose}
             disabled={isBusy}
             aria-label="Đóng hộp thoại"
             className={cn(
               'shrink-0 p-1.5 rounded-lg text-ink-muted hover:bg-raised disabled:opacity-50 disabled:pointer-events-none',
-              isSheet && '-my-2 p-3.5'
+              isSheet && '-my-2 p-3.5',
+              actions && 'p-3.5 lg:p-2.5'
             )}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className={cn('scroll-box scroll-p-2 rounded-b-2xl p-5 overflow-y-auto', isSheet && 'overscroll-contain rounded-b-none p-3')}>
-          <fieldset disabled={isBusy} className="min-w-0">
+        <div
+          className={cn(
+            'scroll-box scroll-p-2 rounded-b-2xl p-5 overflow-y-auto',
+            isSheet && 'overscroll-contain rounded-b-none p-3',
+            hasPanes && 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
+          )}
+        >
+          <fieldset disabled={isBusy} className={cn('min-w-0', hasPanes && 'flex min-h-0 flex-1 flex-col')}>
             {children}
           </fieldset>
         </div>

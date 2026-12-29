@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: Học tiếp và Ôn tập cạnh nhau từ md, cao bằng nhau, dùng hết chiều ngang; khóa khác mỗi khóa một dòng
 // 2026-12-28: tạo file, trang chủ khi đã đăng nhập: Học tiếp, Ôn tập hôm nay, khóa khác
 
 import { Link } from 'react-router-dom';
@@ -6,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, KeyRound, Layers, PlayCircle } from 'lucide-react';
 import { apiClient, isEndpointUnavailableError } from '@/api/client';
 import { Cat } from '@/components/Cat';
+import { CourseRows } from '@/components/CourseRows';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
@@ -36,7 +38,7 @@ function ContinueCard({ course }: { course: CourseSummary }) {
   const { completedLessons, lessonCount, progressPercent } = detail ?? course;
 
   return (
-    <Card className="flex items-center gap-6 bg-accent-soft p-5 sm:p-6">
+    <Card className="flex flex-1 items-center gap-6 bg-accent-soft p-5 sm:p-6 xl:p-8">
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
           <h2 className="min-w-0 break-words font-semibold">{course.title}</h2>
@@ -44,7 +46,7 @@ function ContinueCard({ course }: { course: CourseSummary }) {
         </div>
         {lesson && (
           <div>
-            <p className="break-words text-xl font-bold text-ink">{lesson.title}</p>
+            <p className="break-words text-xl font-bold text-ink xl:text-2xl">{lesson.title}</p>
             <p className="mt-1 break-words text-sm text-ink-soft">
               {chapter?.title} · Bài {position}/{lessonCount}
             </p>
@@ -69,7 +71,8 @@ function ContinueCard({ course }: { course: CourseSummary }) {
           {lesson ? 'Học tiếp' : 'Mở khóa học'}
         </Link>
       </div>
-      <Cat className="hidden h-36 w-36 shrink-0 sm:block" />
+      {/* Between `md` and `xl` the reviews stand next to it, and the text needs the room. */}
+      <Cat className="hidden h-36 w-36 shrink-0 sm:block md:hidden xl:block" />
     </Card>
   );
 }
@@ -79,7 +82,7 @@ function ChooseCourseCard({ courses }: { courses: CourseSummary[] }) {
   const enrolled = courses.filter((course) => course.isEnrolled);
   const isAllDone = enrolled.length > 0 && enrolled.every(isFinished);
   return (
-    <Card className="flex flex-col items-center gap-3 p-6 text-center">
+    <Card className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <Cat pose={isAllDone ? 'happy' : 'normal'} />
       <h2 className="text-lg font-bold text-ink">
         {isAllDone
@@ -152,11 +155,11 @@ export function LearnerHome({ user }: { user: User }) {
   const others = courses?.filter((course) => course.isEnrolled && course.id !== current?.id) ?? [];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="w-full max-w-[95rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <h1 className="break-words text-2xl font-bold text-ink">Chào {user.displayName}</h1>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="min-w-0 space-y-4 lg:col-span-2">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
           <QueryStatus query={query} loading="Đang tải danh sách khóa học..." fallback="Không tải được danh sách khóa học." />
           {courses && (current ? <ContinueCard key={current.id} course={current} /> : <ChooseCourseCard courses={courses} />)}
         </div>
@@ -168,30 +171,7 @@ export function LearnerHome({ user }: { user: User }) {
           <h2 id="other-courses-heading" className="text-lg font-bold text-ink">
             Khóa khác của bạn
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {others.map((course) => (
-              <li key={course.id}>
-                <Link
-                  to={`/courses/${course.slug}`}
-                  className="flex h-full flex-col justify-between gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm transition-colors hover:border-accent-text"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className="min-w-0 break-words font-semibold text-ink">{course.title}</h3>
-                    <PrivateBadge course={course} />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="flex justify-between text-xs text-ink-muted">
-                      <span>
-                        {isFinished(course) ? 'Đã học xong' : `Đã học ${course.completedLessons}/${course.lessonCount} bài`}
-                      </span>
-                      <span className="font-semibold">{course.progressPercent}%</span>
-                    </p>
-                    <ProgressBar value={course.progressPercent} />
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <CourseRows courses={others} heading="h3" />
         </section>
       )}
 

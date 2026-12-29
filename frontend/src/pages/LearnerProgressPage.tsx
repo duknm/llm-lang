@@ -1,29 +1,35 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: danh sách lớp bên trái, người trước / sau, bản đồ bài học, còn yếu gom theo bài; xem lần làm là cả trang thay cho cửa sổ, mở được bằng ?lesson=
+// 2026-12-29: nằm trong khung chung của khóa; link về tab Học viên
 // 2026-12-28: mở hay đóng một lần làm thì trang giữ nguyên chỗ đang cuộn
 // 2026-12-24: màu theo vai trò, mèo ở danh sách trống
 // 2026-12-24: 403 và 404 thì không giữ dữ liệu cũ
 // 2026-12-23: đóng lần làm mở từ trong trang thì lùi lại, để Back một lần là về trang lớp; chữ dài không tràn ngang
 // 2026-12-23: tạo file
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CircleAlert } from 'lucide-react';
 import { apiClient } from '@/api/client';
-import { AttemptDetail } from '@/components/AttemptDetail';
 import { EmptyCard } from '@/components/EmptyCard';
+import { LearnerAttemptView, useLearnerAttempt } from '@/components/manage/LearnerAttemptView';
+import { LearnerNavList, LearnerSteps } from '@/components/manage/LearnerNav';
+import { LessonMap } from '@/components/manage/LessonMap';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
+import { SplitView } from '@/components/SplitView';
 import { WeakItemText } from '@/components/WeakItemText';
-import { Card, Modal, ProgressBar } from '@/components/ui/primitives';
-import { formatDateTime } from '@/lib/utils';
-import type { LearnerAttempt, LearnerLesson, LearnerProgress } from '@/types/api';
+import { ProgressBar, buttonClass } from '@/components/ui/primitives';
+import { learnerSearch, sortLearners, toLearnerSort } from '@/lib/learners';
+import { cn, formatDateTime } from '@/lib/utils';
+import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
+import type { ChapterWithLessons, LearnerAttempt, LearnerProgress, WeakItem } from '@/types/api';
 
-const linkClass =
-  'inline-block max-w-full break-words py-1 font-medium text-accent-text underline-offset-2 hover:underline rounded';
+const backClass = buttonClass('ghost', 'md', '-ml-3 h-11 px-3 md:h-9');
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="space-y-3">
+    <section aria-labelledby={id} className="min-w-0 space-y-3">
       <h2 id={id} className="text-lg font-bold text-ink">
         {title}
       </h2>
@@ -32,111 +38,130 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-/** Opens the attempt through the address, so a reload shows it again. */
-const attemptLink = (attemptId: string) => ({
-  to: { search: `?attempt=${encodeURIComponent(attemptId)}` },
+/** Props of a link that opens an attempt. `place` tells apart two links to the same one, to come back to the right one. */
+type AttemptLink = (attemptId: string, place: string) => ReturnType<typeof attemptLink>;
+const attemptLink = (sort: string, attemptId: string, place: string, onOpen: (place: string) => void) => ({
+  to: { search: learnerSearch(sort, { attempt: attemptId }) },
   // Tells that the previous history entry is this page without the attempt.
   state: { openedFromPage: true },
-  preventScrollReset: true,
+  'data-place': `${place}:${attemptId}`,
+  onClick: () => onOpen(`${place}:${attemptId}`),
 });
 
-function LessonRow({ lesson }: { lesson: LearnerLesson }) {
-  const Icon = lesson.isCompleted ? CheckCircle2 : Circle;
+function AttemptRow({ attempt, linkTo }: { attempt: LearnerAttempt; linkTo: AttemptLink }) {
+  const Icon = attempt.passed ? CheckCircle2 : CircleAlert;
   return (
-    <li className="p-4 space-y-1 text-sm">
-      <p className="text-xs text-ink-muted break-words">{lesson.chapterTitle}</p>
-      <div className="flex items-start gap-2">
-        <Icon
-          aria-hidden="true"
-          className={`mt-0.5 w-4 h-4 shrink-0 ${lesson.isCompleted ? 'text-success' : 'text-ink-muted'}`}
-        />
-        <p className="min-w-0 break-words font-medium text-ink">
-          {lesson.title}{' '}
-          <span className="font-normal text-ink-muted">
-            ({lesson.isCompleted ? 'đã xong' : 'chưa xong'})
+    <li>
+      <Link
+        {...linkTo(attempt.id, 'list')}
+        className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 rounded-lg px-2 py-2 text-sm hover:bg-raised focus-visible:-outline-offset-2"
+      >
+        <span className="min-w-0 flex-1 basis-48">
+          <span className="block break-words font-medium text-accent-text">{attempt.lessonTitle}</span>{' '}
+          <span className="block text-xs text-ink-muted">
+            {formatDateTime(attempt.submittedAt)}
+            {attempt.isLatest && ' · Gần nhất của bài'}
           </span>
-        </p>
-      </div>
-      {!lesson.hasQuiz ? (
-        <p className="pl-6 text-ink-muted">Bài không có quiz</p>
-      ) : !lesson.latestAttemptId ? (
-        <p className="pl-6 text-ink-muted">Chưa làm quiz</p>
-      ) : (
-        <div className="pl-6 text-ink-soft">
-          <p>
-            {lesson.attemptCount} lần làm · Cao nhất {lesson.bestScorePercent}% · Gần nhất {lesson.latestScorePercent}%
-          </p>
-          <Link
-            {...attemptLink(lesson.latestAttemptId)}
-            aria-label={`Xem lần gần nhất của bài ${lesson.title}`}
-            className={linkClass}
-          >
-            Xem lần gần nhất{lesson.latestAttemptAt && ` (${formatDateTime(lesson.latestAttemptAt)})`}
-          </Link>
-        </div>
-      )}
+        </span>{' '}
+        <span className={cn('flex shrink-0 items-center gap-1.5 tabular-nums', attempt.passed ? 'text-success' : 'text-danger')}>
+          <Icon aria-hidden="true" className="h-4 w-4" />
+          Đúng {attempt.correctCount}/{attempt.totalCount} ({attempt.scorePercent}%) · {attempt.passed ? 'Đạt' : 'Chưa đạt'}
+        </span>
+      </Link>
     </li>
   );
 }
 
-function AttemptRow({ attempt }: { attempt: LearnerAttempt }) {
-  return (
-    <li className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
-      <div className="min-w-0">
-        <Link {...attemptLink(attempt.id)} className={linkClass}>
-          {attempt.lessonTitle}, {formatDateTime(attempt.submittedAt)}
-        </Link>
-        {attempt.isLatest && <span className="ml-2 text-xs text-ink-muted">Gần nhất của bài</span>}
-      </div>
-      <p className="shrink-0 text-ink-soft">
-        Đúng {attempt.correctCount}/{attempt.totalCount} ({attempt.scorePercent}%) · {attempt.passed ? 'Đạt' : 'Chưa đạt'}
-      </p>
-    </li>
+/** By lesson, in the order of the course. An item that is still wrong in two lessons is in both. */
+function weakByLesson(data: LearnerProgress) {
+  const groups = new Map<string, { title: string; items: WeakItem[] }>(
+    data.lessons.map((lesson) => [lesson.lessonId, { title: lesson.title, items: [] }])
   );
+  for (const item of data.weakWords) {
+    for (const { id, title } of item.lessons) {
+      if (!groups.has(id)) groups.set(id, { title, items: [] });
+      groups.get(id)!.items.push(item);
+    }
+  }
+  return [...groups].flatMap(([id, group]) => (group.items.length > 0 ? { id, ...group } : []));
 }
 
-function LearnerDetails({ data }: { data: LearnerProgress }) {
+function LearnerDetails({ data, chapters, linkTo }: {
+  data: LearnerProgress;
+  chapters: ChapterWithLessons[];
+  linkTo: AttemptLink;
+}) {
   const { learner } = data;
   return (
-    <>
-      <div className="space-y-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink break-words">{learner.displayName}</h1>
-          <p className="text-sm text-ink-muted break-all">{learner.email}</p>
-          <p className="text-ink-soft break-words">{data.courseTitle}</p>
-        </div>
-        <Card className="p-4 space-y-2 text-sm text-ink-soft">
-          <p>
-            Đã xong {learner.completedLessons}/{learner.totalLessons} bài ({learner.progressPercent}%)
-          </p>
-          <ProgressBar value={learner.progressPercent} />
-          <p>{learner.lastActivityAt ? `Học gần nhất: ${formatDateTime(learner.lastActivityAt)}` : 'Chưa học'}</p>
-          <p>Ghi danh: {formatDateTime(learner.enrolledAt)}</p>
-        </Card>
+    <div className="space-y-8">
+      <div className="max-w-xl space-y-2 text-sm text-ink-soft">
+        <p>
+          Đã xong {learner.completedLessons}/{learner.totalLessons} bài ({learner.progressPercent}%)
+        </p>
+        <ProgressBar value={learner.progressPercent} />
+        <p>
+          {learner.lastActivityAt ? `Học gần nhất: ${formatDateTime(learner.lastActivityAt)}` : 'Chưa học'} · Ghi danh:{' '}
+          {formatDateTime(learner.enrolledAt)}
+        </p>
+      </div>
+
+      <div className="grid gap-8 xl:grid-cols-2">
+        <Section id="attempts-heading" title="Bài đã làm">
+          {data.recentAttempts.length === 0 ? (
+            <EmptyCard pose="sleepy">Chưa làm quiz nào.</EmptyCard>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {data.recentAttempts.map((attempt) => (
+                <AttemptRow key={attempt.id} attempt={attempt} linkTo={linkTo} />
+              ))}
+            </ul>
+          )}
+          {data.attemptTotal > data.recentAttempts.length && (
+            <p className="text-sm text-ink-muted">
+              Đang hiện {data.recentAttempts.length} lần gần nhất trong tổng {data.attemptTotal} lần.
+            </p>
+          )}
+        </Section>
+
+        <Section id="lessons-heading" title="Bản đồ bài học">
+          {data.lessons.length === 0 ? (
+            <EmptyCard>Khóa học chưa có bài nào.</EmptyCard>
+          ) : (
+            <LessonMap chapters={chapters} lessons={data.lessons} linkTo={(_, attemptId) => linkTo(attemptId, 'map')} />
+          )}
+        </Section>
       </div>
 
       <Section id="weak-heading" title={`Còn yếu (${data.weakTotal})`}>
         <p className="text-sm text-ink-muted">
-          Còn sai ở lần làm gần nhất của mỗi quiz. Số lần sai tính cả các lần làm trước.
+          Còn sai ở lần làm gần nhất của mỗi quiz. Số lần sai tính cả các lần làm trước. Mục còn sai ở nhiều bài thì hiện ở
+          từng bài.
         </p>
         {data.weakWords.length === 0 ? (
           <EmptyCard pose={data.attemptTotal === 0 ? undefined : 'happy'}>
             {data.attemptTotal === 0 ? 'Chưa làm quiz nào.' : 'Không còn yếu từ nào.'}
           </EmptyCard>
         ) : (
-          <Card>
-            <ul className="divide-y divide-line">
-              {data.weakWords.map((item) => (
-                <li
-                  key={`${item.isQuestion}:${item.text}`}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-sm"
-                >
-                  <WeakItemText item={item} language={data.language} />
-                  <p className="shrink-0 text-ink-soft">Đã sai {item.wrongCount} lần</p>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <div className="grid items-start gap-x-8 gap-y-6 xl:grid-cols-2">
+            {weakByLesson(data).map(({ id, title, items }) => (
+              <section key={id} aria-label={title} className="min-w-0">
+                <h3 className="break-words border-b border-line pb-1.5 text-sm font-semibold text-ink">
+                  {title} <span className="font-normal text-ink-muted">({items.length})</span>
+                </h3>
+                <ul className="divide-y divide-line">
+                  {items.map((item) => (
+                    <li
+                      key={`${item.isQuestion}:${item.text}`}
+                      className="flex flex-col justify-between gap-1 py-2 text-sm sm:flex-row sm:items-center sm:gap-3"
+                    >
+                      <WeakItemText item={item} language={data.language} hasLessons={false} />
+                      <p className="shrink-0 text-ink-soft">Đã sai {item.wrongCount} lần</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
         {data.weakTotal > data.weakWords.length && (
           <p className="text-sm text-ink-muted">
@@ -144,97 +169,158 @@ function LearnerDetails({ data }: { data: LearnerProgress }) {
           </p>
         )}
       </Section>
-
-      <Section id="lessons-heading" title="Các bài học">
-        {data.lessons.length === 0 ? (
-          <EmptyCard>Khóa học chưa có bài nào.</EmptyCard>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-line">
-              {data.lessons.map((lesson) => (
-                <LessonRow key={lesson.lessonId} lesson={lesson} />
-              ))}
-            </ul>
-          </Card>
-        )}
-      </Section>
-
-      <Section id="attempts-heading" title="Các lần làm gần đây">
-        {data.recentAttempts.length === 0 ? (
-          <EmptyCard pose="sleepy">Chưa làm quiz nào.</EmptyCard>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-line">
-              {data.recentAttempts.map((attempt) => (
-                <AttemptRow key={attempt.id} attempt={attempt} />
-              ))}
-            </ul>
-          </Card>
-        )}
-        {data.attemptTotal > data.recentAttempts.length && (
-          <p className="text-sm text-ink-muted">
-            Đang hiện {data.recentAttempts.length} lần gần nhất trong tổng {data.attemptTotal} lần.
-          </p>
-        )}
-      </Section>
-    </>
+    </div>
   );
 }
 
-/** One learner of a class. `?attempt=` opens one of their attempts. */
+/**
+ * One learner of a class. `?attempt=` shows one of their attempts instead, and `?lesson=` the latest one at that lesson,
+ * which is how to go through a class lesson by lesson. `?sort=` is the order of the class.
+ */
 export function LearnerProgressPage() {
   const params = useParams();
-  const courseId = params.courseId!;
   const userId = params.userId!;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const attemptId = searchParams.get('attempt');
+  const { course } = useManagedCourse();
+  const courseId = course.id;
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const isGoingBack = useRef(false);
-  useEffect(() => {
-    isGoingBack.current = false;
-  }, [location]);
+  const sort = toLearnerSort(searchParams.get('sort'));
+
+  const classQuery = useQuery({
+    queryKey: ['manage-course-learners', courseId],
+    queryFn: () => apiClient.getCourseLearners(courseId),
+  });
+  const classData = shownData(classQuery);
+  const learners = classData && sortLearners(classData.learners, sort);
   const query = useQuery({
     queryKey: ['manage-learner-progress', courseId, userId],
     queryFn: () => apiClient.getLearnerProgress(courseId, userId),
   });
-
   const data = shownData(query);
+  const learner = data?.learner ?? learners?.find((l) => l.userId === userId);
 
+  const wantedAttempt = searchParams.get('attempt');
+  const wantedLesson = wantedAttempt ? null : searchParams.get('lesson');
+  const isAttempt = Boolean(wantedAttempt || wantedLesson);
+  // Not from `recentAttempts`: those are only the last 20.
+  const latest = data?.lessons.find((lesson) => lesson.lessonId === wantedLesson);
+  const attemptId = wantedAttempt ?? latest?.latestAttemptId ?? null;
+  const attemptQuery = useLearnerAttempt(courseId, userId, attemptId);
+  const attempt = shownData(attemptQuery)?.attempt;
+  const lessonId = wantedLesson ?? attempt?.lessonId;
+
+  const linkOf = (id: string, extra?: Record<string, string>) =>
+    `/manage/courses/${courseId}/learners/${id}${learnerSearch(sort, extra)}`;
+
+  const isGoingBack = useRef(false);
+  useEffect(() => {
+    isGoingBack.current = false;
+  }, [location]);
   // Closing leaves no trace in the history, so one Back is enough to return to the class.
-  const closeAttempt = () => {
-    if (!location.state?.openedFromPage) {
-      setSearchParams({}, { replace: true, preventScrollReset: true });
-      return;
-    }
-    // Going back takes a moment: a second Escape or click must not go back twice.
+  const closeAttempt = (event: MouseEvent) => {
+    if (!location.state?.openedFromPage || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    // Going back takes a moment: a second click must not go back twice.
     if (isGoingBack.current) return;
     isGoingBack.current = true;
     navigate(-1);
   };
 
-  return (
-    <>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-        <Link
-          to={`/manage/courses/${courseId}/progress`}
-          className="inline-flex items-center gap-1.5 py-1 text-sm text-ink-soft hover:underline rounded"
-        >
-          <ArrowLeft className="w-4 h-4" /> Tiến độ lớp
-        </Link>
-        <QueryStatus
-          query={query}
-          loading="Đang tải tiến độ của người học..."
-          fallback="Không tải được tiến độ của người học."
-          notFound="Không tìm thấy người học này trong khóa học."
-        />
-        {data && <LearnerDetails data={data} />}
-      </div>
+  /** The link that opened the last attempt, to find the place again. */
+  const openedPlace = useRef<string | null>(null);
+  const isLoaded = Boolean(data);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const wasAttempt = useRef(isAttempt);
+  useEffect(() => {
+    if (wasAttempt.current === isAttempt) return;
+    if (isAttempt) headingRef.current?.focus();
+    // The page is there again, but its data may have to be loaded.
+    else if (!isLoaded) return;
+    else {
+      const link = [...document.querySelectorAll<HTMLElement>('[data-place]')].find(
+        (element) => element.dataset.place === openedPlace.current
+      );
+      (link ?? headingRef.current)?.focus();
+      openedPlace.current = null;
+    }
+    wasAttempt.current = isAttempt;
+  }, [isAttempt, isLoaded]);
 
-      {/* Outside the block above: its space-y margin would push the backdrop down. */}
-      <Modal open={Boolean(attemptId)} onClose={closeAttempt} title="Chi tiết lần làm">
-        {attemptId && <AttemptDetail courseId={courseId} userId={userId} attemptId={attemptId} />}
-      </Modal>
-    </>
+  const steps = (extra?: Record<string, string>) => (
+    <LearnerSteps learners={learners} userId={userId} onOpen={(id) => navigate(linkOf(id, extra), { replace: true })} />
+  );
+
+  if (isAttempt) {
+    return (
+      <div className="relative space-y-5 px-4 py-4 sm:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <Link to={linkOf(userId)} replace onClick={closeAttempt} className={backClass}>
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Về trang của người học
+          </Link>
+          {lessonId && steps({ lesson: lessonId })}
+        </div>
+        <div>
+          <h2 ref={headingRef} tabIndex={-1} className="break-words rounded text-xl font-bold text-ink">
+            {attempt?.lessonTitle ?? latest?.title ?? 'Bài làm'}
+          </h2>
+          <p className="break-words text-ink-soft">{learner?.displayName}</p>
+        </div>
+        {attemptId ? (
+          <LearnerAttemptView query={attemptQuery} />
+        ) : data ? (
+          <EmptyCard>
+            {latest ? `${data.learner.displayName} chưa làm bài này.` : 'Bài học này không còn trong khóa.'}
+          </EmptyCard>
+        ) : (
+          <QueryStatus
+            query={query}
+            loading="Đang tìm lần làm gần nhất..."
+            fallback="Không tải được tiến độ của người học."
+            notFound="Không tìm thấy người học này trong khóa học."
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <SplitView
+      from="lg"
+      listLabel="Danh sách lớp"
+      list={<LearnerNavList query={classQuery} learners={learners} userId={userId} linkOf={(id) => linkOf(id)} />}
+      contentLabel="Người học"
+      contentKey={userId}
+      isContentOpen
+      content={
+        <div className="space-y-6 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <Link to={`/manage/courses/${courseId}/learners${learnerSearch(sort)}`} className={backClass}>
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Học viên của khóa
+            </Link>
+            {steps()}
+          </div>
+          <div>
+            <h2 ref={headingRef} tabIndex={-1} className="break-words rounded text-2xl font-bold text-ink">
+              {learner?.displayName ?? 'Người học'}
+            </h2>
+            <p className="break-all text-sm text-ink-muted">{learner?.email}</p>
+          </div>
+          <QueryStatus
+            query={query}
+            loading="Đang tải tiến độ của người học..."
+            fallback="Không tải được tiến độ của người học."
+            notFound="Không tìm thấy người học này trong khóa học."
+          />
+          {data && (
+            <LearnerDetails
+              data={data}
+              chapters={course.chapters}
+              linkTo={(id, place) => attemptLink(sort, id, place, (opened) => (openedPlace.current = opened))}
+            />
+          )}
+        </div>
+      }
+    />
   );
 }

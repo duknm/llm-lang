@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: kết quả là lưới số câu, mở từng câu
 // 2026-12-28: theo màn làm quiz riêng: tới từng câu qua bảng câu hỏi, nộp trong bảng câu hỏi
 // 2026-12-28: thêm ca nháp đã bị tab khác nộp, StrictMode khi localStorage bị chặn, quiz đã bị xóa, nộp trước hạn
 // 2026-12-28: tạo file
@@ -675,9 +676,11 @@ describe('Timed quiz', () => {
     await screen.findByText(/Chưa đạt/);
     // The option as the API knows it, with its marks.
     expect(page.submitted()[0][0]).toBe('q-1=[u]a[/u]');
+    click('Câu 1, sai');
     expect(screen.getByText('this').tagName).toBe('STRONG');
-    expect(screen.getByText('[u]typed[/u]')).toBeInTheDocument();
     expect(screen.getAllByText('a').map((node) => node.tagName)).toEqual(['U']);
     expect(screen.getByText('Bạn chọn, đúng').closest('li')).toHaveTextContent('A. a');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sau' }));
+    expect(screen.getByText('[u]typed[/u]')).toBeInTheDocument();
   });
 });

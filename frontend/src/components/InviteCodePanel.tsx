@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nằm ở tab Cài đặt của khóa; nút và ô đủ cao để bấm trên điện thoại
 // 2026-12-25: tạo file, khung mã mời của khóa Riêng tư ở trang Quản lý
 
 import { useId } from 'react';
@@ -26,11 +27,11 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
           title={copyLabel}
           label={copyLabel}
           failedLabel="Không chép được, hãy chép tay từ ô bên dưới"
-          className="rounded py-1 text-left text-xs font-semibold text-accent-text hover:underline"
+          className="min-h-11 rounded py-1 text-left md:min-h-0 text-xs font-semibold text-accent-text hover:underline"
         />
       </div>
       {/* A field, so that it can be selected by hand when the browser blocks copying. */}
-      <Input id={id} readOnly value={value} className="font-mono" onFocus={(e) => e.target.select()} />
+      <Input id={id} readOnly value={value} className="h-11 font-mono md:h-9" onFocus={(e) => e.target.select()} />
     </div>
   );
 }
@@ -57,12 +58,13 @@ export function InviteCodePanel({ course }: { course: CourseSummary }) {
   return (
     <section aria-labelledby="invite-heading" className="space-y-3 rounded-xl border border-line bg-page p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="invite-heading" className="flex items-center gap-2 text-sm font-bold text-ink">
+        <h2 id="invite-heading" className="flex items-center gap-2 text-lg font-bold text-ink">
           <KeyRound className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" /> Mã mời
-        </h3>
+        </h2>
         <Button
           variant="outline"
           size="sm"
+          className="h-11 md:h-8"
           disabled={!code || change.isPending}
           onClick={() => {
             if (window.confirm('Đổi mã mời? Mã và link cũ hết dùng được ngay. Người đã vào khóa không bị ảnh hưởng.')) {

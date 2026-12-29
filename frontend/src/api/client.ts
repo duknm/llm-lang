@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm itemErrors: lỗi của từng mục kèm vị trí, để bấm tới đúng mục
+// 2026-12-29: kiểu trả về của createChapter và upsertLesson có id của mục mới, đúng như backend trả
 // 2026-12-28: thêm importChapters; itemErrorMessages hiểu đường dẫn nhiều cấp (withItemPlace)
 // 2026-12-28: itemErrorMessages phân biệt câu hỏi và bài đọc; saveQuiz trả 409 cho trang soạn bản cũ
 // 2026-12-26: thêm API lưu lựa chọn dạng chữ
@@ -132,6 +134,24 @@ export function itemErrorMessages(error: unknown, fallback: string, itemLabels: 
     );
   }
   return [getUserErrorMessage(error, fallback)];
+}
+
+export interface ItemError {
+  /** The list in the request, in lower case, and the position in it from 0. Null when it is not about one item. */
+  place: { list: string; index: number } | null;
+  message: string;
+}
+
+/** The errors of a request with the outermost item each one is about, to lead the user to it. */
+export function itemErrors(error: unknown, fallback: string): ItemError[] {
+  if (error instanceof ApiError && error.errors) {
+    return Object.entries(error.errors).flatMap(([path, messages]) => {
+      const [, list, index] = path.match(/(\w+)\[(\d+)\]/) ?? [];
+      const place = list ? { list: list.toLowerCase(), index: Number(index) } : null;
+      return messages.map((message) => ({ place, message }));
+    });
+  }
+  return [{ place: null, message: getUserErrorMessage(error, fallback) }];
 }
 
 /** Set only while the token could not be saved: localStorage is blocked or full. Gone when the page is reloaded. */
@@ -484,8 +504,8 @@ export const apiClient = {
     });
   },
 
-  createChapter(input: UpsertChapterInput): Promise<void> {
-    return requestJson<void>('/api/manage/chapters', {
+  createChapter(input: UpsertChapterInput): Promise<{ id: string }> {
+    return requestJson<{ id: string }>('/api/manage/chapters', {
       method: 'POST',
       body: JSON.stringify(input),
     });
@@ -515,9 +535,10 @@ export const apiClient = {
     });
   },
 
-  upsertLesson(lessonId: string | null, input: UpsertLessonInput): Promise<void> {
+  /** The id of a new lesson, nothing when one was updated. */
+  upsertLesson(lessonId: string | null, input: UpsertLessonInput): Promise<{ id: string } | undefined> {
     const path = lessonId ? `/api/manage/lessons/${encodeURIComponent(lessonId)}` : '/api/manage/lessons';
-    return requestJson<void>(path, {
+    return requestJson<{ id: string } | undefined>(path, {
       method: lessonId ? 'PUT' : 'POST',
       body: JSON.stringify(input),
     });

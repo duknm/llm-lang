@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bản nháp là bài học đang soạn ở đường dẫn mới của khu Quản lý; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-28: thêm ca đăng xuất từ khung báo lỗi ở /join vẫn giữ mã
 // 2026-12-28: khóa mẫu có isEnrolled, vì trang chủ của người đã đăng nhập chỉ hiện khóa của họ
 // 2026-12-24: tạo file, phiên đăng nhập khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
@@ -48,7 +49,7 @@ function openApp(path: string, me: () => unknown = owner) {
     'GET /api/courses': () => [course()],
     'GET /api/languages': [],
     'GET /api/manage/courses': () => [course()],
-    'GET /api/manage/courses/c-1': () => ({ ...course(), chapters: [] }),
+    'GET /api/manage/courses/c-1': () => ({ ...course(), chapters: [{ id: 'ch-1', title: 'Chương 1', orderIndex: 1, lessons: [] }] }),
   });
   window.history.pushState({}, '', path);
   render(<App />);
@@ -66,14 +67,16 @@ async function changeInOtherTab(token: string | null) {
   await storageEvent(TOKEN_STORAGE_KEY);
 }
 
-const DRAFT = /Tên chương mới/;
+const DRAFT = 'Đang soạn dở';
+/** Writes the title of a new lesson. */
 async function writeDraft() {
-  fireEvent.click(await screen.findByRole('heading', { name: 'Khóa của An' }));
-  fireEvent.change(await screen.findByPlaceholderText(DRAFT), { target: { value: 'Đang soạn dở' } });
+  expect(await screen.findByRole('heading', { name: 'Khóa của An' })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('link', { name: 'Thêm bài học' }));
+  fireEvent.change(await screen.findByLabelText('Tiêu đề bài học'), { target: { value: DRAFT } });
 }
 const expectDraft = () => {
-  expect(screen.getByPlaceholderText(DRAFT)).toHaveValue('Đang soạn dở');
-  expect(window.location.pathname).toBe('/manage');
+  expect(screen.getByLabelText('Tiêu đề bài học')).toHaveValue(DRAFT);
+  expect(window.location.pathname).toBe('/manage/courses/c-1');
 };
 
 // App keeps one query cache for the whole file: an hour later, what the test before loaded is loaded again.
@@ -106,13 +109,13 @@ describe('Another tab logs out', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(screen.queryByTitle('Đăng xuất')).not.toBeInTheDocument();
-    expect(screen.queryByText('Khóa của An')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Khóa của An' })).not.toBeInTheDocument();
   });
 
   it.each(['/', '/courses'])('replaces the data of that user on the public page %s', async (path) => {
     openApp(path);
     expect(await screen.findByText('Khóa của An')).toBeInTheDocument();
-    await screen.findByTitle('Đăng xuất');
+    await screen.findAllByTitle('Đăng xuất');
 
     await changeInOtherTab(null);
 
@@ -168,14 +171,14 @@ describe('Another tab logs in as someone else', () => {
     answerMeWith(waitForTest);
 
     await changeInOtherTab(BINH);
-    expect(screen.queryByPlaceholderText(DRAFT)).not.toBeInTheDocument();
-    expect(screen.queryByText('Khóa của An')).not.toBeInTheDocument();
-    expect(window.location.pathname).toBe('/manage');
+    expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Khóa của An' })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe('/manage/courses/c-1');
 
     await act(async () => answerMe[0](binh));
-    expect(await screen.findByText('Khóa của Bình')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
     expect(screen.getByText('Bình')).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText(DRAFT)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument();
   });
 
   it('closes it after the check when the token does not say whose it is', async () => {
@@ -184,9 +187,9 @@ describe('Another tab logs in as someone else', () => {
 
     await changeInOtherTab('opaque-binh');
 
-    expect(await screen.findByText('Khóa của Bình')).toBeInTheDocument();
-    expect(screen.queryByText('Khóa của An')).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText(DRAFT)).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Khóa của An' })).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(DRAFT)).not.toBeInTheDocument();
   });
 
   it('replaces what a guest sees', async () => {
@@ -196,8 +199,8 @@ describe('Another tab logs in as someone else', () => {
 
     await changeInOtherTab(BINH);
 
-    expect(await screen.findByText('Khóa của Bình')).toBeInTheDocument();
-    expect(screen.getByTitle('Đăng xuất')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
+    expect(screen.getAllByTitle('Đăng xuất')[0]).toBeInTheDocument();
     expect(screen.queryByText('Khóa của khách')).not.toBeInTheDocument();
   });
 });
@@ -213,8 +216,8 @@ describe('The token changes while it is being checked', () => {
 
     await act(async () => answerMe[0](oldAnswer()));
 
-    expect(await screen.findByText('Khóa của Bình')).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/manage');
+    expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/manage/courses/c-1');
     expect(meCount()).toBe(2);
   });
 
@@ -222,7 +225,7 @@ describe('The token changes while it is being checked', () => {
     const { answerMeWith, meCount } = openApp('/manage', waitForTest);
     answerMeWith(owner);
     await changeInOtherTab(BINH);
-    expect(await screen.findByText('Khóa của Bình')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
 
     await act(async () => answerMe[0](an));
 

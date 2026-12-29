@@ -1,4 +1,7 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca link về khóa học ở trang hồ sơ, phần giới thiệu khóa cuộn được bằng bàn phím
+// 2026-12-29: nhận ra trang khóa học qua số chương và tên bài, vì tên chương nay có ở cả hai khung
+// 2026-12-29: theo các đường dẫn mới của khu Quản lý (tab Nội dung, tab Cài đặt, bảng khóa học)
 // 2026-12-29: lỗi slug mất khi tên khóa điền lại slug
 // 2026-12-29: gõ slug tự do, làm sạch khi rời ô và khi lưu
 // 2026-12-28: nộp quiz ở trang làm quiz riêng
@@ -100,27 +103,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const openCourse = async () => fireEvent.click(await screen.findByRole('heading', { name: 'Khóa HSK' }));
+const COURSE = '/manage/courses/c-1';
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const dialog = (name: string) => within(screen.getByRole('dialog', { name }));
+/** Opens the "..." of the chapter or lesson on screen. */
+const openMenu = async () => fireEvent.click(await screen.findByRole('button', { name: /^Thao tác khác với/ }));
 
 describe('A failed reload in the background', () => {
-  const openStats = async () => fireEvent.click(await screen.findByRole('button', { name: 'Thống kê' }));
-  const pages: { name: string; path: string; route: string; text: string; open?: () => Promise<unknown> }[] = [
+  const pages: { name: string; path: string; route: string; text: string }[] = [
     { name: 'home page', path: '/', route: 'GET /api/courses', text: 'Khóa HSK' },
     { name: 'course list', path: '/courses', route: 'GET /api/courses', text: 'Khóa HSK' },
-    { name: 'course', path: '/courses/khoa', route: 'GET /api/courses/khoa', text: 'Chương 1' },
+    { name: 'course', path: '/courses/khoa', route: 'GET /api/courses/khoa', text: '1 chương · 1 bài học' },
     { name: 'profile', path: '/profile', route: 'GET /api/users/me/profile', text: 'Khóa HSK' },
     { name: 'word lists', path: '/review', route: 'GET /api/word-lists', text: 'HSK cấp 1' },
-    { name: 'managed courses', path: '/manage', route: 'GET /api/manage/courses', text: 'Khóa HSK' },
-    { name: 'managed course', path: '/manage', route: 'GET /api/manage/courses/c-1', text: 'Chương 1', open: openCourse },
-    { name: 'statistics', path: '/manage', route: 'GET /api/manage/stats', text: '42', open: openStats },
+    { name: 'managed courses', path: '/manage/courses', route: 'GET /api/manage/courses', text: 'Khóa HSK' },
+    { name: 'managed course', path: COURSE, route: 'GET /api/manage/courses/c-1', text: '1 bài học' },
+    { name: 'statistics', path: '/manage/courses', route: 'GET /api/manage/stats', text: '42' },
     { name: 'accounts', path: '/admin/users', route: 'GET /api/admin/users', text: 'admin@example.test' },
   ];
 
-  it.each(pages)('keeps the $name and offers to load it again', async ({ path, route, text, open }) => {
+  it.each(pages)('keeps the $name and offers to load it again', async ({ path, route, text }) => {
     const { routes, count } = openApp(path);
-    await open?.();
     expect(await screen.findByText(text)).toBeInTheDocument();
 
     const works = routes[route];
@@ -139,10 +142,9 @@ describe('A failed reload in the background', () => {
 
   it.each(pages.flatMap((page) => [403, 404].map((status) => ({ ...page, status }))))(
     'removes the $name after a $status',
-    async ({ path, route, text, open, status }) => {
+    async ({ path, route, text, status }) => {
       const { routes } = openApp(path);
-      await open?.();
-      expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(await screen.findByText(text)).toBeInTheDocument();
 
       routes[route] = problem(status, 'Không xem được nữa.');
       await comeBackLater();
@@ -154,10 +156,24 @@ describe('A failed reload in the background', () => {
   );
 });
 
+it('gives the way back from a profile that cannot be loaded one stop for the keyboard', async () => {
+  openApp('/profile', { 'GET /api/users/me/profile': problem(403, 'Không xem được.') });
+  const link = await screen.findByRole('link', { name: 'Về khóa học' });
+  expect(link).toHaveAttribute('href', '/courses');
+  expect(within(link).queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('lets the keyboard scroll a long description of a course', async () => {
+  openApp('/courses/khoa', { 'GET /api/courses/khoa': () => ({ ...detail(), description: 'Dài lắm' }) });
+  const about = await screen.findByRole('region', { name: 'Giới thiệu khóa học' });
+  expect(about).toHaveTextContent('Dài lắm');
+  expect(about).toHaveAttribute('tabindex', '0');
+});
+
 describe('The first load', () => {
   // Addresses no other test uses, so that nothing is cached for them.
   it.each([
-    ['course', '/courses/lan-dau', 'GET /api/courses/lan-dau', 'Không mở được khóa học', 'Chương 1'],
+    ['course', '/courses/lan-dau', 'GET /api/courses/lan-dau', 'Không mở được khóa học', 'Bài 1'],
     ['lesson', '/lessons/lan-dau', 'GET /api/lessons/lan-dau', 'Không thể mở bài học', 'Nội dung bài'],
   ])('can be repeated when a %s fails', async (_, path, route, title, text) => {
     const { routes } = openApp(path, { [route]: failure });
@@ -180,7 +196,7 @@ describe('The first load', () => {
     openApp('/courses/ngoai-tuyen', { 'GET /api/courses/ngoai-tuyen': () => detail() });
     expect(await screen.findByText('Đang tải thông tin khóa học...')).toBeInTheDocument();
     act(() => onlineManager.setOnline(true));
-    expect(await screen.findByText('Chương 1')).toBeInTheDocument();
+    expect(await screen.findByText('Bài 1')).toBeInTheDocument();
   });
 });
 
@@ -205,16 +221,15 @@ describe('Offline', () => {
   });
 
   it('saving a lesson fails at once and keeps the draft', async () => {
-    const { routes } = openApp('/manage', { 'PUT /api/manage/lessons/l-1': noNetwork });
-    await openCourse();
-    fireEvent.click(within((await screen.findByText('Bài 1')).closest('.px-4') as HTMLElement).getByRole('button', { name: 'Sửa' }));
+    const { routes } = openApp(`${COURSE}?lesson=l-1`, { 'PUT /api/manage/lessons/l-1': noNetwork });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa bài giảng' }));
     const title = await screen.findByLabelText('Tiêu đề bài học');
     fireEvent.change(title, { target: { value: 'Bài 1 sửa' } });
     onlineManager.setOnline(false);
 
     fireEvent.click(button('Lưu bài học'));
 
-    expect(await dialog('Biên tập bài học Markdown').findByRole('alert')).toHaveTextContent(UNSURE);
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNSURE);
     expect(title).toHaveValue('Bài 1 sửa');
     expect(title).toBeEnabled();
     // Saving the same lesson twice changes nothing more, so this can be pressed again at once.
@@ -227,50 +242,49 @@ describe('Offline', () => {
   });
 });
 
-describe('Dialogs of the manage page', () => {
+describe('Forms of the management area', () => {
   const editCourse = async () => {
-    await screen.findByRole('heading', { name: 'Khóa HSK' });
-    fireEvent.click(button('Sửa'));
-    return { name: 'Chỉnh sửa khóa học', save: 'Lưu khóa học', route: 'PUT /api/manage/courses/c-1' };
+    openApp(`${COURSE}/settings`);
+    return within(await screen.findByRole('region', { name: 'Thông tin khóa học' }));
   };
   const editChapter = async () => {
-    await openCourse();
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa chương Chương 1' }));
-    return { name: 'Chỉnh sửa chương', save: 'Lưu chương', route: 'PUT /api/manage/chapters/ch-1' };
+    openApp(COURSE);
+    await openMenu();
+    fireEvent.click(button('Sửa chương'));
+    return dialog('Chỉnh sửa chương');
   };
   const addLesson = async () => {
-    await openCourse();
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm bài học' }));
-    return { name: 'Thêm bài học mới', save: 'Lưu bài học', route: 'POST /api/manage/lessons' };
+    openApp(COURSE);
+    fireEvent.click(await screen.findByRole('link', { name: 'Thêm bài học' }));
+    return within(await screen.findByRole('form', { name: 'Thêm bài học' }));
   };
 
-  it.each([['course', editCourse], ['chapter', editChapter], ['lesson', addLesson]])(
-    'the one of a %s stays open and locked while saving, and keeps the draft after an error',
-    async (_, open) => {
-      const { routes } = openApp('/manage');
-      const { name, save, route } = await open();
-      let answer = (_: unknown) => {};
-      routes[route] = () => new Promise((resolve) => (answer = resolve));
-      const title = dialog(name).getAllByRole('textbox')[0];
-      fireEvent.change(title, { target: { value: 'Tên mới' } });
+  it.each([
+    ['course', editCourse, 'Lưu khóa học', 'PUT /api/manage/courses/c-1'],
+    ['chapter', editChapter, 'Lưu chương', 'PUT /api/manage/chapters/ch-1'],
+    ['lesson', addLesson, 'Lưu bài học', 'POST /api/manage/lessons'],
+  ])('the one of a %s stays open and locked while saving, and keeps the draft after an error', async (_, open, save, route) => {
+    const form = await open();
+    let answer = (_: unknown) => {};
+    fakeApi({ [route]: () => new Promise((resolve) => (answer = resolve)) });
+    const title = form.getAllByRole('textbox')[0];
+    fireEvent.change(title, { target: { value: 'Tên mới' } });
 
-      fireEvent.click(button(save));
-      expect(await dialog(name).findByText('Đang lưu, vui lòng đợi')).toBeInTheDocument();
-      expect(button('Đóng hộp thoại')).toBeDisabled();
-      expect(title).toBeDisabled();
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.getByRole('dialog', { name })).toBeInTheDocument();
+    fireEvent.click(button(save));
+    expect(await form.findByRole('button', { name: 'Đang lưu...' })).toBeDisabled();
+    expect(title).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(title).toBeInTheDocument();
 
-      await act(async () => answer(problem(400, 'Tên không hợp lệ.')()));
-      expect(await dialog(name).findByRole('alert')).toHaveTextContent('Tên không hợp lệ.');
-      expect(title).toBeEnabled();
-      expect(title).toHaveValue('Tên mới');
-      expect(button('Đóng hộp thoại')).toBeEnabled();
-    }
-  );
+    await act(async () => answer(problem(400, 'Tên không hợp lệ.')()));
+    expect(await form.findByRole('alert')).toHaveTextContent('Tên không hợp lệ.');
+    expect(title).toBeEnabled();
+    expect(title).toHaveValue('Tên mới');
+    expect(button(save)).toBeEnabled();
+  });
 
   it('offers to load the languages again', async () => {
-    const { routes } = openApp('/manage', { 'GET /api/languages': failure });
+    const { routes } = openApp('/manage/courses', { 'GET /api/languages': failure });
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }));
     const box = dialog('Tạo khóa học mới');
     const reload = await box.findByRole('button', { name: 'Tải lại' });
@@ -285,14 +299,13 @@ describe('Dialogs of the manage page', () => {
 
 describe('The slug of a course', () => {
   async function openForm(slug: string) {
-    // A title of its own: the list of the test before is still shown at first.
+    // A title of its own: the course of the test before is still shown at first.
     const edited = { ...course, slug, title: `Khóa ${slug}` };
-    const { calls } = openApp('/manage', {
-      'GET /api/manage/courses': () => [edited],
+    const { calls } = openApp(`${COURSE}/settings`, {
+      'GET /api/manage/courses/c-1': () => ({ ...edited, chapters: [] }),
       'PUT /api/manage/courses/c-1': () => edited,
     });
     await screen.findByRole('heading', { name: edited.title });
-    fireEvent.click(button('Sửa'));
     const field = screen.getByLabelText<HTMLInputElement>('Đường dẫn (Slug)');
     const slugs = () => calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { slug: string }).slug);
     return { field, slugs };
@@ -337,7 +350,7 @@ describe('The slug of a course', () => {
   });
 
   it('has no error left once the title fills it in again', async () => {
-    openApp('/manage', { 'GET /api/manage/courses': () => [] });
+    openApp('/manage/courses', { 'GET /api/manage/courses': () => [] });
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }));
     const field = screen.getByLabelText('Đường dẫn (Slug)');
     type(field, '--');
@@ -363,133 +376,132 @@ describe('A change on the manage page that got no answer', () => {
   }
 
   it('publishing: shows the real state before the button can be pressed again', async () => {
-    const { routes, count } = openApp('/manage');
-    await openCourse();
-    await screen.findByText('Chương 1');
-    const { finish } = loseAnswer(routes, 'POST /api/manage/courses/c-1/publish', 'GET /api/manage/courses', [{ ...course, status: 'Published' }]);
+    const { routes, count } = openApp(`${COURSE}/settings`);
+    await screen.findByRole('button', { name: 'Xuất bản ngay' });
+    const { finish } = loseAnswer(routes, 'POST /api/manage/courses/c-1/publish', 'GET /api/manage/courses/c-1', { ...detail(), status: 'Published' });
 
     fireEvent.click(button('Xuất bản ngay'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(UNSURE);
     expect(button('Xuất bản ngay')).toBeDisabled();
-    expect(button('Xóa khóa học Khóa HSK')).toBeDisabled();
+    expect(button('Xóa khóa học')).toBeDisabled();
     await finish();
     expect(await screen.findByRole('button', { name: 'Chuyển về Nháp' })).toBeEnabled();
     expect(count('POST /api/manage/courses/c-1/publish')).toBe(1);
   });
 
   it('publishing: stays locked while the reload fails too, until one works', async () => {
-    const { routes } = openApp('/manage');
+    const { routes } = openApp(`${COURSE}/settings`);
     await screen.findByRole('button', { name: 'Xuất bản ngay' });
-    const { finish } = loseAnswer(routes, 'POST /api/manage/courses/c-1/publish', 'GET /api/manage/courses', null);
+    const { finish } = loseAnswer(routes, 'POST /api/manage/courses/c-1/publish', 'GET /api/manage/courses/c-1', null);
     fireEvent.click(button('Xuất bản ngay'));
     await screen.findByRole('alert');
 
     await finish(failure());
     expect(await screen.findByText(STALE)).toBeInTheDocument();
     expect(button('Xuất bản ngay')).toBeDisabled();
+    // Another tab and back does not unlock it.
+    fireEvent.click(screen.getByRole('link', { name: 'Nội dung' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Cài đặt' }));
+    expect(await screen.findByRole('button', { name: 'Xuất bản ngay' })).toBeDisabled();
 
-    routes['GET /api/manage/courses'] = () => [course];
+    routes['GET /api/manage/courses/c-1'] = () => detail();
     fireEvent.click(button('Tải lại'));
     await waitFor(() => expect(button('Xuất bản ngay')).toBeEnabled());
   });
 
-  it.each(['Xóa khóa học Khóa HSK', 'Xóa chương Chương 1', 'Xóa bài học Bài 1'])(
-    '%s: says that review cards may be lost, and does nothing when refused',
-    async (name) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-      const { calls } = openApp('/manage');
-      await openCourse();
-      await screen.findByText('Chương 1');
+  it.each([
+    ['Xóa khóa học', '/settings'],
+    ['Xóa chương', ''],
+    ['Xóa bài học', '?lesson=l-1'],
+  ])('%s: says that review cards may be lost, and does nothing when refused', async (name, where) => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { calls } = openApp(COURSE + where);
+    if (where !== '/settings') await openMenu();
 
-      fireEvent.click(button(name));
+    fireEvent.click(await screen.findByRole('button', { name }));
 
-      expect(confirm.mock.calls[0][0]).toContain('Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.');
-      expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    }
-  );
+    expect(confirm.mock.calls[0][0]).toContain('Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.');
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  });
 
   it('deleting: says nothing about review cards when there is no lesson', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const empty = { ...course, lessonCount: 0 };
-    openApp('/manage', {
-      'GET /api/manage/courses': () => [empty],
-      'GET /api/manage/courses/c-1': () => ({ ...detail([]), lessonCount: 0 }),
-    });
-    await openCourse();
+    openApp(COURSE, { 'GET /api/manage/courses/c-1': () => ({ ...detail([]), lessonCount: 0 }) });
     await screen.findByText('Chưa có bài học nào trong chương này.');
-    await screen.findByText(/ 0 bài /);
+    await openMenu();
+    fireEvent.click(button('Xóa chương'));
+    fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa khóa học' }));
 
-    fireEvent.click(button('Xóa khóa học Khóa HSK'));
-    fireEvent.click(button('Xóa chương Chương 1'));
-
-    expect(confirm.mock.calls).toEqual([['Xóa khóa học "Khóa HSK"?'], ['Xóa "Chương 1"?']]);
+    expect(confirm.mock.calls).toEqual([['Xóa "Chương 1"?'], ['Xóa khóa học "Khóa HSK"?']]);
   });
 
   it('deleting: a course that is gone disappears', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const { routes } = openApp('/manage');
-    await openCourse();
-    await screen.findByText('Chương 1');
-    const { finish } = loseAnswer(routes, 'DELETE /api/manage/courses/c-1', 'GET /api/manage/courses', []);
-    routes['GET /api/manage/courses/c-1'] = problem(404, 'Không tìm thấy khóa học.');
+    const { routes } = openApp(`${COURSE}/settings`);
+    await screen.findByRole('button', { name: 'Xóa khóa học' });
+    const { finish } = loseAnswer(routes, 'DELETE /api/manage/courses/c-1', 'GET /api/manage/courses/c-1', null);
+    routes['GET /api/manage/courses'] = () => [];
 
-    fireEvent.click(button('Xóa khóa học Khóa HSK'));
+    fireEvent.click(button('Xóa khóa học'));
     await screen.findByText(new RegExp(UNSURE));
-    await finish();
+    await finish(problem(404, 'Không tìm thấy khóa học.')());
 
+    expect(await screen.findByRole('heading', { name: 'Không mở được khóa học' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xóa khóa học' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Tất cả khóa học' }));
     expect(await screen.findByText(/Chưa có khóa học nào/)).toBeInTheDocument();
-    expect(screen.queryByText('Chương 1')).not.toBeInTheDocument();
   });
 
   it.each([
-    ['Xóa chương Chương 1', 'DELETE /api/manage/chapters/ch-1'],
-    ['Xóa bài học Bài 1', 'DELETE /api/manage/lessons/l-1'],
-  ])('%s: waits for the reload', async (name, write) => {
+    ['Xóa chương', '', 'DELETE /api/manage/chapters/ch-1'],
+    ['Xóa bài học', '?lesson=l-1', 'DELETE /api/manage/lessons/l-1'],
+  ])('%s: waits for the reload', async (name, where, write) => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const { routes } = openApp('/manage');
-    await openCourse();
-    await screen.findByText('Chương 1');
+    const { routes } = openApp(COURSE + where);
+    await openMenu();
     const { finish } = loseAnswer(routes, write, 'GET /api/manage/courses/c-1', detail());
 
     fireEvent.click(button(name));
     expect(await screen.findByRole('alert')).toHaveTextContent(UNSURE);
+    await openMenu();
     expect(button(name)).toBeDisabled();
     await finish();
     await waitFor(() => expect(button(name)).toBeEnabled());
   });
 
-  it('adding a chapter: shows the new chapter before it can be added again', async () => {
-    const { routes, count } = openApp('/manage');
-    await openCourse();
+  it('adding a chapter: the dialog lists the chapters there are before it can be saved again', async () => {
+    const { routes, count } = openApp(COURSE);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm chương' }));
     const added = { id: 'ch-2', courseId: 'c-1', title: 'Chương 2', orderIndex: 2, lessons: [] };
     const { finish } = loseAnswer(routes, 'POST /api/manage/chapters', 'GET /api/manage/courses/c-1', detail(undefined, [added]));
-    const title = await screen.findByPlaceholderText(/Tên chương mới/);
+    const box = dialog('Thêm chương');
+    const title = box.getByLabelText('Tên chương');
     fireEvent.change(title, { target: { value: 'Chương 2' } });
 
-    fireEvent.click(button('Thêm chương'));
+    fireEvent.click(button('Lưu chương'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(UNSURE);
-    expect(button('Thêm chương')).toBeDisabled();
+    expect(await box.findByRole('alert')).toHaveTextContent(UNSURE);
+    expect(box.getByText(/Đang tải lại nội dung khóa học/)).toBeInTheDocument();
+    expect(button('Lưu chương')).toBeDisabled();
     fireEvent.submit(title.closest('form')!);
     await finish();
-    expect(await screen.findByText('Chương 2')).toBeInTheDocument();
-    expect(button('Thêm chương')).toBeEnabled();
+    expect(await box.findByText(/Khóa học đang có: Chương 1, Chương 2\./)).toBeInTheDocument();
+    expect(button('Lưu chương')).toBeEnabled();
     expect(count('POST /api/manage/chapters')).toBe(1);
   });
 
-  it('creating a lesson: the dialog lists the lessons there are before it can be saved again', async () => {
-    const { routes, count } = openApp('/manage');
-    await openCourse();
+  it('creating a lesson: the form lists the lessons there are before it can be saved again', async () => {
+    const { routes, count } = openApp(`${COURSE}?chapter=ch-1&new=1`);
     const { finish } = loseAnswer(routes, 'POST /api/manage/lessons', 'GET /api/manage/courses/c-1', detail([lesson('l-1', 'Bài 1'), lesson('l-2', 'Bài 2')]));
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm bài học' }));
-    fireEvent.change(screen.getByLabelText('Tiêu đề bài học'), { target: { value: 'Bài 2' } });
+    fireEvent.change(await screen.findByLabelText('Tiêu đề bài học'), { target: { value: 'Bài 2' } });
 
     fireEvent.click(button('Lưu bài học'));
 
-    const box = dialog('Thêm bài học mới');
+    const box = within(screen.getByRole('form', { name: 'Thêm bài học' }));
     expect(await box.findByRole('alert')).toHaveTextContent(UNSURE);
-    expect(box.getByText(/Đang tải lại danh sách bài học/)).toBeInTheDocument();
+    expect(box.getByText(/Đang tải lại nội dung khóa học/)).toBeInTheDocument();
     expect(button('Lưu bài học')).toBeDisabled();
     await finish();
     expect(await box.findByText(/Chương này đang có: Bài 1, Bài 2\./)).toBeInTheDocument();
