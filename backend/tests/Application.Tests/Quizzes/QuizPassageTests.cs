@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: theo hàm khởi tạo mới của QuizService
 // 2026-12-28: tạo file
 
 using System.Text.Json;
@@ -237,7 +238,7 @@ public class QuizPassageTests
         db.ChangeTracker.Clear();
         var lessons = new LessonService(db, FakeCurrentUser.Learner);
 
-        var quiz = await new QuizService(db, lessons).GetAsync(SeedIds.CppLesson1, Ct);
+        var quiz = await new QuizService(db, lessons, TimeProvider.System).GetAsync(SeedIds.CppLesson1, Ct);
 
         Assert.Equal(60, quiz.TimeLimitMinutes);
         Assert.Equal(60, (await lessons.GetAsync(SeedIds.CppLesson1, Ct)).Quiz!.TimeLimitMinutes);

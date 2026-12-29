@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm type bài tập về nhà, mã lỗi QuizErrorCode; kết quả nộp quiz có submittedAt, isRepeat, answersOpenAt
 // 2026-12-29: thêm AdminUser; ghi chú lỗi 429 của đổi mật khẩu
 // 2026-12-29: thêm type kết quả của lớp theo từng bài quiz
 // 2026-12-29: xem một lần làm của người học có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
@@ -315,7 +316,15 @@ export interface QuizAnswerResult {
   isCorrect: boolean;
   correctAnswers: string[];
   explanation: string | null;
+  /** What was graded: with `isRepeat`, the page may hold a newer answer. Not sent by an API older than `clientId`. */
+  givenAnswer?: string;
 }
+
+/**
+ * `ApiError.code` of a 409 while taking a quiz. An API older than these codes sends none, and then it means `QuizChanged`.
+ * `AttemptsUsedUp` and `AssignmentClosed` only come for homework.
+ */
+export type QuizErrorCode = 'QuizChanged' | 'AttemptsUsedUp' | 'AssignmentClosed';
 
 export interface QuizAttemptResult {
   correctCount: number;
@@ -325,7 +334,14 @@ export interface QuizAttemptResult {
   /** The pass mark used for grading; the author may have changed it since the quiz was loaded. */
   passPercent: number;
   passed: boolean;
+  /** Empty until `answersOpenAt`. */
   results: QuizAnswerResult[];
+  // Not sent by an API older than `clientId`.
+  submittedAt?: string;
+  /** This `clientId` had been submitted before, at `submittedAt`: that result, and nothing new was graded. */
+  isRepeat?: boolean;
+  /** Homework that hides its answers until then; null when they are not hidden. */
+  answersOpenAt?: string | null;
 }
 
 /** Author / Admin view, with answers. */
@@ -412,7 +428,9 @@ export interface LearnerLesson {
 
 export interface LearnerAttempt {
   id: string;
-  lessonId: string;
+  /** null for homework. */
+  lessonId: string | null;
+  /** For homework, the title of the assignment. */
   lessonTitle: string;
   submittedAt: string;
   correctCount: number;
@@ -563,6 +581,148 @@ export interface CourseQuiz {
   notAttempted: { userId: string; displayName: string; email: string }[];
   questions: QuestionStats[];
   /** Each one once, in the order of the questions. */
+  passages: QuizPassage[];
+}
+
+// Homework. All times are UTC ISO strings. An API older than this answers 404 to every route.
+
+/** Late and in time follow the due time of the learner, and can change with it. `Overdue`: nothing submitted. */
+export type AssignmentStatus = 'Waiting' | 'OnTime' | 'Late' | 'Overdue';
+
+/** One assignment as its learner sees it. */
+export interface MyAssignment {
+  id: string;
+  courseId: string;
+  courseSlug: string;
+  courseTitle: string;
+  title: string;
+  /** Plain text with line breaks, not Markdown. */
+  note: string | null;
+  questionCount: number;
+  passPercent: number;
+  timeLimitMinutes: number | null;
+  /** The due time of this learner. */
+  dueAt: string;
+  allowLate: boolean;
+  /** null for no limit. */
+  maxAttempts: number | null;
+  attemptCount: number;
+  status: AssignmentStatus;
+  /** Why nothing can be submitted now; null when it can. Stays null for 2 minutes after the due time. */
+  refusalCode: Exclude<QuizErrorCode, 'QuizChanged'> | null;
+  /** Seconds until the due time cuts off an attempt under way, 0 once it has passed; null when it never does. */
+  closesInSeconds: number | null;
+  /** null when the answers are not hidden, or not any more. */
+  answersOpenAt: string | null;
+  /** The attempt that counts; null before the first one. */
+  latest: {
+    submittedAt: string;
+    correctCount: number;
+    totalCount: number;
+    scorePercent: number;
+    passed: boolean;
+    /** The code it was submitted with: the same as in a draft means that the draft has arrived. */
+    clientId: string | null;
+  } | null;
+}
+
+/** The latest attempt. `answers` and `passages` are empty until `answersOpenAt`. */
+export interface MyAssignmentResult extends LearnerAttemptDetail {
+  answersOpenAt: string | null;
+}
+
+export interface UpsertAssignmentInput {
+  title: string;
+  note: string | null;
+  /** Must lie ahead, at most 366 days. When editing, the stored one may be sent back unchanged after it has passed. */
+  dueAt: string;
+  /** 1 to 20, null for no limit. */
+  maxAttempts: number | null;
+  allowLate: boolean;
+  showAnswersAfterDue: boolean;
+  isForWholeClass: boolean;
+  /** At least one, all in the class; ignored for the whole class. */
+  learnerIds?: string[];
+  /** Only for creating: copies the quiz of this lesson and gives the assignment at once. Without it, a draft. */
+  sourceLessonId?: string;
+  /** Only for editing: the one that was loaded. */
+  version?: number;
+}
+
+/** Author / Admin view. */
+export interface Assignment {
+  id: string;
+  courseId: string;
+  title: string;
+  note: string | null;
+  dueAt: string;
+  maxAttempts: number | null;
+  allowLate: boolean;
+  showAnswersAfterDue: boolean;
+  isForWholeClass: boolean;
+  /** Who was chosen and is still in the class; empty for the whole class. */
+  learnerIds: string[];
+  /** null for a draft. */
+  assignedAt: string | null;
+  /** Goes up with every save of the assignment, not of its quiz or of the due time of one learner. */
+  version: number;
+  /** 0 for a draft without questions. */
+  questionCount: number;
+  passPercent: number | null;
+  timeLimitMinutes: number | null;
+  /** Everyone whose attempts are lost by deleting it, also those who see it no more. */
+  learnersWithAttempts: number;
+}
+
+/** By the latest attempt of each learner. A draft has no learners. */
+export interface AssignmentSummary {
+  id: string;
+  title: string;
+  dueAt: string;
+  assignedAt: string | null;
+  isForWholeClass: boolean;
+  questionCount: number;
+  timeLimitMinutes: number | null;
+  learnerCount: number;
+  submittedLearners: number;
+  lateLearners: number;
+  overdueLearners: number;
+  /** null before the first attempt. */
+  averageScorePercent: number | null;
+  learnersWithAttempts: number;
+}
+
+/** The last four are those of the latest attempt, null before the first one. */
+export interface AssignmentLearner {
+  userId: string;
+  displayName: string;
+  email: string;
+  /** The one that counts for this learner. */
+  dueAt: string;
+  hasOwnDueAt: boolean;
+  status: AssignmentStatus;
+  attemptCount: number;
+  latestAttemptId: string | null;
+  submittedAt: string | null;
+  scorePercent: number | null;
+  passed: boolean | null;
+}
+
+export interface AssignmentResults {
+  language: Language | null;
+  learnerCount: number;
+  submittedLearners: number;
+  lateLearners: number;
+  overdueLearners: number;
+  passedLearners: number;
+  averageScorePercent: number | null;
+  highestScorePercent: number | null;
+  lowestScorePercent: number | null;
+  /** At most 500: overdue first, then waiting, late and in time. The numbers are about everyone. */
+  learners: AssignmentLearner[];
+  /** In the class, but without this homework unless they get a due time of their own. At most 500. */
+  joinedAfterDue: { userId: string; displayName: string; email: string }[];
+  questions: QuestionStats[];
   passages: QuizPassage[];
 }
 

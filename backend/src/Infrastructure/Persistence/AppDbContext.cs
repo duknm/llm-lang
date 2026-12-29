@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm DbSet bài tập về nhà
 // 2026-12-28: LockCourseAsync đóng transaction khi khóa dòng bị lỗi
 // 2026-12-28: thêm LockCourseAsync
 // 2026-12-28: thêm DbSet bài đọc của quiz
@@ -40,6 +41,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<QuizPassage> QuizPassages => Set<QuizPassage>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<QuizAttemptAnswer> QuizAttemptAnswers => Set<QuizAttemptAnswer>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<AssignmentLearner> AssignmentLearners => Set<AssignmentLearner>();
     public DbSet<UserWordForm> UserWordForms => Set<UserWordForm>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>

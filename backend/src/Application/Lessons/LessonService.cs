@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đánh dấu xong bị lỗi thì chỉ bỏ qua khi dòng tiến độ đã có
 // 2026-12-28: tóm tắt quiz có giới hạn thời gian
 // 2026-12-26: dùng LanguageResponse.From
 // 2026-12-25: bài của khóa Private trả 404 cho người chưa ghi danh
@@ -81,7 +82,9 @@ public class LessonService(IAppDbContext db, ICurrentUser currentUser)
         }
         catch (DbUpdateException)
         {
-            // A concurrent request (double click) inserted the same row first: unique (user_id, lesson_id).
+            // Fine when a concurrent request (double click) inserted the same row first: unique (user_id, lesson_id).
+            if (!await db.LessonProgress.AnyAsync(p => p.UserId == access.UserId && p.LessonId == id, ct))
+                throw;
         }
 
         return new CompleteLessonResponse(true);

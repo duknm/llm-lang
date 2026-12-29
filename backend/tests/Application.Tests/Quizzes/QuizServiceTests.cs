@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: theo hàm khởi tạo mới của QuizService; thêm test nộp lại cùng một mã và mã của người khác
 // 2026-12-23: GET quiz không có WordText, nộp bài chụp lại WordText
 // 2026-12-23: kết quả chấm có PassPercent
 // 2026-12-23: tạo file
@@ -22,7 +23,7 @@ public class QuizServiceTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
 
-    private static QuizService Service(AppDbContext db, FakeCurrentUser user) => new(db, new LessonService(db, user));
+    private static QuizService Service(AppDbContext db, FakeCurrentUser user) => new(db, new LessonService(db, user), TimeProvider.System);
 
     /// <summary>Two questions, pass at 80%: both must be right.</summary>
     private static async Task<Quiz> AddQuizAsync(AppDbContext db, Guid lessonId)
@@ -264,6 +265,47 @@ public class QuizServiceTests
         Assert.Equal(2, race.Saves);
         Assert.Equal(2, (await other.QuizAttempts.AsNoTracking().Include(a => a.Answers).SingleAsync()).Answers.Count);
         Assert.Single(await other.LessonProgress.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task Submit_TheSameCodeAgain_GivesTheFirstResultBack()
+    {
+        var (db, quiz) = await ArrangeAsync();
+        await using var _ = db;
+        var service = Service(db, FakeCurrentUser.Learner);
+        var code = Guid.NewGuid();
+
+        var first = await service.SubmitAsync(SeedIds.CppLesson1, Answers(quiz, "right", "no") with { ClientId = code }, Ct);
+        db.ChangeTracker.Clear();
+        var again = await service.SubmitAsync(SeedIds.CppLesson1, AllRight(quiz) with { ClientId = code }, Ct);
+
+        Assert.Equal((false, true), (first.IsRepeat, again.IsRepeat));
+        Assert.Equal((1, false, first.SubmittedAt), (again.CorrectCount, again.Passed, again.SubmittedAt));
+        Assert.Equal(["right", "no"], again.Results.Select(r => r.GivenAnswer));
+        Assert.Equal(1, await db.QuizAttempts.CountAsync());
+        Assert.Empty(await db.LessonProgress.ToListAsync());
+
+        // Another code, and none at all as from an older page, are attempts of their own. Lessons have no numbers.
+        await service.SubmitAsync(SeedIds.CppLesson1, AllRight(quiz) with { ClientId = Guid.NewGuid() }, Ct);
+        await service.SubmitAsync(SeedIds.CppLesson1, AllRight(quiz), Ct);
+        await service.SubmitAsync(SeedIds.CppLesson1, AllRight(quiz), Ct);
+        Assert.Equal(4, await db.QuizAttempts.CountAsync(a => a.Number == null));
+    }
+
+    [Fact]
+    public async Task Submit_TheCodeOfSomeoneElse_IsANewAttempt()
+    {
+        var (db, quiz) = await ArrangeAsync();
+        await using var _ = db;
+        var request = AllRight(quiz) with { ClientId = Guid.NewGuid() };
+        await Service(db, FakeCurrentUser.Learner).SubmitAsync(SeedIds.CppLesson1, request, Ct);
+
+        // The author may try the quiz without enrolling.
+        var other = await Service(db, FakeCurrentUser.Author)
+            .SubmitAsync(SeedIds.CppLesson1, Answers(quiz, "wrong", "no") with { ClientId = request.ClientId }, Ct);
+
+        Assert.Equal((false, 0), (other.IsRepeat, other.CorrectCount));
+        Assert.Equal(2, await db.QuizAttempts.CountAsync());
     }
 
     /// <summary>EF InMemory does not check unique indexes, so the first save fails here the way PostgreSQL would.</summary>

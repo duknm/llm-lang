@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca mã lần nộp rỗng
 // 2026-12-28: thêm ca quá giới hạn thì không kiểm tra từng câu, từng bài đọc; đo độ dài như lúc lưu
 // 2026-12-28: thêm ca danh sách bài đọc đã sai thì chỉ có một lỗi
 // 2026-12-28: thêm giới hạn thời gian, giới hạn của bài đọc, câu liền nhau
@@ -212,6 +213,8 @@ public class QuizValidatorTests
         Assert.False(validator.Validate(new SubmitQuizRequest([new(id, new string('a', 301))])).IsValid);
         Assert.False(validator.Validate(new SubmitQuizRequest([new(id, "a\0")])).IsValid);
         Assert.False(validator.Validate(new SubmitQuizRequest([null!])).IsValid);
+        Assert.True(validator.Validate(new SubmitQuizRequest([new(id, "a")], Guid.NewGuid())).IsValid);
+        Assert.False(validator.Validate(new SubmitQuizRequest([new(id, "a")], Guid.Empty)).IsValid);
         Assert.False(validator.Validate(new SubmitQuizRequest([])).IsValid);
         Assert.False(validator.Validate(new SubmitQuizRequest(null!)).IsValid);
     }

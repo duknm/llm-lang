@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm thông báo bài tập về nhà
 // 2026-12-29: thêm thông báo đặt lại, đổi mật khẩu và xóa tài khoản
 // 2026-12-28: thêm thông báo nhập chương trùng tên, dữ liệu gửi lên quá lớn
 // 2026-12-28: thêm thông báo bài đọc của quiz, trang soạn quiz bản cũ
@@ -68,6 +69,16 @@ public static class ErrorMessages
         "Quiz này có bài đọc hoặc giới hạn thời gian mà trang đang mở chưa biết. Vui lòng tải lại trang rồi sửa.";
     public const string QuizPassageUnknown = "Có bài đọc không thuộc quiz này. Vui lòng mở lại quiz.";
     public const string QuizQuestionUnknown = "Có câu hỏi không thuộc quiz này. Vui lòng mở lại quiz.";
+
+    public const string AssignmentNotFound = "Không tìm thấy bài tập này. Có thể bài đã được thu hồi.";
+    public const string AssignmentQuizNotFound = "Bài tập này chưa có đề.";
+    public const string AssignmentClosed = "Bài tập này đã hết hạn nộp.";
+    public const string AssignmentAttemptsUsedUp = "Bạn đã dùng hết số lần làm bài tập này.";
+    public const string AssignmentEditConflict = "Bài tập hoặc lớp học vừa có thay đổi ở nơi khác. Vui lòng mở lại rồi lưu.";
+    public const string AssignmentDueInPast = "Hạn nộp phải sau thời điểm hiện tại.";
+    public const string AssignmentDueTooFarFormat = "Hạn nộp không được cách hôm nay quá {0} ngày.";
+    public const string AssignmentLearnerUnknown = "Có người không còn trong lớp. Vui lòng chọn lại học viên.";
+    public const string AssignmentNeedsLearner = "Vui lòng chọn ít nhất một học viên.";
 
     public const string WordListNotFound = "Không tìm thấy bộ từ.";
     public const string ReviewCardNotFound = "Không tìm thấy thẻ ôn tập.";

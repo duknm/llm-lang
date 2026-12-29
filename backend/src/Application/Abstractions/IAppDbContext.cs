@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm DbSet bài tập về nhà
 // 2026-12-28: thêm LockCourseAsync
 // 2026-12-28: thêm DbSet bài đọc của quiz
 // 2026-12-26: thêm DbSet UserWordForms
@@ -35,6 +36,8 @@ public interface IAppDbContext
     DbSet<QuizPassage> QuizPassages { get; }
     DbSet<QuizAttempt> QuizAttempts { get; }
     DbSet<QuizAttemptAnswer> QuizAttemptAnswers { get; }
+    DbSet<Assignment> Assignments { get; }
+    DbSet<AssignmentLearner> AssignmentLearners { get; }
     DbSet<UserWordForm> UserWordForms { get; }
 
     /// <summary>

@@ -1,15 +1,20 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: quiz thuộc bài học hoặc bài tập về nhà
 // 2026-12-28: thêm TimeLimitMinutes
 // 2026-12-23: thêm Version để phát hiện hai nơi cùng sửa
 // 2026-12-23: tạo file
 
 namespace Llm.Domain.Entities;
 
-/// <summary>The quiz at the end of a lesson. A lesson has at most one.</summary>
+/// <summary>
+/// The quiz at the end of a lesson, or the questions of an assignment: exactly one of the two, and each has at most one.
+/// </summary>
 public class Quiz : Entity
 {
-    public Guid LessonId { get; set; }
-    public Lesson Lesson { get; set; } = null!;
+    public Guid? LessonId { get; set; }
+    public Lesson? Lesson { get; set; }
+    public Guid? AssignmentId { get; set; }
+    public Assignment? Assignment { get; set; }
 
     /// <summary>Share of correct answers needed to pass, 1 to 100.</summary>
     public int PassPercent { get; set; } = 80;
