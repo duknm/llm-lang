@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nhận "(A) go (B) goes" cách nhau một dấu cách, bỏ "Mr. A. ... Mr. B."; báo khi có lựa chọn khác bị đánh dấu một phần
 // 2026-12-29: nhận nhãn "A、" và nhãn chữ rộng
 // 2026-12-28: tạo file
 
@@ -36,6 +37,8 @@ const LABEL = /(^|\s)(\*\s?)?(?:(\()([A-H])\)|([A-H])\s?(?:[.)]|、(?!\s?[A-H](?
 
 function findLabels(raw: string): Label[] {
   const text = halfWidth(raw);
+  /** Where a line starts with "(A)": there "(B)" is a label too, not a place in a sentence. */
+  let lineOfA: number | null = null;
   return [...text.matchAll(LABEL)].flatMap((match) => {
     const from = match.index + match[1].length;
     const to = match.index + match[0].length;
@@ -44,16 +47,19 @@ function findLabels(raw: string): Label[] {
     const isStrong = before === 0 || /[\n\t\u3000]|\s{2}/.test(text.slice(before, from));
     // Inside a sentence "(A)" often marks a place in it, and "A.M." is no label at all. No abbreviation has a wide sign.
     const hasWideSign = /[^\0-\x7F]/.test(raw[to - 1]);
-    if (!isStrong && (match[3] || (/\S/.test(text[to] ?? '') && !hasWideSign))) return [];
+    const line = text.lastIndexOf('\n', from - 1);
+    if (match[4] === 'A' && before <= line + 1) lineOfA = line;
+    const isPlace = match[3] && lineOfA !== line;
+    if (!isStrong && (isPlace || (!match[3] && /\S/.test(text[to] ?? '') && !hasWideSign))) return [];
     return [{ letter: (match[4] ?? match[5]).charCodeAt(0) - 65, from, to, hasStar: Boolean(match[2]), isStrong }];
   });
 }
 
 /**
  * The options A, B, C... in the text of a question. They only count in the right order from A, so "vitamin A." in a
- * sentence is not one. Null when there are none.
+ * sentence is not one. Null when there are none. `cells`: where the text of another cell of the same row starts.
  */
-export function findOptions(runs: Run[]): FoundOptions | null {
+export function findOptions(runs: Run[], cells: ReadonlySet<number> = new Set()): FoundOptions | null {
   const text = plainText(runs);
   const labels = findLabels(text);
   const strong = labels.filter((label) => label.isStrong);
@@ -78,6 +84,9 @@ export function findOptions(runs: Run[]): FoundOptions | null {
   }
   if (chosen.length === 1) return first.isStrong ? failed('Chỉ đọc được một lựa chọn.') : null;
 
+  // "Mr. A. Smith or Mr. B. Jones?"
+  if (chosen.length === 2 && !chosen.some((label) => label.isStrong)) return null;
+
   const last = chosen[chosen.length - 1];
   // Another A after the last one starts the options of something else.
   const until = strong.find((label) => label.letter === 0 && label.from > last.from)?.from ?? Infinity;
@@ -95,7 +104,7 @@ export function findOptions(runs: Run[]): FoundOptions | null {
   // The last option ends with its line, but a letter alone in its cell has its text in the next one.
   const lineEnd = (from: number) => (text.indexOf('\n', from) < 0 ? text.length : text.indexOf('\n', from));
   let end = lineEnd(last.to);
-  if (!text.slice(last.to, end).trim() && end < text.length) end = lineEnd(end + 1);
+  if (!text.slice(last.to, end).trim() && cells.has(end + 1)) end = lineEnd(end + 1);
   return {
     start: first.from,
     end,
@@ -131,8 +140,11 @@ export interface OptionMarks {
   hasMany: boolean;
   /** Something that could be a mark, or just part of the text. */
   isUnclear: boolean;
+  /** One option is marked, but a part of another one too. */
+  isPartial: boolean;
 }
 
+const UNDERLINED_LETTER = 'gạch chân chữ cái';
 const asValue = (style: TextStyle[keyof TextStyle] | null | undefined) => (style === true ? 'yes' : style || '');
 
 /** Letters are only compared with letters and texts with texts: many exams print all letters in blue or bold. */
@@ -145,7 +157,7 @@ export function readMarks(options: FoundOption[]): OptionMarks {
     { name: 'màu chữ', values: contents('color') },
     { name: 'tô nền', values: labels('highlight') },
     { name: 'tô nền', values: contents('highlight') },
-    { name: 'gạch chân chữ cái', values: labels('underline') },
+    { name: UNDERLINED_LETTER, values: labels('underline') },
     { name: 'chữ đậm', values: labels('bold'), isBold: true },
     { name: 'chữ đậm', values: contents('bold'), isBold: true },
   ];
@@ -166,7 +178,21 @@ export function readMarks(options: FoundOption[]): OptionMarks {
     underlined.length === 1 &&
     commonStyle(underlined[0].content, 'underline') === true &&
     commonStyle(underlined[0].label, 'underline') !== true;
-  return { picks, hasMany, isUnclear: isPartlyColored || isOneUnderlined };
+  // When every option has such a part it belongs to the question: "s[u]ea[/u]t".
+  const hasPartly = (isPartly: (option: FoundOption) => boolean) => {
+    const count = options.filter(isPartly).length;
+    return count > 0 && count < options.length;
+  };
+  const isPartial =
+    picks.length > 0 &&
+    ((['color', 'highlight'] as const).some((kind) => hasPartly(({ content }) => commonStyle(content, kind) === null)) ||
+      (picks.some(({ isBold }) => isBold) && hasPartly(({ content }) => commonStyle(content, 'bold') === null)) ||
+      (picks.some(({ name }) => name === UNDERLINED_LETTER) &&
+        hasPartly(({ label, content }) => {
+          const style = commonStyle(content, 'underline');
+          return style === null || (style === true && commonStyle(label, 'underline') !== true);
+        })));
+  return { picks, hasMany, isUnclear: isPartlyColored || isOneUnderlined, isPartial };
 }
 
 /** The text of an option without the format that only marks it. */

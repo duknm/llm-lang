@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lỗi slug mất khi tên khóa điền lại slug hợp lệ
 // 2026-12-29: gõ slug tự do, chỉ làm sạch khi rời ô và khi lưu
 // 2026-12-28: nhớ khóa đang nhập từ file, để cửa sổ nhập không tự bật ở khóa khác
 // 2026-12-28: thêm nút "Nhập từ file" cho từng khóa
@@ -799,11 +800,9 @@ export function ManagePage() {
               value={courseForm.title}
               onChange={(e) => {
                 const title = e.target.value;
-                setCourseForm((prev) => ({
-                  ...prev,
-                  title,
-                  slug: editingCourse ? prev.slug : slugify(title),
-                }));
+                const slug = editingCourse ? null : slugify(title);
+                if (slug) setIsSlugEmpty(false);
+                setCourseForm((prev) => ({ ...prev, title, slug: slug ?? prev.slug }));
               }}
               placeholder="VD: Tiếng Trung cho người mới bắt đầu"
             />

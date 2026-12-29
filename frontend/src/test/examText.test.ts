@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: chỗ kết thúc đề, nhiều mã đề, hướng của bảng đáp án, đánh dấu không rõ, thời gian đọc
 // 2026-12-29: đáp án cả đề của đề đánh số trần, đáp án một phần dưới câu tự luận, "Đáp án: 2.B" dưới câu 2
 // 2026-12-29: thêm test cho đáp án cùng dòng với tiêu đề, bảng nhiều mã đề, nhãn kiểu Trung Quốc
 // 2026-12-28: tạo file
@@ -189,7 +190,7 @@ describe('the answer key', () => {
   const answers = (...key: (string | Paragraph)[]) => read(...exam, ...key).questions.map((q) => q.answers.join('+'));
 
   it.each<[string, (string | Paragraph)[]]>([
-    ['pairs', ['HẾT', '1.A 2.B', '3. went']],
+    ['pairs', ['HẾT', '1.A 2.B', 'ĐÁP ÁN', '3. went']],
     ['pairs with dashes', ['BẢNG ĐÁP ÁN', '1-A, 2-B', '3. went']],
     ['a row of numbers and a row of letters', ['ĐÁP ÁN', ...table(1, [['1', '2'], ['A', 'B']]), '3. went']],
     ['named rows', ['ĐÁP ÁN', ...table(1, [['Câu', '1', '2', '3'], ['Đáp án', 'A', 'B', 'went']])]],
@@ -215,7 +216,7 @@ describe('the answer key', () => {
     const marked = read('Câu 1. x', 'A. a\t{r|B. b}', 'ĐÁP ÁN', '1.A').questions[0];
     expect([marked.answers, marked.issues[0]]).toEqual([[], 'Đáp án trái nhau: bảng đáp án chỉ A, màu chữ chỉ B.']);
     expect(read('Câu 1. x', ABCD, 'Đáp án: B', 'HẾT', '1.A 1.C').questions[0].answers).toEqual([]);
-    expect(read('Câu 1. x', 'Đáp án: went', 'HẾT', '1. gone').questions[0].answers).toEqual([]);
+    expect(read('Câu 1. x', 'Đáp án: went', 'ĐÁP ÁN', '1. gone').questions[0].answers).toEqual([]);
     expect(read('Câu 1. x', 'A. a\t{r|B. b}', 'ĐÁP ÁN', '1.B').questions[0]).toMatchObject({
       answers: ['b'], answerSource: 'bảng đáp án, màu chữ', issues: [],
     });
@@ -419,7 +420,7 @@ describe('answers in the line of a title', () => {
   it('are not a key when they match the items of the question above', () => {
     const { questions } = read(...exam, 'Câu 4. Nối: 1. cat 2. dog 3. pig', 'Đáp án: 1-C, 2-A, 3-B');
     expect(questions.map((q) => q.answers)).toEqual([[], [], [], ['1-C, 2-A, 3-B']]);
-    const middle = read('Câu 1. Nối cột.', 'Đáp án: 1-C, 2-A', 'Câu 2. y', ABCD);
+    const middle = read('Câu 1. Nối: 1. cat 2. dog', 'Đáp án: 1-C, 2-A', 'Câu 2. y', ABCD);
     expect(middle.questions.map((q) => q.answers)).toEqual([['1-C, 2-A'], []]);
     const solved = read(...exam, 'Câu 4. Nối cột.', 'LỜI GIẢI', 'Câu 4. Xem bảng.', 'Đáp án: 1-C, 2-A, 3-B');
     expect(solved.questions.map((q) => q.answers)).toEqual([[], [], [], ['1-C, 2-A, 3-B']]);
@@ -634,5 +635,221 @@ describe('options that are not read', () => {
 
   it('are not reported when others were read', () => {
     expect(read('Câu 1. A sees B near C?', ABCD).questions[0].issues).toEqual([NO_ANSWER]);
+  });
+});
+
+describe('where the questions end', () => {
+  const answersOf = (exam: ReturnType<typeof read>) => exam.questions.map((q) => q.answers.join('+'));
+
+  it('is not at a solution when another part with new questions follows', () => {
+    const part = (first: string, second: string, letters: string) => [
+      `Câu 1. She ____ ${first}.`, ABCD, 'Lời giải', `Chọn ${letters[0]}`, `Câu 2. He ____ ${second}.`, ABCD, 'Lời giải', `Chọn ${letters[1]}`,
+    ];
+    const exam = read('PHẦN I', ...part('home', 'here', 'BA'), 'PHẦN II', ...part('there', 'away', 'CD'));
+    expect(exam.questions.map((q) => [q.place, q.answers[0]])).toEqual([
+      ['Câu 1 (PHẦN I)', 'goes'], ['Câu 2 (PHẦN I)', 'go'], ['Câu 1 (PHẦN II)', 'going'], ['Câu 2 (PHẦN II)', 'gone'],
+    ]);
+    const typed = read('PHẦN I', ...part('home', 'here', 'BA'), 'PHẦN II', 'Câu 1. (go) x', 'Lời giải', 'Đáp án: went');
+    expect(answersOf(typed)).toEqual(['goes', 'go', 'went']);
+  });
+
+  it.each([
+    ['in an option', ['Câu 1. one', 'A. Bắt đầu\tB. Tiếp', 'C.', 'Hết', 'Câu 2. two', ABCD], 0],
+    ['in a passage', ['Câu 1. one', ABCD, 'Read the following passage. Questions 2 to 3.', 'Once.', 'The end.', 'Câu 2. x', ABCD, 'Câu 3. y', ABCD], 1],
+    ['as a sentence', ['Câu 1. one', ABCD, 'Read the following passage. Questions 2 to 3.', 'Answer key is on page 5.', 'Câu 2. x', ABCD, 'Câu 3. y', ABCD], 1],
+  ])('is not at "Hết" or "Answer key" %s when the numbers go on', (_, lines, passages) => {
+    const exam = read(...lines);
+    expect(exam.questions.map((q) => q.place)).toEqual(passages ? ['Câu 1', 'Câu 2', 'Câu 3'] : ['Câu 1', 'Câu 2']);
+    expect([exam.passages.length, exam.notes]).toEqual([passages, []]);
+  });
+
+  it.each(['Hết', 'key', 'The end', '1-C, 2-A, 3-B'])('is not in the cell of an option: %s', (text) => {
+    const { questions } = read('Câu 1. one', ABCD, 'Câu 2. two', ABCD, 'Câu 3. thr', ABCD, 'Câu 4. Cái nào?', ...table(1, [['A.', 'x', 'B.', text], ['C.', 'y', 'D.', 'z']]));
+    expect(questions.map((q) => q.answers)).toEqual([[], [], [], []]);
+    expect(questions[3].options).toEqual(['x', text, 'y', 'z']);
+  });
+
+  const three = ['Câu 1. one', ABCD, 'Câu 2. two', ABCD, 'Câu 3. thr', ABCD];
+  it.each([
+    ['A. 1-C, 2-A, 3-B, 4-D', 'B. 1-A, 2-B, 3-C, 4-D', 'C. 1-B, 2-C, 3-A, 4-D', 'D. 1-C, 2-B, 3-A, 4-D'],
+    ['A. 1-C, 2-A, 3-B', 'B. 1-A, 2-B, 3-C', 'C. 1-B, 2-C, 3-A', 'D. 1-C, 2-B, 3-A'],
+  ])('is not at options that match items: %s', (...lines) => {
+    for (const next of [[], ['Câu 5. fiv', ABCD]]) {
+      const { questions, notes } = read(...three, 'Câu 4. Match:', ...lines, ...next);
+      expect(questions.map((q) => q.answers)).toEqual(Array(next.length ? 5 : 4).fill([]));
+      expect([questions[3].options[1], notes]).toEqual([lines[1].slice(3), []]);
+    }
+  });
+
+  it('is not at a line of pairs that may belong to the question above it', () => {
+    for (const next of [[], ['Câu 5. fiv', ABCD]]) {
+      const { questions } = read(...three, 'Câu 4. Match:', '1-C, 2-A, 3-B', ...next);
+      expect(questions.map((q) => q.answers)).toEqual(Array(next.length ? 5 : 4).fill([]));
+      expect(questions[3].issues[0]).toMatch(/"1-C, 2-A, 3-B".*không rõ/);
+    }
+  });
+
+  it('is before another exam, and nothing after it is used', () => {
+    const code = ['MÃ ĐỀ 101', 'Câu 1. It is a pity.', 'Câu 2. She started.'];
+    const other = ['Câu 1. I am late.', 'Câu 2. He began.'];
+    for (const between of [['HẾT', 'MÃ ĐỀ 102'], ['MÃ ĐỀ 102'], ['HẾT', 'ĐỀ SỐ 2']]) {
+      const { questions, notes } = read(...code, ...between, ...other, 'ĐÁP ÁN', '1. went', '2. gone');
+      expect(questions.map((q) => q.answers)).toEqual([[], []]);
+      expect(notes).toEqual([expect.stringMatching(/tách mỗi đề/)]);
+    }
+    const choices = read('MÃ ĐỀ 101', ...three, 'HẾT', 'MÃ ĐỀ 102', 'Câu 1. two', ABCD, 'Câu 2. thr', ABCD, 'Câu 3. one', ABCD, 'ĐÁP ÁN', '1.A 2.B 3.C');
+    expect(choices.questions.map((q) => q.answers)).toEqual([[], [], []]);
+    expect(choices.notes).toEqual([expect.stringMatching(/tách mỗi đề/)]);
+  });
+
+  it('is before another exam without a code, whose key is not used', () => {
+    const other = ['Câu 1. two', 'A. in  B. on  C. at  D. to', 'Câu 2. six', 'A. a  B. an  C. the  D. some'];
+    const { questions, notes } = read('Câu 1. one', ABCD, 'Câu 2. two', ABCD, 'HẾT', ...other, 'ĐÁP ÁN', '1.B 2.C');
+    expect(questions.map((q) => q.answers)).toEqual([[], []]);
+    expect(notes).toEqual([expect.stringMatching(/tách mỗi đề/)]);
+  });
+
+  it('is at the key with the code of this exam', () => {
+    const exam = read('MÃ ĐỀ 101', ...three, 'HẾT', 'ĐÁP ÁN', 'MÃ ĐỀ 101', '1.A 2.B 3.C');
+    expect(answersOf(exam)).toEqual(['go', 'goes', 'going']);
+  });
+
+  it('"HẾT" alone only lets letters be answers', () => {
+    const { questions, notes } = read('Câu 1. x', ABCD, 'Câu 2. y', 'HẾT', '1. A', '2. gone');
+    expect(questions.map((q) => q.answers)).toEqual([['go'], []]);
+    expect(notes).toHaveLength(1);
+    const row = read('Câu 1. x', ABCD, 'Câu 2. y', 'HẾT', ...table(1, [['1', '2'], ['A', 'gone']]));
+    expect(row.questions.map((q) => q.answers)).toEqual([['go'], []]);
+    const named = read('Câu 1. x', ABCD, 'Câu 2. y', 'HẾT', ...table(1, [['Câu', '1', '2'], ['Đáp án', 'A', 'gone']]));
+    expect(answersOf(named)).toEqual(['go', 'gone']);
+  });
+
+  it('a printed question needs more than the same options to be the same', () => {
+    const { questions, notes } = read('Câu 1. She ____ home.', ABCD, 'Câu 2. x', ABCD, 'LỜI GIẢI', 'Câu 1. They ____ away.', ABCD, 'Chọn D', 'Câu 2. x', ABCD, 'Chọn B');
+    expect(questions.map((q) => q.answers)).toEqual([[], ['goes']]);
+    expect(notes).toEqual([expect.stringMatching(/1 câu có nội dung khác.*câu 1\)/)]);
+  });
+
+  it.each(['PHẦN ĐÁP ÁN', 'III. ĐÁP ÁN', 'ĐÁP ÁN GỢI Ý', 'ĐÁP ÁN - THANG ĐIỂM', 'ĐÁP ÁN – BIỂU ĐIỂM', 'GỢI Ý ĐÁP ÁN', 'PHẦN II. ĐÁP ÁN'])('is at "%s"', (title) => {
+    const exam = read('Câu 1. x', ABCD, 'Câu 2. (go)', title, 'Câu 1. B', 'Câu 2. went');
+    expect([answersOf(exam), exam.unused]).toEqual([['goes', 'went'], []]);
+  });
+});
+
+describe('the direction of a key table', () => {
+  const exam = ['Câu 1. x', ABCD, 'Câu 2. how many?', 'Câu 3. y', ABCD, 'Câu 4. how much?', 'ĐÁP ÁN'];
+  const answersOf = (rows: string[][]) => read(...exam, ...table(1, rows)).questions.map((q) => q.answers.join('+'));
+
+  it('is the same for the whole table, also when an answer is a number', () => {
+    const rows = [['1', 'A'], ['2', '7'], ['3', 'B'], ['4', '5']];
+    expect(answersOf([['Câu', 'Đáp án'], ...rows])).toEqual(['go', '7', 'goes', '5']);
+    expect(answersOf(rows)).toEqual(['go', '7', 'goes', '5']);
+    expect(answersOf([['Câu', '1', '2', '3', '4'], ['Đáp án', 'A', '7', 'B', '5']])).toEqual(['go', '7', 'goes', '5']);
+  });
+
+  it('is not guessed when both are possible', () => {
+    const { questions, unused } = read('Câu 1. x', 'Câu 2. y', 'Câu 3. z', 'ĐÁP ÁN', ...table(1, [['1', '2'], ['3', '4']]));
+    expect(questions.map((q) => q.answers)).toEqual([[], [], []]);
+    expect(unused).toEqual([{ place: 'Sau câu 3', text: '1 | 2\n3 | 4' }]);
+  });
+
+  it('may have a column of points', () => {
+    expect(answersOf([['Câu', 'Đáp án', 'Điểm'], ['1', 'A', '1'], ['2', '3', '1'], ['3', 'B', '2'], ['4', '5', '1']])).toEqual(['go', '3', 'goes', '5']);
+    expect(answersOf([['1', 'A', '1'], ['2', '3', '1'], ['3', 'B', '2']])).toEqual(['', '', '', '']);
+  });
+
+  it('is not read when cells are merged downwards, and ignores columns without text', () => {
+    const merged = table(1, [['1', 'A'], ['2', 'B']]).map((line) => ({ ...line, cell: { ...line.cell!, isTall: true } }));
+    expect(read(...exam, ...merged).questions.map((q) => q.answers)).toEqual([[], [], [], []]);
+    expect(answersOf([['1', '', 'A'], ['3', '', 'B']])).toEqual(['go', '', 'goes', '']);
+  });
+});
+
+describe('marks that are not clear', () => {
+  const answerOf = (line: string, ...key: string[]) => {
+    const { answers, issues } = read('Câu 1. x', line, ...key).questions[0];
+    return [answers[0] ?? null, issues[0] ?? null];
+  };
+  it.each([
+    ['A. go\t{r|B. goes}\tC. {r|goi}ng\tD. gone', 'goes'],
+    ['{u|A.} go\tB. {u|goes}\tC. going\tD. gone', 'go'],
+    ['A. go\t{b|B. goes}\tC. {b|goi}ng\tD. gone', 'goes'],
+    ['{u|A. go}\tB. g{u|oe}s\tC. going\tD. gone', 'go'],
+  ])('leave the question open when another option is marked in part: %s', (line, marked) => {
+    expect(answerOf(line)).toEqual([null, expect.stringMatching(/một phần/)]);
+    expect(answerOf(line, 'ĐÁP ÁN', `1. ${marked}`)[0]?.replace(/\[\/?.\]/g, '')).toBe(marked);
+  });
+
+  it('are clear when every option has its underlined part', () => {
+    expect(answerOf('A. s{u|ea}t\t{u|B.} br{u|ea}d\tC. m{u|ea}t\tD. t{u|ea}m')).toEqual(['br[u]ea[/u]d', null]);
+  });
+});
+
+describe('labels in the text', () => {
+  it('"Đáp án: 1.A 2.B" below question 1 needs its items', () => {
+    const none = read('Câu 1. (go)', 'Đáp án: 1.A 2.B', 'Câu 2. x', ABCD).questions[0];
+    expect([none.answers, none.issues[0]]).toEqual([[], expect.stringMatching(/đáp án của nhiều câu/)]);
+    const items = read('Câu 1. Nối:', '1. cat', '2. dog', 'Đáp án: 1-C, 2-A', 'Câu 2. x', ABCD).questions[0];
+    expect(items.answers).toEqual(['1-C, 2-A']);
+  });
+
+  it('"I." and "II." stay in the question while its options come after them', () => {
+    const { questions, unused } = read('Câu 1. Chọn câu đúng:', 'I. He goes.', 'II. He go.', 'A. Chỉ I\tB. Chỉ II', 'Câu 2. x', ABCD);
+    expect(questions[0]).toMatchObject({ prompt: 'Chọn câu đúng:\nI. He goes.\nII. He go.', options: ['Chỉ I', 'Chỉ II'] });
+    expect([questions.length, unused]).toEqual([2, []]);
+    const typed = read('Câu 1. Dịch:', 'I: Hello.', 'Đáp án: Xin chào').questions[0];
+    expect(typed.issues).toEqual(expect.arrayContaining([expect.stringMatching(/"I" /)]));
+    const sections = read('I. WORDS', 'Câu 1. x', 'Đáp án: a', 'II. VERBS', 'Câu 2. y', 'Đáp án: b');
+    expect(sections.questions.map((q) => q.issues)).toEqual([[], []]);
+  });
+
+  it('"(A) go (B) goes" may be one space apart when the line starts with (A)', () => {
+    expect(read('Câu 1. x', '(A) go (B) goes (C) going (D) gone').questions[0].options).toEqual(['go', 'goes', 'going', 'gone']);
+    expect(read('Câu 1. The man (A) who (B) came (C) is here.').questions[0].options).toEqual([]);
+  });
+
+  it('A and B in the middle of a sentence are no options', () => {
+    for (const prompt of ['Who is taller, Mr. A. Smith or Mr. B. Jones?', 'Carrots have vitamin A. Milk has vitamin B. And oranges?']) {
+      expect(read(`Câu 1. ${prompt}`).questions[0]).toMatchObject({ prompt, options: [] });
+    }
+  });
+
+  it('a last option without text does not take the next line, unless that is its cell', () => {
+    const { questions, unused } = read('Câu 1. x', 'A. go\tB. goes', 'C.', 'Good luck');
+    expect(questions[0]).toMatchObject({ options: ['go', 'goes', ''], issues: expect.arrayContaining(['Có lựa chọn không có chữ.']) });
+    expect(unused).toEqual([{ place: 'Sau câu 1', text: 'Good luck' }]);
+    expect(read('Câu 1. x', ...table(1, [['A.', 'go'], ['B.', 'goes']])).questions[0].options).toEqual(['go', 'goes']);
+    expect(read('Câu 1. x', ...table(1, [['A.', 'go'], ['B.'], ['Good luck']])).questions[0].options).toEqual(['go', '']);
+  });
+
+  const list = ['2. Put in order:', '1. first', '2. second'];
+  it('a list in a question numbered "2." stays there when its last item has the options', () => {
+    const last = read('1. one', ABCD, ...list, 'A. 1-2\tB. 2-1');
+    expect(last.questions.map((q) => [q.prompt, q.options.length])).toEqual([['one', 4], ['Put in order:\n1. first\n2. second', 2]]);
+    const middle = read('1. one', ABCD, ...list, 'A. 1-2\tB. 2-1', '3. thr', ABCD);
+    expect(middle.questions.map((q) => q.prompt)).toEqual(['one', 'Put in order:\n1. first\n2. second', 'thr']);
+  });
+
+  it('a list that may also be questions is reported at each of them', () => {
+    const { questions } = read('1. one', ABCD, ...list);
+    expect(questions.slice(1).map((q) => q.issues[0])).toEqual(Array(3).fill(expect.stringMatching(/đếm lại từ 1/)));
+    const parts = read('1. one', ABCD, '2. two', ABCD, 'II. VERBS', '1. go', '2. see');
+    expect(parts.questions.flatMap((q) => q.issues)).toEqual(Array(4).fill(NO_ANSWER));
+  });
+});
+
+describe('time', () => {
+  it.each<[string, string[]]>([
+    ['spaces in a key', ['Câu 1. x', 'ĐÁP ÁN', `1. went${' '.repeat(10_000)}x`]],
+    ['spaces after a number', ['Câu 1. x', 'ĐÁP ÁN', `1${' '.repeat(10_000)}x`]],
+    ['"A." again and again', ['Câu 1. x', ' A.'.repeat(10_000)]],
+    ['spaces after a letter', ['Câu 1. x', `B.${' '.repeat(10_000)}x`]],
+    ['many titles', ['Câu 1. x', ABCD, 'Câu 2. y', ABCD, ...Array(3000).fill('Đáp án'), 'Câu 3. z', ABCD]],
+    ['many "Hết"', ['Câu 1. x', ABCD, ...Array.from({ length: 1500 }, (_, i) => ['Hết', `Câu ${(i % 99) + 2}. y${i}`, ABCD]).flat()]],
+  ])('stays short with %s', (_, lines) => {
+    read('Câu 1. x');
+    const start = performance.now();
+    read(...lines);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

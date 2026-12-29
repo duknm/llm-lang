@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đổi chỗ một câu có lỗi với một câu không lỗi; nút "Câu N" tới phần tử có tên; hai ghi chú giống nhau
 // 2026-12-29: tạo file
 
 import { readFileSync } from 'fs';
@@ -135,6 +136,20 @@ describe('Importing an exam into the quiz editor', () => {
   });
 });
 
+it('shows two notes with the same text', async () => {
+    const error = vi.spyOn(console, 'error');
+    vi.doMock('@/lib/examFile', () => ({
+      openExamFile: async () => ({
+        sheets: ['S'],
+        read: () => ({ questions: [], passages: [], unreadable: [], unused: [], notes: ['Giống nhau.', 'Giống nhau.'], problem: null }),
+      }),
+    }));
+    const editor = await openEditor();
+    await editor.choose(incomplete);
+    expect(await panel().findAllByText('Giống nhau.')).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+});
+
 describe('What is left to check after importing', () => {
   const entries = () => within(review()).queryAllByRole('listitem').map((item) => item.textContent);
 
@@ -144,13 +159,16 @@ describe('What is left to check after importing', () => {
     await editor.actor.click(await importButton());
     expect(entries()).toEqual(['3 câu chưa có đáp án:Câu 3Câu 4Câu 5', 'Đáp án ghi trong file không có trong các lựa chọn của câu.Câu 5Đã xem']);
 
-    await editor.click('Đưa câu 3 xuống');
+    // Question 6 has nothing to check: only the list of a question that moves may change.
+    await editor.click('Đưa câu 5 xuống');
+    expect(entries()).toEqual(['3 câu chưa có đáp án:Câu 3Câu 4Câu 6', 'Đáp án ghi trong file không có trong các lựa chọn của câu.Câu 6Đã xem']);
+    await editor.click('Đưa câu 6 lên');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 3Câu 4Câu 5');
     await editor.click('Xóa câu 1');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 2Câu 3Câu 4');
 
     await editor.actor.click(within(review()).getAllByRole('button', { name: 'Câu 3' })[0]);
-    expect(document.activeElement).toHaveTextContent(/^Câu 3/);
+    expect(screen.getByRole('group', { name: 'Câu 3' })).toHaveFocus();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     await editor.actor.click(screen.getByRole('radio', { name: 'Câu 3: lựa chọn 2 là đáp án đúng' }));
     expect(entries()[0]).toBe('2 câu chưa có đáp án:Câu 2Câu 4');

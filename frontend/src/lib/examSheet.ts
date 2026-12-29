@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đáp án gõ không có dấu [b], [u]; nhận loại câu tự luận; cột bị lặp không làm đáp án thành vị trí
 // 2026-12-28: tạo file
 
 import { finishExam, LITERAL_MARKS, MAX_OPTIONS, plainKey, splitAnswers } from '@/lib/importedExam';
@@ -63,9 +64,10 @@ function findHeader(sheet: Sheet): Header | null {
       const number = NUMBER_OPTION.exec(name);
       const position = number ? Number(number[1]) - 1 : (LETTER_OPTION.exec(name)?.[1].charCodeAt(0) ?? NaN) - 97;
       if (Number.isNaN(position)) return;
-      if (number) isNumbered = true;
-      if (options[position] === undefined) options[position] = index;
-      else repeated.push(cells[index].text);
+      if (options[position] === undefined) {
+        options[position] = index;
+        if (number) isNumbered = true;
+      } else repeated.push(cells[index].text);
     });
     const used = new Set([...Object.values(columns), ...options]);
     const unknown = cells.flatMap(({ text }, index) => (text && !used.has(index) && !repeated.includes(text) ? [text] : []));
@@ -127,12 +129,14 @@ function readQuestion(row: SheetRow, header: Header): ImportedQuestion {
 
   let answers: string[] = [];
   const type = at(row, columns.type).text;
-  if (type && !/multiple.?choice|single|trắc nghiệm|chọn/i.test(type)) {
+  const isTypedType = !isChoice && /tự luận|gõ|điền|fill|trả lời ngắn|short|essay|open/i.test(type);
+  if (type && !isTypedType && !/multiple.?choice|single|trắc nghiệm|chọn/i.test(type)) {
     issues.push(`Loại câu "${type}" có thể không phải câu chọn một đáp án.`);
   } else if (answer && !isAnswerUnsure) {
     if (!isChoice) {
       if (/^[A-H]$/.test(answer)) issues.push(`Đáp án là chữ cái ${answer} nhưng câu không có lựa chọn nào.`);
-      else answers = splitAnswers(answer);
+      // What a learner types has no format. Marks that are in the file itself were reported.
+      else answers = splitAnswers(answer.replace(/\[\/?[ub]\]/g, ''));
     } else {
       const result = readAnswer(answer, optionCells.map(({ text }) => text), isNumbered);
       if ('issue' in result) issues.push(result.issue);

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: phần sau có câu hỏi mới thì chưa hết đề hoặc là mã đề khác; bảng đáp án chỉ đọc theo một hướng; không chắc thì bỏ trống và báo
 // 2026-12-29: bài đọc giữ câu dẫn để hiện trong khung xem trước
 // 2026-12-29: đề đánh số trần nhận được "ĐÁP ÁN: 1.A 2.B"; "Đáp án: 2.B" dưới câu 2 là B; đáp án một phần không thành đáp án gõ
 // 2026-12-29: đọc đáp án cùng dòng với tiêu đề hoặc tên phần, gộp bảng không hiểu được, nhận nhãn kiểu Trung Quốc
@@ -30,6 +31,7 @@ const NOTES: Record<ParagraphNote, string> = {
   ruby: 'Có phiên âm đặt trên chữ, web chỉ lấy chữ.',
   numbering: 'Có kiểu đánh số tự động mà web không hiểu.',
   embedded: 'Có tài liệu khác được nhúng vào, web không đọc được.',
+  footnote: 'Có chú thích cuối trang hoặc cuối bài, web không đọc phần chú thích.',
 };
 
 // ---------------------------------------------------------------- Lines
@@ -70,6 +72,17 @@ const textOf = (lines: Line[], gap?: string) => {
   const runs = join(lines, gap);
   return toMarked(runs, { bold: commonStyle(runs, 'bold') !== true });
 };
+/** The options in these lines. A letter alone in its cell has its text in the next one. */
+function optionsOf(lines: Line[]): FoundOptions | null {
+  const cells = new Set<number>();
+  let position = 0;
+  lines.forEach(({ text, cell }, i) => {
+    const before = lines[i - 1]?.cell;
+    if (cell && before && before.table === cell.table && before.row === cell.row && before.column !== cell.column) cells.add(position);
+    position += text.length + 1;
+  });
+  return findOptions(join(lines), cells);
+}
 const rawOf = (lines: Line[]) => plainText(join(lines)).replace(/\t/g, ' ').trim();
 
 // ---------------------------------------------------------------- What a line is
@@ -78,8 +91,9 @@ const QUESTION = /^\s*(câu hỏi|câu|question|bài)\s*(\d{1,3})\s*(?:[.:)、]+
 const BARE_QUESTION = /^\s*(\d{1,3})\s*(?:[.)](?!\d)|、(?!\s*\d))\s*/;
 const HEADING =
   /^\s*((?:phần|part|section)\s+([IVX]+|\d{1,2}|[A-H])(?![\p{L}\p{N}])|phần\s+(trắc nghiệm|tự luận|đọc hiểu|nghe|viết)(?!\p{L}))\s*[.:)\-–]*\s*/iu;
+const MAJOR_NUMBER = /^\s*(?:phần|part|section)\s+(?:[IVX]+|\d{1,2}|[A-H])\s*[.:)\-–]\s*/iu;
 const ROMAN_HEADING = /^\s*(([IVX]{1,5})\s*[.:)\-–])\s*/;
-const LETTER_HEADING = /^\s*([A-H])\s*[.:)]\s+(?=\P{Ll}*$)(?=(?:.*\p{Lu}){4})/u;
+const LETTER_HEADING = /^\s*([A-H])\s*[.:)]\s+(?=\S)(?=\P{Ll}*$)(?=(?:.*\p{Lu}){4})/u;
 
 const ENGLISH_ORDER =
   /^\W*(?:mark|choose|circle|read|give|complete|fill|rewrite|find|put|write|listen|look|underline|select|pick|match|arrange|rearrange|reorder|make|use|combine|supply|identify|decide|answer|indicate|finish|correct|change|turn|tick)\s+(?:the|a|an|one|each|your|these|this|those|all|in|with|out|at|to|and|or|from|whether|only|sentences?|words?|questions?|correct|following|appropriate|suitable|best|full|new|complete|meaningful)\b/i;
@@ -106,13 +120,16 @@ const EXPLANATION = /^[^\p{L}\p{N}_.…]*(?:giải thích|lời giải|hướng 
 
 const END = /^[^\p{L}\p{N}]*(?:hết|the end)[^\p{L}\p{N}]*$/iu;
 const KEY_TITLE =
-  /^[^\p{L}]*(?:bảng đáp án|answer keys?|đáp án\s+(?:và|chi tiết|tham khảo|đề|mã|môn)|hướng dẫn chấm)(?!\p{L})/iu;
+  /^[^\p{L}]*(?:(?:phần|bảng|gợi ý)\s+đáp án|answer keys?|đáp án\s+(?:[-–]\s*)?(?:và|chi tiết|tham khảo|gợi ý|thang điểm|biểu điểm|đề|mã|môn)|hướng dẫn chấm)(?!\p{L})/iu;
 const MAX_TITLE = 80;
+/** Stands above an exam when a file holds several of them. */
+const EXAM_CODE = /^[^\p{L}\p{N}]*(?:mã đề(?: thi)?|đề(?: thi)?(?: số)?)\s*[:.]?\s*\d{1,4}(?![\p{L}\p{N}])/iu;
+const isExamCode = (text: string) => text.length <= MAX_TITLE && EXAM_CODE.test(text) && countPairs(text) === 0;
 /** Also stands above the answer of a single question. */
 const SHORT_TITLE = /^[^\p{L}]*(?:(đáp án|answers?|keys?|(?:参考)?答案)|(?:phần\s+)?(?:lời giải|hướng dẫn giải|giải thích)(?:\s+chi tiết)?)[^\p{L}]*$/iu;
 
 /** The words that may have a whole key behind them. */
-const KEY_WORDS = /^[^\p{L}\p{N}]*(?:bảng đáp án|answer keys?|đáp án|answers?|keys?|hướng dẫn chấm|(?:参考)?答案)(?!\p{L})[\s:.)\-–]*/iu;
+const KEY_WORDS = /^[^\p{L}\p{N}]*(?:(?:phần|bảng|gợi ý)\s+đáp án|answer keys?|đáp án|answers?|keys?|hướng dẫn chấm|(?:参考)?答案)(?!\p{L})[\s:.)\-–]*/iu;
 
 interface Title {
   mode: Mode;
@@ -121,11 +138,22 @@ interface Title {
   /** Also stands above or before the answer of a single question. */
   isWeak: boolean;
 }
-/** How the part after the questions gives typed answers: as such, only in a line "Đáp án:", or either way. */
-type Mode = 'key' | 'solutions' | 'both';
+/**
+ * How the part after the questions gives typed answers: as such, only in a line "Đáp án:", or either way. Without a
+ * title of a key ("HẾT" is none) any text may stand there: 'letters' takes no other answers.
+ */
+type Mode = 'key' | 'solutions' | 'both' | 'letters';
 
 function readTitle(text: string): Title | null {
-  if (END.test(text)) return { mode: 'key', to: text.length, isWeak: false };
+  // "III. ĐÁP ÁN"
+  const numbered = MAJOR_NUMBER.exec(text) ?? ROMAN_HEADING.exec(text);
+  const own = numbered && readKeyTitle(text.slice(numbered[0].length));
+  if (numbered && own && numbered[0].length + own.to === text.length) return { ...own, to: text.length, isWeak: false };
+  return readKeyTitle(text);
+}
+
+function readKeyTitle(text: string): Title | null {
+  if (END.test(text)) return { mode: 'letters', to: text.length, isWeak: false };
   const key = findInlineKey(text);
   const title = KEY_TITLE.exec(text);
   if (title && (key !== null || text.length - title[0].length <= MAX_TITLE)) {
@@ -139,7 +167,7 @@ function readTitle(text: string): Title | null {
   return short && { mode: short[1] ? 'key' : 'solutions', to: text.length, isWeak: true };
 }
 
-const PAIR = /(?:(?:câu|question)\s*)?(\d{1,3})\s*[.:)、\-–]?\s*([A-H])(?![\p{L}\p{N}])[.,;|]?/giu;
+const PAIR = /(?:(?:câu|question)\s*)?(\d{1,3})\s*(?:[.:)、\-–]\s*)?([A-H])(?![\p{L}\p{N}])[.,;|]?/giu;
 /** Pairs in a line with other text: "2 a day" is none. */
 const CLEAR_PAIR = /(?<!\d)\d{1,3}(?:\s*[.:)、\-–]\s*[A-Ha-h]|\s*[A-H])(?![\p{L}\p{N}])/gu;
 const countPairs = (text: string) => text.match(CLEAR_PAIR)?.length ?? 0;
@@ -171,70 +199,208 @@ function findInlineKey(text: string): number | null {
   return start ?? null;
 }
 
+/** Numbers inside a question: things to match or to put in order. */
+const ITEM = /(?:^|\s)(\d{1,2})\s*[.)\-–](?!\d)/g;
+
 const questionNumber = (text: string) => Number(QUESTION.exec(text)?.[2] ?? BARE_QUESTION.exec(text)?.[1] ?? NaN);
 
-const startsOptions = (text: string) => /^\s*\(?A\s?[.)、]/.test(text) || /\sA\s?[.)、].*\sB\s?[.)、]/.test(text);
+function startsOptions(text: string): boolean {
+  if (/^\s*\(?A\s?[.)、]/.test(text)) return true;
+  const a = /\sA\s?[.)、]/.exec(text);
+  return a !== null && /\sB\s?[.)、]/.test(text.slice(a.index + a[0].length));
+}
 
-/** Where the questions end and the answers begin. */
-function findEnd(lines: Line[]): number {
+/** Only the letters and digits, to compare two prints of a question. */
+const lettersOf = (text: string) => plainKey(text).replace(/[^\p{L}\p{N}]/gu, '');
+
+/** A question as it stands in the file, in the exam or printed again below it. */
+interface Printed {
+  line: number;
+  number: number;
+  prompt: string;
+  hasOptions: boolean;
+  /** Nothing above it is the same. */
+  isNew: boolean;
+}
+
+function findPrinted(lines: Line[]): Printed[] {
+  const { starts } = findStarts(lines);
+  const seen = new Set<string>();
+  return starts.map(({ line, number, to }, index) => {
+    const block = lines.slice(line, starts[index + 1]?.line);
+    const stop = block.findIndex(({ text }, i) => i > 0 && (ANSWER.test(text) || EXPLANATION.test(text) || CHOSEN.test(text)));
+    const own = [cut(block[0], to), ...block.slice(1, stop < 0 ? undefined : stop)];
+    const found = optionsOf(own);
+    const hasOptions = found !== null && found.options.length > 1;
+    const prompt = lettersOf(plainText(hasOptions ? sliceRuns(join(own), 0, found.start) : own[0].runs));
+    const options = hasOptions ? found.options.map((option) => plainKey(plainText(option.content))) : [];
+    const key = JSON.stringify([number, options]);
+    // A key may leave the question out and print its options only.
+    const isNew = !seen.has(key + prompt) && !(prompt === '' && seen.has(key));
+    seen.add(key + prompt).add(key);
+    return { line, number, prompt, hasOptions, isNew };
+  });
+}
+
+/** For each line, the first of `items` at or after it. */
+function nextOf<T>(count: number, items: T[], lineOf: (item: T) => number): (T | null)[] {
+  const next: (T | null)[] = Array(count + 1).fill(null);
+  let last = items.length - 1;
+  for (let i = count - 1; i >= 0; i--) {
+    next[i] = next[i + 1];
+    while (last >= 0 && lineOf(items[last]) === i) next[i] = items[last--];
+  }
+  return next;
+}
+
+/** "D." alone in its cell has its text in the next one: "Hết" may be an option. */
+const isOptionCell = (lines: Line[], i: number) => {
+  const [before, own] = [lines[i - 1], lines[i]];
+  return Boolean(
+    own.cell && before?.cell?.table === own.cell.table && before.cell.row === own.cell.row && /^\s*\(?[A-H]\s?[.)、]\s*$/.test(before.text)
+  );
+};
+
+/** Where the questions end, and whether another exam starts there instead of the answers. */
+function findEnd(lines: Line[]): { end: number; isOther: boolean } {
+  const count = lines.length;
+  const texts = lines.map(({ text }) => text);
+  const titles = texts.map((text, i) => (isOptionCell(lines, i) ? null : readTitle(text)));
   let last = NaN;
   /** For each line, the number that the next numbered line starts with. */
   const next: (number | null)[] = [];
-  for (let i = lines.length - 1, number: number | null = null; i >= 0; i--) {
+  for (let i = count - 1, number: number | null = null; i >= 0; i--) {
     next[i] = number;
-    const text = afterHeading(lines[i].text);
+    const text = afterHeading(texts[i]);
     const own = /^\s*\d+\s*$/.test(text) ? Number(text) : questionNumber(text);
     if (!Number.isNaN(own)) number = own;
     else if (countPairs(text) >= MANY_PAIRS) number = parseInt(text.match(CLEAR_PAIR)![0]);
   }
+
+  const printed = findPrinted(lines);
+  const lineOf = (question: Printed) => question.line;
+  const lineNumbers = texts.map((_, i) => i);
+  const nextPrinted = nextOf(count, printed, lineOf);
+  const nextNew = nextOf(count, printed.filter(({ hasOptions, isNew }) => hasOptions && isNew), lineOf);
+  const nextCode = nextOf(count, lineNumbers.filter((i) => isExamCode(texts[i])), Number);
+  const nextKey = nextOf(count, lineNumbers.filter((i) => titles[i] && titles[i].mode !== 'letters'), Number);
+  /** Names of parts that stand nowhere above. */
+  const parts = new Set<string>();
+  const nextPart = nextOf(
+    count,
+    lineNumbers.filter((i) => {
+      const heading = titles[i] ? null : headingAt(lines, i);
+      if (!heading) return false;
+      const name = `${heading.isMajor} ${heading.part}`;
+      const isFirst = !parts.has(name);
+      parts.add(name);
+      return isFirst;
+    }),
+    Number
+  );
+  const firstMajor = lineNumbers.find((i) => readHeading(texts[i])?.isMajor) ?? count;
+  /** How many questions with options stand in or after a line, and how many of them are new. */
+  const totals: { all: number; fresh: number }[] = Array(count + 1).fill({ all: 0, fresh: 0 });
+  for (let i = count - 1; i >= 0; i--) {
+    const own = nextPrinted[i]?.line === i ? nextPrinted[i]! : null;
+    const { all, fresh } = totals[i + 1];
+    totals[i] = { all: all + Number(own?.hasOptions ?? false), fresh: fresh + Number((own?.hasOptions && own.isNew) ?? false) };
+  }
+
   /** The last question, and how many items 1, 2... it has to match: "Đáp án: 1-C, 2-A" is then its own answer. */
-  let question = { number: NaN, items: 0 };
+  let question = { line: 0, number: NaN, items: 0 };
+  /**
+   * What stands below a line that looks like the end. New questions are no answers: either the exam goes on, or it is
+   * another one, whose key must not be used for this one.
+   */
+  const lookAfter = (i: number, title: Title | null): 'answers' | 'exam' | 'other' => {
+    const fresh = nextNew[i];
+    const code = nextCode[i];
+    const key = nextKey[i] ?? count;
+    if (fresh && (code === null || code > fresh.line)) {
+      if (!(fresh.number <= question.number)) return 'exam';
+      const part = nextPart[i];
+      if (part !== null && part <= fresh.line) return 'exam';
+    }
+    if (code !== null && code <= key) {
+      const first = nextPrinted[code];
+      // "MÃ ĐỀ 101" may also stand above the key.
+      if (first && (fresh || (first.line < (nextKey[code] ?? count) && first.isNew && !readsAsAnswer(texts[first.line])))) return 'other';
+    }
+    if (totals[i].fresh * 2 > totals[i].all) return 'other';
+    if (!title || title.mode === 'letters') {
+      const following = nextPrinted[i];
+      if (following && following.line < key && following.number === question.number + 1) return 'exam';
+    }
+    // "Lời giải" below the last question of a part, and then a part without options.
+    const part = nextPart[i + 1];
+    const isPart = part !== null && readHeading(texts[part])!.isMajor && nextPrinted[part] !== null;
+    return title?.isWeak && title.to === texts[i].length && isPart && firstMajor < i ? 'exam' : 'answers';
+  };
+
   /** "1." starts no question then, see `findStarts`. */
   let hasWords = false;
   const isOwnAnswer = (pairs: { number: number }[]) =>
     question.items > 1 && !(question.number > question.items && pairs.some(({ number }) => number === question.number));
   /** Whether options stand below this line, before the next number. */
   const hasOptions = (i: number) => {
-    const end = lines.findIndex(({ text }, j) => j > i && !Number.isNaN(questionNumber(text)));
-    return lines.slice(i, end < 0 ? undefined : end).some(({ text }) => startsOptions(text));
+    let end = i + 1;
+    while (end < count && Number.isNaN(questionNumber(texts[end]))) end++;
+    return texts.slice(i, end).some(startsOptions);
   };
-  /** Whether the exam goes on: a part of it may have its own key. */
-  const hasOptionsAfter = (i: number) => {
-    for (const { text } of lines.slice(i + 1)) {
-      if (readTitle(text)) return false;
-      if (startsOptions(text)) return true;
-    }
-    return false;
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const { text } = lines[i];
+  const pairsAt = texts.map((text, i) => (isOptionCell(lines, i) ? [] : readPairs(text.slice(headingAt(lines, i)?.to ?? 0))));
+  /** The highest number in the lines of pairs that start here. */
+  const highest: number[] = Array(count + 1).fill(0);
+  for (let i = count - 1; i >= 0; i--) {
+    if (pairsAt[i].length > 0) highest[i] = Math.max(highest[i + 1], ...pairsAt[i].map(({ number }) => number));
+  }
+
+  for (let i = 0; i < count; i++) {
+    const text = texts[i];
     if (!Number.isNaN(last)) {
-      const title = readTitle(text);
-      if ((title && !title.isWeak) || readPairs(afterHeading(text)).length >= MANY_PAIRS) return i;
-      if (title) {
+      const title = titles[i];
+      let isEnd = false;
+      if (isExamCode(text)) isEnd = lookAfter(i, null) === 'other';
+      else if (title && !title.isWeak) isEnd = true;
+      // Without a title these are only a key when they go up to the last question; else they may belong to it.
+      else if (pairsAt[i].length >= MANY_PAIRS && (title || !(highest[i] < question.number))) isEnd = true;
+      else if (title) {
         // Above a single answer the next question goes on counting; before a key or solutions it starts again.
         const isInline = title.to < text.length;
         const following = next[i];
-        if (following === null ? isInline : following <= last) {
-          if (!isInline || !(isOwnAnswer(readPairs(text.slice(title.to))) || hasOptionsAfter(i))) return i;
-        }
+        isEnd =
+          (following === null ? isInline : following <= last) &&
+          !(isInline && isOwnAnswer(readPairs(text.slice(title.to))));
+      }
+      const after = isEnd ? lookAfter(i, title) : 'exam';
+      if (after !== 'exam') {
+        // The title may be a cell of the key table, such as "Đáp án".
+        let end = i;
+        while (lines[i].cell && lines[end - 1]?.cell?.table === lines[i].cell!.table && end - 1 > question.line) end--;
+        return { end, isOther: after === 'other' };
       }
     }
     const number = questionNumber(text);
     const word = QUESTION.exec(text);
     if (word && !/^bài/i.test(word[1])) hasWords = true;
-    if (!hasWords && headingAt(lines, i)) question = { number: NaN, items: 0 };
+    if (!hasWords && headingAt(lines, i)) question = { line: i, number: NaN, items: 0 };
     // Where the numbers started again inside a question, those that go on counting are its items, unless they have options.
     const isItem = number <= question.number || (question.items > 1 && number === question.items + 1 && !hasOptions(i));
     const label = word ?? (!hasWords && !isItem ? BARE_QUESTION.exec(text) : null);
-    if (label) question = { number, items: 0 };
+    if (label) question = { line: i, number, items: 0 };
     if (!Number.isNaN(number)) last = number;
-    for (const [, item] of text.slice(label?.[0].length ?? 0).matchAll(/(?:^|\s)(\d{1,2})\s*[.)\-–](?!\d)/g)) {
+    for (const [, item] of text.slice(label?.[0].length ?? 0).matchAll(ITEM)) {
       if (Number(item) === question.items + 1) question.items++;
     }
   }
-  return lines.length;
+  return { end: count, isOther: false };
 }
+
+/** "Câu 1: B", "1. B. goes" */
+const readsAsAnswer = (text: string) => {
+  const label = QUESTION.exec(text) ?? BARE_QUESTION.exec(text);
+  return readPairs(text).length > 0 || /^[A-H](?:\s*[.)]|\s*$)/.test(text.slice(label?.[0].length ?? 0));
+};
 
 interface Heading {
   title: string;
@@ -282,6 +448,8 @@ interface Start {
   number: number;
   /** Length of the label. */
   to: number;
+  /** The count began again without a reason: this may be a list inside a question, or the question above it. */
+  isUnsure?: boolean;
 }
 
 /**
@@ -312,7 +480,11 @@ function findStarts(lines: Line[]): { starts: Start[]; orders: Set<number> } {
 
   let starts: Start[] = [];
   /** Where the count last began again, and the number before. */
-  let restart: { length: number; last: number } | null = null;
+  let restart: { length: number; last: number; isList: boolean } | null = null;
+  const hasOptionsIn = (from: number, to: number | undefined) => (optionsOf(lines.slice(from, to))?.options.length ?? 0) > 1;
+  /** Whether a list of items without options stands in the question before it: its last item may have those of the question. */
+  const isListOf = (length: number) =>
+    starts.slice(length, -1).every(({ line }, index) => !hasOptionsIn(line, starts[length + index + 1].line));
   lines.forEach((_, i) => {
     const word = words[i];
     if (word) {
@@ -327,19 +499,29 @@ function findStarts(lines: Line[]): { starts: Start[]; orders: Set<number> } {
     const number = Number(bare[1]);
     const last = starts[starts.length - 1]?.number;
     const hasOptions = () => {
-      const next = bares.findIndex((other, j) => j > i && other !== null);
-      const block = lines.slice(i, next < 0 ? undefined : next);
-      return (findOptions(join(block))?.options.length ?? 0) > 1;
+      let next = i + 1;
+      while (next < lines.length && !bares[next]) next++;
+      return hasOptionsIn(i, next);
     };
-    if (last !== undefined && number !== last + 1) {
-      if (restart && number === restart.last + 1 && number !== 1) {
-        // The numbers in between were a list inside a question.
-        starts = starts.slice(0, restart.length);
-        restart = null;
-      } else if (number === 1) restart = { length: starts.length, last };
-      else if (!(number > last && number <= last + 3 && hasOptions())) return;
+    if (restart && number === restart.last + 1 && number !== 1 && (number !== last + 1 || (restart.isList && isListOf(restart.length)))) {
+      // The numbers in between were a list inside a question.
+      starts = starts.slice(0, restart.length);
+      restart = null;
+    } else if (last !== undefined && number !== last + 1) {
+      if (number === 1) {
+        const from = starts[starts.length - 1].line;
+        const isApart = lines.slice(from + 1, i).some((line, j) => headingAt(lines, from + 1 + j) || isOrder(line) || readTitle(line.text));
+        restart = { length: starts.length, last, isList: !isApart && !hasOptionsIn(from, i) && !hasOptions() };
+      } else if (!(number > last && number <= last + 3 && hasOptions())) return;
     } else if (last === undefined && number !== 1 && !bares.some((other) => Number(other?.[1]) === number + 1)) return;
-    starts.push({ line: i, number, to: bare[0].length });
+    starts.push({ line: i, number, to: bare[0].length, isUnsure: restart?.isList });
+  });
+  const { length, isList } = restart ?? { length: 0, isList: false };
+  if (isList && starts.length > length + 1 && isListOf(length) && hasOptionsIn(starts[starts.length - 1].line, undefined)) {
+    starts = starts.slice(0, length);
+  }
+  starts.forEach((start, index) => {
+    if (start.number === 1 && start.isUnsure) starts[index - 1].isUnsure = true;
   });
   return { starts, orders };
 }
@@ -394,6 +576,12 @@ function readChoice(text: string, options: string[]): { indexes: number[]; rest:
   return { indexes: [...new Set(indexes)], rest: named >= 0 ? '' : rest };
 }
 
+const ANSWER_LINE = 'dòng đáp án';
+const hasItems = (text: string, pairs: { number: number }[]) => {
+  const items = new Set([...text.matchAll(ITEM)].map(([, item]) => Number(item)));
+  return pairs.every(({ number }) => items.has(number));
+};
+
 function addAnswer(draft: Draft, name: string, text: string) {
   if (!/[\p{L}\p{N}]/u.test(text)) return;
   const pairs = readPairs(halfWidth(text));
@@ -409,8 +597,11 @@ function addAnswer(draft: Draft, name: string, text: string) {
     if (choice.rest) draft.explanations.push(choice.rest);
   } else if (/^\s*[A-H]\s*[.)]?\s*$/.test(halfWidth(text))) {
     draft.issues.push(`Đáp án trong ${name} là chữ cái ${text.trim()} nhưng không đọc được lựa chọn nào.`);
-  } else if (isOfThis && pairs.some(({ number }) => number < draft.number)) {
-    // Below question 1, "1-C, 2-A" can only match its items: question 2 was not asked yet.
+  } else if (
+    isOfThis &&
+    (pairs.some(({ number }) => number < draft.number) || (name === ANSWER_LINE && pairs.length > 1 && !hasItems(draft.prompt, pairs)))
+  ) {
+    // Below question 1, "1-C, 2-A" can only match items that it has.
     draft.issues.push(`"${text.trim()}" là đáp án của nhiều câu nên không dùng cho câu này.`);
   } else draft.sources.push({ name, typed: splitAnswers(text) });
 }
@@ -441,6 +632,8 @@ class ExamReader {
   /** Unknown text since the last instruction. */
   private hasUnknown = false;
   private restarts = 0;
+  /** Of the last heading "I.", "II."... */
+  private roman = 0;
   /** Smaller headings only tell parts apart when there are no bigger ones. */
   private readonly hasMajorParts: boolean;
 
@@ -449,7 +642,7 @@ class ExamReader {
   }
 
   read(): ImportedExam {
-    const end = findEnd(this.lines);
+    const { end, isOther } = findEnd(this.lines);
     const body = this.lines.slice(0, end);
     const { starts, orders } = findStarts(body);
     this.readBetween(body.slice(0, starts[0]?.line ?? end), orders, 0);
@@ -461,13 +654,24 @@ class ExamReader {
       if (following !== undefined && following > start.number + 1) {
         this.drafts[index].issues.push(`Sau câu này số câu nhảy tới ${following}: có thể web đọc sót câu.`);
       }
+      if (start.isUnsure) {
+        this.drafts[index].issues.push('Ở đây số câu đếm lại từ 1 mà không có tên phần: có thể là danh sách nằm trong một câu.');
+      }
     });
-    this.readKey(this.lines.slice(end), body);
+    if (isOther) this.reportForeign(findStarts(this.lines.slice(end)).starts.map(({ number }) => number));
+    else this.readKey(this.lines.slice(end), body);
     return this.finish();
   }
 
   private setPart(heading: Heading) {
     if (heading.isMajor || !this.hasMajorParts) this.part = heading;
+  }
+
+  private reportForeign(numbers: number[]) {
+    this.notes.push(
+      `Sau phần đề còn ${numbers.length} câu có nội dung khác với đề (câu ${numbers.join(', ')}), web không đọc. ` +
+        'Nếu file có nhiều mã đề, hãy tách mỗi đề thành một file.'
+    );
   }
 
   private leave(line: Line) {
@@ -485,6 +689,12 @@ class ExamReader {
       let line = lines[i];
       const heading = headingAt(lines, i);
       if (heading) {
+        const roman = /^[IVX]+$/.test(heading.title) ? Number(heading.part) : 0;
+        const mayBelong = this.previous?.options.length === 0 && /\p{Ll}/u.test(line.text.slice(heading.to));
+        if (roman && mayBelong && (roman === 1 || roman !== this.roman + 1)) {
+          this.previous!.issues.push(`Dòng có số "${heading.title}" sau câu này được coi là tên phần: hãy xem nó có thuộc câu này không.`);
+        }
+        this.roman = roman;
         this.setPart(heading);
         this.group = null;
         this.previous = null;
@@ -521,21 +731,31 @@ class ExamReader {
 
   private readQuestion(start: Start, block: Line[], orders: Set<number>) {
     const lines = [cut(block[0], start.to), ...block.slice(1)];
-    const isTypedSoFar = (until: number) => !findOptions(join(lines.slice(0, until)));
+    const isTypedSoFar = (until: number) => !optionsOf(lines.slice(0, until));
+    /** "I. ..." and "II. ..." in a question that has its options, such as "Only I", below them. */
+    const isListed = (index: number) => {
+      const heading = readHeading(lines[index].text)!;
+      if (heading.isMajor || !ROMAN_HEADING.test(lines[index].text) || isOrder(cut(lines[index], heading.to))) return false;
+      const end = lines.findIndex(
+        (line, i) => i > index && (isOrder(line) || ANSWER.test(line.text) || EXPLANATION.test(line.text) || readHeading(line.text)?.isMajor)
+      );
+      const rest = optionsOf(lines.slice(index + 1, end < 0 ? undefined : end));
+      return rest !== null && !rest.error;
+    };
     let stop = 1;
     while (stop < lines.length) {
       const line = lines[stop];
-      if (headingAt(lines, stop) || orders.has(start.line + stop) || ANSWER.test(line.text) || EXPLANATION.test(line.text)) break;
+      if ((headingAt(lines, stop) && !(isTypedSoFar(stop) && isListed(stop))) || orders.has(start.line + stop) || ANSWER.test(line.text) || EXPLANATION.test(line.text)) break;
       if (CHOSEN.test(line.text) && !isTypedSoFar(stop)) break;
       if (isOrder(line)) {
         // "Choose the best answer." may also be a line of the question, with its options below.
-        const rest = findOptions(join(lines.slice(stop + 1)));
+        const rest = optionsOf(lines.slice(stop + 1));
         if (!isTypedSoFar(stop) || !rest || isPassageOrder(line.text)) break;
       }
       stop++;
     }
 
-    const found = findOptions(join(lines.slice(0, stop)));
+    const found = optionsOf(lines.slice(0, stop));
     const { region, left } = splitAfterOptions(lines.slice(0, stop), found);
     const draft = this.addDraft(start.number, region, found);
     draft.raw = rawOf([block[0], ...region.slice(1)]);
@@ -555,7 +775,7 @@ class ExamReader {
       const answer = ANSWER.exec(text);
       const explanation = EXPLANATION.exec(text);
       if (answer) {
-        addAnswer(draft, 'dòng đáp án', written(lines[i], answer[0].length));
+        addAnswer(draft, ANSWER_LINE, written(lines[i], answer[0].length));
         this.addNotes(draft, [lines[i++]]);
       } else if (CHOSEN.test(text)) addExplanation(draft, [lines[i++]]);
       else if (explanation) {
@@ -602,6 +822,8 @@ class ExamReader {
     if (!found && /(^|\n)\s*a\s?[.)]/.test(plainText(runs)) && /(^|\s)b\s?[.)]/.test(plainText(runs))) {
       draft.issues.push('Lựa chọn viết bằng chữ thường (a, b, c): web chỉ nhận A, B, C.');
     }
+    const pairs = region.find((line, i) => i > 0 && !isOptionCell(region, i) && readPairs(line.text).length >= MANY_PAIRS);
+    if (pairs) draft.issues.push(`Dòng "${rawOf([pairs])}" trong câu này không rõ là một phần của đề hay là đáp án.`);
     if (!found && looksLikeOptions(halfWidth(plainText(runs)))) {
       draft.issues.push('Có vẻ có lựa chọn A, B, C nhưng web không đọc được.');
     }
@@ -637,7 +859,7 @@ class ExamReader {
       (headings(lines, true).length === 0 &&
         headings(body, false).length === 0 &&
         headings(lines, false).every((heading) => this.drafts.some((draft) => draft.part?.part === heading.part)));
-    let mode: Mode = 'key';
+    let mode: Mode = 'letters';
     let part: Heading | null = null;
     let entry: KeyEntry | null = null;
     let isRepeating = false;
@@ -658,17 +880,21 @@ class ExamReader {
         let end = i;
         while (lines[end]?.cell?.table === cell.table) end++;
         const rows = toRows(lines.slice(i, end));
-        const table = readKeyTable(rows);
+        const isTall = lines.slice(i, end).some((line) => line.cell?.isTall);
+        const table = isTall ? null : readKeyTable(rows);
         if (table) {
-          for (const { number, text: answer } of table) pairs.add(number, part, answer);
+          const isKey = mode !== 'letters' || rows.some((row) => row.some(isAnswerName));
+          const used = table.filter(({ text: answer }) => isKey || /^\s*[A-H]\s*[.)]?\s*$/.test(halfWidth(answer)));
+          for (const { number, text: answer } of used) pairs.add(number, part, answer);
+          if (used.length < table.length) skipped.push(rows.map((row) => row.join(' | ')).join('\n'));
           entry = null;
           i = end - 1;
           continue;
         }
         const isOfExams = hasManyAnswerColumns(rows);
-        const isExplaining = entry !== null && (entry as KeyEntry).mode !== 'key';
+        const isExplaining = entry !== null && !isKeyMode((entry as KeyEntry).mode);
         const hasEntries = lines.slice(i, end).some(({ text }) => readPairs(text).length > 0 || startsEntry(text));
-        if (isOfExams || !(isExplaining || hasEntries)) {
+        if (isOfExams || isTall || !(isExplaining || hasEntries)) {
           if (isOfExams) this.notes.push('Bảng đáp án có nhiều mã đề nên web không đọc. Hãy chỉ giữ cột của mã đề này.');
           if (lines.slice(i, end).some(({ text }) => !known.has(plainKey(text)))) {
             skipped.push(rows.map((row) => row.join(' | ')).join('\n'));
@@ -681,7 +907,7 @@ class ExamReader {
       // What stands behind a title or the name of a part is read as a line of its own.
       const title = readTitle(original.text);
       // "Lời giải" or "Đáp án: 1-C, 2-A" may also stand inside the solution of one question.
-      if (title && !(entry && (entry as KeyEntry).mode !== 'key' && title.isWeak)) {
+      if (title && !(entry && !isKeyMode((entry as KeyEntry).mode) && title.isWeak)) {
         mode = title.mode;
         entry = null;
         lines[i] = cut(lines[i], title.to);
@@ -705,12 +931,12 @@ class ExamReader {
         continue;
       }
       const word = QUESTION.exec(text);
-      const bare = !word && (mode === 'key' || !hasWords) ? BARE_QUESTION.exec(text) : null;
+      const bare = !word && (isKeyMode(mode) || !hasWords) ? BARE_QUESTION.exec(text) : null;
       const label = word ?? bare;
       const number = Number(word?.[2] ?? bare?.[1]);
-      if (label && (word || !current || current.mode === 'key' || number === current.number + 1)) {
+      if (label && (word || !current || isKeyMode(current.mode) || number === current.number + 1)) {
         // "13. went    14. gone"
-        const cuts = mode === 'key' ? [...text.matchAll(/(?:\t| {2,})\s*(\d{1,3})\s*[.)]\s/g)] : [];
+        const cuts = isKeyMode(mode) ? [...text.matchAll(/(?<=\t ?| {2})(\d{1,3})\s*[.)]\s/g)] : [];
         const inOrder = cuts.filter((match, index) => Number(match[1]) === number + index + 1);
         const bounds = inOrder.map((match) => match.index);
         const found = [
@@ -723,7 +949,7 @@ class ExamReader {
         // "1. went 2. gone": only a tab or more spaces show where an answer ends.
         const isRunOn = found.some(
           (piece) =>
-            mode === 'key' &&
+            isKeyMode(mode) &&
             [...piece.line.text.matchAll(/\s(\d{1,3})\s*[.)](?!\d)/g)].some((match) => Number(match[1]) === piece.number + 1)
         );
         if (!known.has(plainKey(text)) && (isRunOn || isJumble(text, found.map((piece) => piece.line.text)))) {
@@ -755,12 +981,7 @@ class ExamReader {
       if (typeof item === 'string') this.leaveText(item);
       else this.leave(item);
     }
-    if (foreign.length > 0) {
-      this.notes.push(
-        `Sau phần đề còn ${foreign.length} câu có nội dung khác với đề (câu ${foreign.join(', ')}), web không đọc. ` +
-          'Nếu file có nhiều mã đề, hãy tách mỗi đề thành một file.'
-      );
-    }
+    if (foreign.length > 0) this.reportForeign(foreign);
     for (const number of foreign) missing.delete(number);
     if (missing.size > 0) {
       this.notes.push(`Phần đáp án có câu ${[...missing].join(', ')} nhưng web không đọc được câu đó trong đề.`);
@@ -786,11 +1007,15 @@ class ExamReader {
   private readEntry({ number, part, mode, lines }: KeyEntry, missing: Set<number>): boolean {
     let stop = lines.findIndex(({ text }) => ANSWER.test(text) || EXPLANATION.test(text) || CHOSEN.test(text));
     if (stop < 0) stop = lines.length;
-    const found = findOptions(join(lines.slice(0, stop)));
+    const found = optionsOf(lines.slice(0, stop));
     const isReprint = found !== null && found.options.length > 1;
     const options = found?.options.map(optionText) ?? [];
+    // Many questions have the same options: "go, goes, going, gone".
+    const prompt = isReprint ? lettersOf(plainText(sliceRuns(join(lines.slice(0, stop)), 0, found.start))) : '';
     const isSame = (draft: Draft) =>
-      draft.options.length === options.length && options.every((option, i) => plainKey(option) === plainKey(draft.options[i]));
+      draft.options.length === options.length &&
+      options.every((option, i) => plainKey(option) === plainKey(draft.options[i])) &&
+      (prompt === '' || prompt === lettersOf(draft.prompt));
     if (isReprint) {
       const twins = this.drafts.filter((other) => other.number === number && isSame(other));
       if (twins.length === 0) return false;
@@ -806,18 +1031,20 @@ class ExamReader {
 
     let rest = lines;
     if (isReprint) {
-      const { picks, hasMany } = readMarks(found.options);
+      const { picks, hasMany, isPartial } = readMarks(found.options);
       // Bold alone says too little here: nothing shows how the rest of the file uses it.
-      if (!hasMany) draft.sources.push(...picks.filter((pick) => !pick.isBold).map(({ index }) => ({ name: 'lời giải', index })));
+      if (!hasMany && !isPartial) draft.sources.push(...picks.filter((pick) => !pick.isBold).map(({ index }) => ({ name: 'lời giải', index })));
       const { region } = splitAfterOptions(lines.slice(0, stop), found);
       rest = lines.slice(region.length);
     } else if (draft.prompt && plainKey(toMarked(lines[0].runs)) === plainKey(draft.prompt.split('\n')[0])) {
       const count = draft.prompt.split('\n').length;
       rest = lines.slice(count);
+    } else if (mode === 'letters' && !(draft.options.length > 0 && readsAsAnswer(written(lines[0])))) {
+      return false;
     } else if (draft.options.length > 0) {
       const value = written(lines[0], ANSWER.exec(lines[0].text)?.[0].length);
       if (readChoice(value, draft.options)) {
-        addAnswer(draft, mode === 'key' ? 'bảng đáp án' : 'lời giải', value);
+        addAnswer(draft, isKeyMode(mode) ? 'bảng đáp án' : 'lời giải', value);
         rest = lines.slice(1);
       }
     } else if (mode === 'key' && !ANSWER.test(lines[0].text) && !EXPLANATION.test(lines[0].text)) {
@@ -923,6 +1150,8 @@ class ExamReader {
   }
 }
 
+const isKeyMode = (mode: Mode) => mode === 'key' || mode === 'letters';
+
 interface KeyEntry {
   number: number;
   part: Heading | null;
@@ -999,30 +1228,57 @@ function hasManyAnswerColumns(rows: string[][]): boolean {
   return answers.length > Math.max(1, rows.filter((row) => count(row, isNumber) >= 2).length);
 }
 
-/** A table with a row of numbers above a row of answers, or with numbers and answers side by side. */
-function readKeyTable(filled: string[][]): { number: number; text: string }[] | null {
-  const isName = (text: string | undefined) => !text || /^(?:câu|số câu|đáp án|đ\/?a|question|answer|key)\s*:?$/i.test(text);
+const isAnswerName = (text: string | undefined) => /^(?:đáp án(?: đúng)?|đ\/?a|answers?|keys?)\s*:?$/i.test(text ?? '');
+const isNumberName = (text: string | undefined) => /^(?:câu|số câu|câu số|question|stt)\s*:?$/i.test(text ?? '');
+const isPointsName = (text: string | undefined) => /^(?:điểm|số điểm|thang điểm|points?|score)\s*:?$/i.test(text ?? '');
+
+type Answers = { number: number; text: string }[];
+
+/**
+ * A table with rows of numbers above rows of answers, or with numbers and answers side by side. The names of its rows or
+ * columns tell which; without them only one way may be possible, as "1 | 2" above "3 | 4" is either.
+ */
+function readKeyTable(all: string[][]): Answers | null {
+  const width = Math.max(...all.map((row) => row.length));
+  // Merged cells leave columns without any text.
+  const columns = Array.from({ length: width }, (_, column) => column).filter((column) => all.some((row) => row[column]));
+  const rows = all.map((row) => columns.map((column) => row[column] ?? ''));
   const toNumber = (text: string) => Number(/\d+/.exec(halfWidth(text))![0]);
 
-  const answers: { number: number; text: string }[] = [];
-  for (let i = 0; i < filled.length; i++) {
-    const row = filled[i];
-    if (row.every(isName)) continue;
-    const next = filled[i + 1];
-    const columns = row.flatMap((text, column) => (isNumber(text) ? [column] : []));
-    const isNumberRow = row.every((text) => isNumber(text) || isName(text));
-    if (isNumberRow && next && !columns.every((column) => isNumber(next[column]))) {
-      for (const column of columns) if (next[column]) answers.push({ number: toNumber(row[column]), text: next[column] });
-      i++;
-      continue;
+  const down = (): Answers | null => {
+    const [first] = rows;
+    const isNamed = first.some(isNumberName) && first.some(isAnswerName);
+    if (isNamed ? !first.every((name) => !name || isNumberName(name) || isAnswerName(name) || isPointsName(name)) : columns.length % 2) return null;
+    const answerColumns = columns.flatMap((_, column) => ((isNamed ? isAnswerName(first[column]) : column % 2) ? [column] : []));
+    const answers: Answers = [];
+    // The names may stand there once more on the next page.
+    for (const row of rows.slice(Number(isNamed)).filter((row) => !row.every((text) => !text || isNumberName(text) || isAnswerName(text)))) {
+      for (const column of answerColumns) {
+        const [number, text] = [row[column - 1] ?? '', row[column]];
+        if (!number && !text) continue;
+        if (!isNumber(number)) return null;
+        if (text) answers.push({ number: toNumber(number), text });
+      }
     }
-    const isAlternating = row.every((text, column) => (column % 2 === 0 ? isNumber(text) || !text : !isNumber(row[column - 1]) === !text));
-    if (!isAlternating || columns.length === 0) return null;
-    for (let column = 0; column < row.length; column += 2) {
-      if (row[column]) answers.push({ number: toNumber(row[column]), text: row[column + 1] });
+    return answers;
+  };
+
+  const across = (): Answers | null => {
+    const isNamed = isNumberName(rows[0][0]) && isAnswerName(rows[1]?.[0]);
+    if (rows.length % 2) return null;
+    const answers: Answers = [];
+    for (let i = 0; i < rows.length; i += 2) {
+      const [numbers, texts] = [rows[i], rows[i + 1]].map((row) => row.slice(Number(isNamed)));
+      if (!numbers.some(isNumber) || !numbers.every((text, column) => isNumber(text) || (!text && !texts[column]))) return null;
+      numbers.forEach((number, column) => {
+        if (texts[column]) answers.push({ number: toNumber(number), text: texts[column] });
+      });
     }
-  }
-  return answers.length > 0 ? answers : null;
+    return answers;
+  };
+
+  const found = [down(), across()].filter((answers) => answers !== null && answers.length > 0);
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Compares everything the file says about the answer. Any doubt leaves it empty, and says why. */
@@ -1054,6 +1310,10 @@ function decide({ options, marks, sources, issues }: Draft, trustsBold: boolean)
   }
   if (all.length === 0) {
     if (marks?.isUnclear) issues.push('Có lựa chọn được tô màu một phần hoặc gạch chân cả dòng, không rõ có phải đáp án không.');
+    return none;
+  }
+  if (marks?.isPartial && sources.length === 0) {
+    issues.push('Có lựa chọn khác được đánh dấu một phần, không rõ lựa chọn nào là đáp án.');
     return none;
   }
   if (!trustsBold && sources.length === 0 && picks.every((pick) => pick.isBold)) {

@@ -154,8 +154,11 @@ Câu 2. ...
 ```
 
 - Câu: `Câu 1.`, `Question 1.` hoặc `1.`, gõ tay hay để Word đánh số đều được. Không có lựa chọn thì thành câu gõ đáp án.
-- Lựa chọn: `A.`, `A)` hoặc `(A)`, đúng thứ tự từ A; mỗi dòng một lựa chọn hoặc nhiều lựa chọn trên một dòng.
+- Lựa chọn: `A.`, `A)` hoặc `(A)`, đúng thứ tự từ A, tối đa 6 (tới F); mỗi dòng một lựa chọn hoặc nhiều lựa chọn trên một dòng.
 - Đáp án, chọn **một** trong ba cách: bảng đáp án ở cuối file; dòng `Đáp án: B` ngay dưới câu; hoặc đánh dấu đúng một lựa chọn (màu chữ, tô nền, in đậm, gạch chân chữ cái, dấu `*` trước chữ cái).
+- Đánh dấu bằng **chữ đậm** chỉ được nhận khi ít nhất một nửa số câu chọn đáp án trong file có đúng một lựa chọn in đậm. Một lựa chọn được đánh dấu trọn mà lựa chọn khác được đánh dấu một phần thì web để trống và báo.
+- Tiêu đề bảng đáp án phải có chữ như `ĐÁP ÁN`, `ANSWER KEY`. Sau dòng `HẾT` mà không có tiêu đề thì chỉ nhận đáp án là chữ cái.
+- Mỗi file một đề. Có mã đề khác ở phía sau thì web chỉ đọc đề đầu và không lấy đáp án phía sau.
 - Câu gõ có nhiều đáp án được chấp nhận: cách nhau bằng `;` hoặc ` / ` (có khoảng trắng hai bên).
 - Bài đọc: có câu dẫn ghi rõ khoảng câu ("from 2 to 3", "từ câu 2 đến câu 3").
 - Nhiều phần cùng đếm lại từ câu 1 thì bảng đáp án phải ghi tên từng phần. Đánh số liên tục cả đề là chắc nhất.
@@ -166,7 +169,7 @@ Câu 2. ...
 | Cột | Bắt buộc | Nội dung |
 | --- | --- | --- |
 | Câu hỏi | có | |
-| A, B, C, D (tới H) | không | Để trống hết thì là câu gõ đáp án |
+| A, B, C, D (tới F) | không | Để trống hết thì là câu gõ đáp án |
 | Đáp án | có | Chữ cái, hoặc đúng chữ của lựa chọn. Câu gõ thì ghi đáp án |
 | Giải thích | không | |
 | Bài đọc | không | Số của bài đọc trong trang tính "Bài đọc", có các cột Số, Tiêu đề, Nội dung, Nguồn |

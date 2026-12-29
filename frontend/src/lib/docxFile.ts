@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đếm cột của ô gộp, giữ chữ của đoạn cuối có dấu xuống dòng bị xóa, báo chú thích, chặn số tự động quá lớn
 // 2026-12-28: tạo file
 
 import { OfficeFileError, parseXml } from '@/lib/officeFile';
@@ -24,14 +25,15 @@ export interface Run extends TextStyle {
 }
 
 /** Something in a paragraph that cannot be read as text. */
-export type ParagraphNote = 'image' | 'formula' | 'symbol' | 'hidden' | 'script' | 'ruby' | 'numbering' | 'embedded';
+export type ParagraphNote = 'image' | 'formula' | 'symbol' | 'hidden' | 'script' | 'ruby' | 'numbering' | 'embedded' | 'footnote';
 
 export interface Paragraph {
   /** The automatic number as Word shows it, e.g. "Câu 1:". It is not part of `runs`. */
   label: Run | null;
   /** Tabs are "\t", line breaks inside the paragraph are "\n". */
   runs: Run[];
-  cell: { table: number; row: number; column: number } | null;
+  /** `isTall`: merged with cells below it. */
+  cell: { table: number; row: number; column: number; isTall?: boolean } | null;
   notes: ParagraphNote[];
 }
 
@@ -170,12 +172,15 @@ class Styles {
   }
 }
 
-function toLetters(value: number): string {
+/** Null for numbers that no exam has: a file made to do harm could ask for a very long text. */
+function toLetters(value: number): string | null {
+  if (value < 0 || value > 780) return null;
   // Word goes on with AA, BB, not AA, AB.
   return String.fromCharCode(65 + ((value - 1) % 26)).repeat(Math.ceil(value / 26));
 }
 
-function toRoman(value: number): string {
+function toRoman(value: number): string | null {
+  if (value < 0 || value > 3999) return null;
   const digits: [number, string][] = [
     [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
     [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
@@ -191,13 +196,13 @@ function toRoman(value: number): string {
   return roman;
 }
 
-const NUMBER_FORMATS: Record<string, (value: number) => string> = {
+const NUMBER_FORMATS: Record<string, (value: number) => string | null> = {
   decimal: String,
   decimalZero: (value) => String(value).padStart(2, '0'),
   upperLetter: toLetters,
-  lowerLetter: (value) => toLetters(value).toLowerCase(),
+  lowerLetter: (value) => toLetters(value)?.toLowerCase() ?? null,
   upperRoman: toRoman,
-  lowerRoman: (value) => toRoman(value).toLowerCase(),
+  lowerRoman: (value) => toRoman(value)?.toLowerCase() ?? null,
   none: () => '',
 };
 
@@ -266,9 +271,9 @@ class Numbering {
     const text = level.text.replace(/%(\d)/g, (_, digit) => {
       const part = Number(digit) - 1;
       const { format, start } = list.levels.get(part) ?? level;
-      const show = NUMBER_FORMATS[level.isLegal && part < index ? 'decimal' : format];
-      if (!show) isUnknown = true;
-      return show?.(counts[part] ?? start) ?? '';
+      const shown = NUMBER_FORMATS[level.isLegal && part < index ? 'decimal' : format]?.(counts[part] ?? start) ?? null;
+      if (shown === null) isUnknown = true;
+      return shown ?? '';
     });
     if (isUnknown) return 'unknown';
     return text.trim() ? { text, run: level.run } : null;
@@ -277,27 +282,37 @@ class Numbering {
 
 const isDeleted = (properties: Element | null) => child(properties, 'del') !== null || child(properties, 'moveFrom') !== null;
 
+/** Word allows 63 columns. */
+const countOf = (element: Element | null, name: string, usual: number) => Math.min(Math.max(Number(valueOf(element, name) ?? usual) || usual, 0), 63);
+
 /** Word writes some things twice, for new and for old versions. */
 const oneVersion = (alternate: Element) => child(alternate, 'Choice') ?? child(alternate, 'Fallback');
 
 class Reader {
   readonly paragraphs: Paragraph[] = [];
   private tables = 0;
-  /** Text of a paragraph whose end was deleted: it continues in the next one. */
-  private carried: Pick<Paragraph, 'runs' | 'notes'> | null = null;
+  /** A paragraph whose end was deleted: its text continues in the next one. `close`: there is none, it ends here. */
+  private carried: (Pick<Paragraph, 'runs' | 'notes'> & { close: () => void }) | null = null;
 
   constructor(
     private readonly styles: Styles,
     private readonly numbering: Numbering
   ) {}
 
-  readBlocks(parent: Element | null, cell: Paragraph['cell'], shading = '') {
+  /** Reads what has its own end: the document, a cell or a text box. */
+  readPart(parent: Element | null, cell: Paragraph['cell'], shading = '') {
+    this.readBlocks(parent, cell, shading);
+    this.carried?.close();
+  }
+
+  private readBlocks(parent: Element | null, cell: Paragraph['cell'], shading: string) {
     for (const element of children(parent)) {
       switch (element.localName) {
         case 'p':
           this.readParagraph(element, cell, shading);
           break;
         case 'tbl':
+          this.carried?.close();
           this.readTable(element, cell, shading);
           break;
         case 'altChunk':
@@ -326,14 +341,16 @@ class Reader {
           continue;
         }
         if (isDeleted(child(element, 'trPr'))) continue;
-        let column = 0;
+        let column = countOf(child(element, 'trPr'), 'gridBefore', 0);
         const readCells = (rowPart: Element) => {
           for (const part of children(rowPart)) {
             if (part.localName === 'tc') {
-              const shd = child(child(part, 'tcPr'), 'shd');
+              const tcPr = child(part, 'tcPr');
+              const shd = child(tcPr, 'shd');
+              const own = { table: id, row, column, ...(child(tcPr, 'vMerge') && { isTall: true }) };
               // A table inside a table counts as text of the outer cell.
-              this.readBlocks(part, outer ?? { table: id, row, column }, (shd && readShading(shd)) || outerShading);
-              column++;
+              this.readPart(part, outer ?? own, (shd && readShading(shd)) || outerShading);
+              column += countOf(tcPr, 'gridSpan', 1);
             } else if (/^(sdt|sdtContent|customXml)$/.test(part.localName)) readCells(part);
           }
         };
@@ -358,9 +375,9 @@ class Reader {
     const boxes: Element[] = [];
     this.readInline(element, { base, runs, notes, boxes, isLink: false, field: null });
 
-    if (isDeleted(mark)) {
-      this.carried = { runs: [...(this.carried?.runs ?? []), ...runs], notes: [...(this.carried?.notes ?? []), ...notes] };
-    } else {
+    const before = this.carried;
+    const allRuns = [...(before?.runs ?? []), ...runs];
+    const close = () => {
       const direct = readNumberRef(pPr);
       const inherited = this.styles.number(styleId);
       const number = this.numbering.next(
@@ -371,13 +388,19 @@ class Reader {
       const label = number && number !== 'unknown' ? toText(number.text, { ...base, ...readRunProps(mark), ...number.run }) : null;
       this.paragraphs.push({
         label,
-        runs: [...(this.carried?.runs ?? []), ...runs],
+        runs: allRuns,
         cell,
-        notes: [...new Set([...(this.carried?.notes ?? []), ...notes])],
+        notes: [...new Set([...(before?.notes ?? []), ...notes])],
       });
       this.carried = null;
-    }
-    for (const box of boxes) this.readBlocks(box, cell, cellShading);
+    };
+    if (isDeleted(mark)) this.carried = { runs: allRuns, notes: [...(before?.notes ?? []), ...notes], close };
+    else close();
+    if (boxes.length === 0) return;
+    const open = this.carried;
+    this.carried = null;
+    for (const box of boxes) this.readPart(box, cell, cellShading);
+    this.carried = open;
   }
 
   private readInline(parent: Element, context: InlineContext) {
@@ -444,6 +467,10 @@ class Reader {
             break;
           case 'sym':
             notes.add('symbol');
+            break;
+          case 'footnoteReference':
+          case 'endnoteReference':
+            notes.add('footnote');
             break;
           case 'ruby':
             notes.add('ruby');
@@ -537,6 +564,6 @@ export function readDocx(file: OfficeFile): Paragraph[] {
   const parse = (name: string) => (parts[name] ? parseXml(parts[name]) : null);
   const styles = new Styles(parse(stylesPath));
   const reader = new Reader(styles, new Numbering(parse(numberingPath), styles));
-  reader.readBlocks(child(parse(path), 'body'), null);
+  reader.readPart(child(parse(path), 'body'), null);
   return reader.paragraphs;
 }

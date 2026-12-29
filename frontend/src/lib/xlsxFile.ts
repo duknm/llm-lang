@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mọi phần XML đều qua bước chặn DOCTYPE; checkSize không chậm đi khi ô có rất nhiều thuộc tính
 // 2026-12-28: tạo file
 
 import { strToU8, zipSync } from 'fflate';
@@ -87,7 +88,9 @@ function columnNumber(letters: string): number {
 function checkSize(xml: string) {
   let rows = 0;
   let columns = 0;
-  for (const [, letters, row] of xml.matchAll(/<(?:\w+:)?c\s[^>]*?\br="([A-Z]+)(\d+)"[^>]*?[^/]>/g)) {
+  for (const [, attributes] of xml.matchAll(/<(?:\w+:)?c(\s[^<>]*)>/g)) {
+    const [, letters, row] = (attributes.endsWith('/') ? null : /\sr="([A-Z]+)(\d+)"/.exec(attributes)) ?? [];
+    if (!letters) continue;
     rows = Math.max(rows, Number(row));
     columns = Math.max(columns, columnNumber(letters));
   }
@@ -135,8 +138,8 @@ export async function readXlsx(file: OfficeFile, { keepMarks }: { keepMarks: boo
   const parts = file.unpack(names, MAX_XLSX_XML_BYTES);
   for (const name of names) {
     const isSheet = /^xl\/worksheets\/[^/]+\.xml$/i.test(name);
-    if (!isSheet && !/sharedStrings\.xml$/i.test(name)) continue;
     let xml = decodeXml(parts[name]);
+    if (!isSheet && !/sharedStrings\.xml$/i.test(name)) continue;
     if (isSheet) {
       checkSize(xml);
       xml = showErrors(xml);

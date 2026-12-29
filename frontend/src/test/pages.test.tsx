@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lỗi slug mất khi tên khóa điền lại slug
 // 2026-12-29: gõ slug tự do, làm sạch khi rời ô và khi lưu
 // 2026-12-28: nộp quiz ở trang làm quiz riêng
 // 2026-12-24: câu nhắc thẻ ôn có điều kiện, và chỉ khi có bài học
@@ -332,6 +333,20 @@ describe('The slug of a course', () => {
     expect(field).toHaveAccessibleDescription(/ít nhất một chữ cái/);
     expect(slugs()).toEqual([]);
     type(field, 'moi');
+    expect(field).not.toHaveAccessibleDescription();
+  });
+
+  it('has no error left once the title fills it in again', async () => {
+    openApp('/manage', { 'GET /api/manage/courses': () => [] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }));
+    const field = screen.getByLabelText('Đường dẫn (Slug)');
+    type(field, '--');
+    fireEvent.blur(field);
+    expect(field).toHaveAccessibleDescription(/ít nhất một chữ cái/);
+    type(screen.getByPlaceholderText(/Tiếng Trung cho người mới/), '中文');
+    expect(field).toHaveAccessibleDescription(/ít nhất một chữ cái/);
+    type(screen.getByPlaceholderText(/Tiếng Trung cho người mới/), 'Tiếng Trung');
+    expect(field).toHaveValue('tieng-trung');
     expect(field).not.toHaveAccessibleDescription();
   });
 });

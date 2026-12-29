@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: không đổi được trang tính khi đang đọc file khác
 // 2026-12-29: nhập từ Excel
 // 2026-12-24: từ không có phiên âm đổi nghĩa qua CSV thì hỏi trước; id trùng hoặc null
 // 2026-12-24: thêm test giữ id của từ khi lưu, dùng chung bộ ca ghép từ với backend; hỏi trước khi xóa từ có thẻ ôn
@@ -468,6 +469,17 @@ describe('Words from an Excel file', () => {
     await actor.upload(await input(dialog), new File([bytes], 'tu.xlsx'));
     expect(await dialog.findByText(message)).toBeInTheDocument();
     expect(pasteBox(dialog)).toHaveValue('好,,tốt');
+  });
+
+  it('keeps the sheet as it is while another file is being read', async () => {
+    const { actor, dialog } = await open();
+    await actor.upload(await input(dialog), new File([readFileSync('public/tu-vung-mau.xlsx')], 'a.xlsx'));
+    const sheet = await dialog.findByRole('combobox', { name: 'Trang tính' });
+    expect(sheet).toBeEnabled();
+    const slow = new File([], 'slow.xlsx');
+    slow.arrayBuffer = () => new Promise(() => {});
+    await actor.upload(await input(dialog), slow);
+    expect(sheet).toBeDisabled();
   });
 
   it('uses the file chosen last, and keeps the text when the reader cannot be downloaded', async () => {

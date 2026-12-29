@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: từ chối file có hai mục trùng tên; chặn DOCTYPE ở mọi phần XML
 // 2026-12-29: OfficeFileError có tên, để giao diện nhận ra mà không phải tải phần đọc file
 // 2026-12-28: tạo file
 
@@ -39,6 +40,8 @@ export function openOfficeFile(bytes: Uint8Array): OfficeFile {
     }
   };
   unzip((file) => {
+    // Office never writes a part twice, and only one of the sizes would count below.
+    if (sizes.has(file.name)) throw new Error();
     sizes.set(file.name, file.originalSize);
     return false;
   });
@@ -56,18 +59,21 @@ export function openOfficeFile(bytes: Uint8Array): OfficeFile {
   };
 }
 
-/** The text of an XML part. */
+/** The text of an XML part. Office never writes a DOCTYPE; entities declared in one could grow without limit. */
 export function decodeXml(bytes: Uint8Array): string {
+  const text = decodeText(bytes);
+  if (text.includes('<!DOCTYPE')) throw new OfficeFileError(DAMAGED);
+  return text;
+}
+
+function decodeText(bytes: Uint8Array): string {
   if (startsWith(bytes, [0xff, 0xfe])) return new TextDecoder('utf-16le').decode(bytes);
   if (startsWith(bytes, [0xfe, 0xff])) return new TextDecoder('utf-16be').decode(bytes);
   return strFromU8(bytes).replace(/^\uFEFF/, '');
 }
 
 export function parseXml(bytes: Uint8Array): Element {
-  const text = decodeXml(bytes);
-  // Office never writes a DOCTYPE; entities declared in one could grow without limit.
-  if (text.includes('<!DOCTYPE')) throw new OfficeFileError(DAMAGED);
-  const document = new DOMParser().parseFromString(text, 'application/xml');
+  const document = new DOMParser().parseFromString(decodeXml(bytes), 'application/xml');
   if (document.getElementsByTagNameNS('*', 'parsererror').length > 0) throw new OfficeFileError(DAMAGED);
   return document.documentElement;
 }

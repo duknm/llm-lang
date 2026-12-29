@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nhãn có ô chọn xuống dòng được; khóa ô chọn trang tính khi đang đọc file khác
 // 2026-12-29: nhập từ file Excel, chọn trang tính
 // 2026-12-26: nhãn hai cột chữ theo tên dạng chữ của ngôn ngữ; dạng thứ hai có lang và font riêng
 // 2026-12-24: màu theo vai trò; dùng StatusText chung, mọi câu báo có icon
@@ -209,10 +210,11 @@ export function WordImportPanel({
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             {workbook ? (
               workbook.sheets.length > 1 && (
-                <label className="flex items-center gap-2">
+                <label className="flex flex-wrap items-center gap-2">
                   <span>Trang tính</span>
                   <Select
                     className="w-52"
+                    disabled={isReadingFile}
                     value={workbook.sheet}
                     onChange={(e) => {
                       setOptions({});
@@ -226,7 +228,7 @@ export function WordImportPanel({
                 </label>
               )
             ) : (
-              <label className="flex items-center gap-2">
+              <label className="flex flex-wrap items-center gap-2">
                 <span>Dấu phân cách</span>
                 <Select
                   className="w-52"

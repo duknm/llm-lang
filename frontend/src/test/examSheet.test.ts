@@ -1,9 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đáp án gõ có chữ đậm, loại câu tự luận, cột bị lặp, DOCTYPE, ô có nhiều thuộc tính
 // 2026-12-29: chuyển phần tạo file Excel sang test/xlsx.ts
 // 2026-12-28: tạo file
 
 import { readFileSync } from 'fs';
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { openExamFile } from '@/lib/examFile';
 import { NO_ANSWER } from '@/lib/importedExam';
@@ -213,5 +214,39 @@ describe('rows and limits', () => {
   it('tells a damaged file from other files', async () => {
     await expect(openExamFile(zipSync({ 'xl/workbook.xml': strToU8('<workbook>') }))).rejects.toThrow(/bị hỏng/);
     await expect(openExamFile(zipSync({ 'xl/workbook.xml': strToU8('<workbook/>') }))).rejects.toThrow(/bị hỏng/);
+  });
+});
+
+describe('typed answers and types of question', () => {
+  it('have no marks for bold or underlined words', async () => {
+    const row = ['q', null, null, null, null, inline(['have ', ''], ['lived', '<b/>'], ['; is ', ''], ['living', '<u/>'])];
+    expect(await one(row)).toMatchObject({ answers: ['have lived', 'is living'], issues: [] });
+  });
+
+  const header = ['Câu hỏi', 'Loại câu', 'A', 'B', 'Đáp án'];
+  it.each(['Tự luận', 'Gõ đáp án', 'Fill in', 'Fill-in-the-Blank'])('may be called "%s" when there are no options', async (type) => {
+    expect(await one(['q', type, null, null, 'went'], header)).toMatchObject({ type: 'TypedAnswer', answers: ['went'], issues: [] });
+    expect((await one(['q', type, 'x', 'y', 'A'], header)).answers).toEqual([]);
+  });
+
+  it('do not count positions because of a column that is left out', async () => {
+    const question = await one(['q', 'x', 'y', 'z', '1'], ['Câu hỏi', 'A', 'B', 'Lựa chọn 1', 'Đáp án']);
+    expect([question.answers, question.issues[0]]).toEqual([[], expect.stringMatching(/không khớp/)]);
+  });
+});
+
+describe('files made to do harm', () => {
+  it.each(['xl/sharedStrings.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml'])('are refused with a DOCTYPE in %s', async (name) => {
+    const parts = unzipSync(xlsx([{ name: 'Câu hỏi', rows: [HEADER, ['q', 'a', 'b', null, null, 'A']] }]));
+    parts[name] = strToU8(`<!DOCTYPE x [<!ENTITY a "b">]>${strFromU8(parts[name])}`);
+    await expect(openExamFile(zipSync(parts))).rejects.toThrow(/bị hỏng/);
+  });
+
+  it('do not keep the page busy', async () => {
+    const parts = unzipSync(xlsx([{ name: 'Câu hỏi', rows: [HEADER] }]));
+    parts['xl/worksheets/sheet1.xml'] = strToU8(`<worksheet><c ${'r="A1" '.repeat(20_000)}`);
+    const start = performance.now();
+    await openExamFile(zipSync(parts)).catch(() => {});
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

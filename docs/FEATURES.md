@@ -76,9 +76,11 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Bị 409 khi lưu quiz (hoặc lưu từ của bài) thì bản nháp còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp hay tải lại giữ nháp.
 - **Nhập từ Word, Excel, các hạn chế đã biết:**
   - Chưa thử với đề thật của người dạy, chỉ với file tự tạo.
-  - Danh sách đánh số lại 1, 2 bên trong bài đọc bị đọc thành câu hỏi (có báo).
+  - Danh sách đánh số 1, 2 bên trong bài đọc, hoặc trong câu của đề đánh số trần (`1.` thay vì `Câu 1.`) có thể bị đọc thành câu hỏi (có báo ở các câu đó).
   - Nhiều phần cùng đếm từ câu 1 mà bảng đáp án không ghi tên phần thì không ghép đáp án (có báo).
-  - Bảng đáp án ba cột `Câu | Đáp án | Vì sao` chưa đọc được.
+  - Bảng đáp án có cột lạ (`Vì sao`), ba cột mà không có tên cột, ô gộp dọc, hoặc đọc theo hàng hay theo cột đều được: không đọc, hiện ở "Phần không dùng". Cột `Điểm` thì đọc được.
+  - Nhiều đề trong một file: chỉ đọc đề đầu, không lấy đáp án phía sau (có báo).
+  - Có chú thích cuối trang thì chỉ báo ở câu đó, không đọc nội dung. Đầu trang, chân trang không đọc và không báo.
   - Ảnh và công thức không đọc được (có báo ở câu đó).
   - Đóng cửa sổ hoặc rời trang trước khi lưu thì mất bản nháp, không hỏi lại. Dự kiến làm ở 10L.
 - Bảng từ nằm trong trang bài học, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.

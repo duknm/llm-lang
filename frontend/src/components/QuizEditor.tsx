@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút "Câu N" đưa tiêu điểm tới khung câu hỏi có tên
 // 2026-12-29: nhập đề từ Word, Excel; danh sách câu cần xem lại; câu chọn đáp án bắt buộc đánh dấu đáp án đúng
 // 2026-12-28: chuyển MAX_QUESTIONS, MAX_PASSAGES sang lib/quizPassages
 // 2026-12-28: soạn bài đọc dùng chung, giới hạn thời gian, xem trước chữ gạch chân và in đậm
@@ -154,7 +155,7 @@ function QuestionEditor({
   const textProps = languageTextProps(language);
 
   return (
-    <fieldset className="min-w-0 rounded-xl border border-line p-4 space-y-3">
+    <fieldset id={`question-${draft.key}`} tabIndex={-1} className="min-w-0 rounded-xl border border-line p-4 space-y-3">
       <legend className="px-1 text-sm font-semibold">Câu {number}</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Select
@@ -554,8 +555,6 @@ function QuizEditorForm({
           ...items.map((draft, index) => (
             <div
               key={`question-${draft.key}`}
-              id={`question-${draft.key}`}
-              tabIndex={-1}
               className={passage ? 'border-l-4 border-accent-text pl-3' : undefined}
             >
               <QuestionEditor

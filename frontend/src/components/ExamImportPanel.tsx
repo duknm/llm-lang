@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: hai ghi chú giống nhau không trùng key
 // 2026-12-29: tạo file
 
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -273,8 +274,8 @@ export function ExamImportPanel({
           </p>
           {exam.notes.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
-              {exam.notes.map((note) => (
-                <li key={note} className="break-words">
+              {exam.notes.map((note, index) => (
+                <li key={index} className="break-words">
                   {note}
                 </li>
               ))}

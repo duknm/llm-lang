@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: ô gộp, dấu xuống dòng bị xóa, chú thích, số quá lớn, mục trùng tên trong file zip
 // 2026-12-28: tạo file
 
 import { readFileSync } from 'fs';
@@ -233,4 +234,59 @@ describe('sample files', () => {
       [], [], [], [], ['Có hơn một lựa chọn được đánh dấu.', 'Chưa có đáp án.'], ['Chưa có đáp án.'],
     ]);
   });
+});
+
+describe('merged cells and deleted paragraph ends', () => {
+  const tc = (text: string, tcPr = '') => `<w:tc><w:tcPr>${tcPr}</w:tcPr>${p(run(text))}</w:tc>`;
+  const tr = (cells: string, trPr = '') => `<w:tr><w:trPr>${trPr}</w:trPr>${cells}</w:tr>`;
+  const span = '<w:gridSpan w:val="2"/>';
+  const deleted = '<w:rPr><w:del/></w:rPr>';
+
+  it('counts the columns that a cell covers or a row leaves out', () => {
+    const body = `<w:tbl>${tr(tc('1', span) + tc('2'))}${tr(tc('b') + tc('c'), '<w:gridBefore w:val="1"/>')}</w:tbl>`;
+    expect(read(body).map(({ cell }) => [cell!.row, cell!.column])).toEqual([[0, 0], [0, 2], [1, 1], [1, 2]]);
+  });
+
+  it('reads a key table by its real columns, and none with cells merged downwards', () => {
+    const exam = ['Câu 1. x', 'A. go B. goes', 'Câu 2. y', 'A. go B. goes', 'ĐÁP ÁN'].map((text) => p(run(text))).join('');
+    const key = (rows: string) => openExamFile(docx(`${exam}<w:tbl>${rows}</w:tbl>`)).then((file) => file.read().questions.map((q) => q.answers));
+    return Promise.all([
+      expect(key(tr(tc('1', span) + tc('2')) + tr(tc('A') + tc('') + tc('B')))).resolves.toEqual([['go'], ['goes']]),
+      expect(key(tr(tc('1', '<w:vMerge w:val="restart"/>') + tc('A')) + tr(tc('2') + tc('B')))).resolves.toEqual([[], []]),
+    ]);
+  });
+
+  it('keeps the text of a last paragraph whose end was deleted', () => {
+    expect(texts(p(run('a')) + p(run('b'), deleted))).toEqual(['a', 'b']);
+    expect(texts(p(run('a'), deleted) + p(run('b')))).toEqual(['ab']);
+    const cells = `<w:tbl>${tr(`<w:tc>${p(run('a'), deleted)}</w:tc>` + tc('b'))}</w:tbl>`;
+    expect(read(cells).map((line) => [textOf(line), line.cell?.column])).toEqual([['a', 0], ['b', 1]]);
+    expect(read(p(run('x'), deleted) + cells).map((line) => [textOf(line), line.cell?.column])).toEqual([['x', undefined], ['a', 0], ['b', 1]]);
+  });
+
+  it('keeps the number of such a paragraph, and the text around a text box', () => {
+    const numbering = list(1, level(0, 'decimal', 'Câu %1:')) + num(1, 1);
+    const last = p(run('x'), `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>${deleted}`);
+    expect(texts(last, { numbering })).toEqual(['Câu 1:|x']);
+    const box = `<w:r><w:pict><v:textbox><w:txbxContent>${p(run('box'), deleted)}</w:txbxContent></v:textbox></w:pict></w:r>`;
+    expect(texts(p(run('a') + box, deleted) + p(run('b')))).toEqual(['box', 'ab']);
+  });
+});
+
+it.each(['footnoteReference', 'endnoteReference'])('says that a paragraph has a %s', (name) => {
+  expect(read(p(run('x') + `<w:r><w:${name} w:id="2"/></w:r>`))[0].notes).toEqual(['footnote']);
+});
+
+it.each(['upperRoman', 'upperLetter', 'lowerLetter'])('does not write numbers that are too large: %s', (format) => {
+  for (const start of ['5000000', '-60']) {
+    const numbering = list(1, level(0, format, '%1.').replace('w:start w:val="1"', `w:start w:val="${start}"`)) + num(1, 1);
+    expect(read(numbered('x', 1), { numbering })[0]).toMatchObject({ label: null, notes: ['numbering'] });
+  }
+});
+
+it('refuses a zip file with two parts of the same name', async () => {
+  const bytes = zipSync({ 'word/document.xml': strToU8('<a/>'), 'word/documenX.xml': strToU8('<b/>') });
+  // The name stands in front of the part and in the list at the end.
+  const text = [...bytes].map((byte) => String.fromCharCode(byte)).join('').replace(/documenX/g, 'document');
+  await expect(openExamFile(new Uint8Array([...text].map((char) => char.charCodeAt(0))))).rejects.toThrow(/bị hỏng/);
 });
