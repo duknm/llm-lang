@@ -1,8 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tách thứ tự bài trong khóa (InCourseOrder) để thống kê quiz dùng chung
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: tiến độ chỉ đọc từ LessonProgress; bỏ nhánh "có bài nộp AC" và SolvedProblemIds
 
 using Llm.Application.Abstractions;
+using Llm.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Application.Courses;
@@ -16,9 +18,12 @@ public static class CourseOutline
     public static Task<List<OutlineLesson>> GetLessonsAsync(IAppDbContext db, Guid courseId, CancellationToken ct) =>
         db.Lessons.AsNoTracking()
             .Where(l => l.Chapter.CourseId == courseId)
-            .OrderBy(l => l.Chapter.OrderIndex).ThenBy(l => l.Chapter.Id).ThenBy(l => l.OrderIndex).ThenBy(l => l.Id)
+            .InCourseOrder()
             .Select(l => new OutlineLesson(l.Id, l.ChapterId, l.Title, l.VideoUrl, l.OrderIndex))
             .ToListAsync(ct);
+
+    public static IQueryable<Lesson> InCourseOrder(this IQueryable<Lesson> lessons) =>
+        lessons.OrderBy(l => l.Chapter.OrderIndex).ThenBy(l => l.Chapter.Id).ThenBy(l => l.OrderIndex).ThenBy(l => l.Id);
 
     public static async Task<HashSet<Guid>> GetCompletedLessonIdsAsync(
         IAppDbContext db, Guid? userId, IReadOnlyCollection<Guid> lessonIds, CancellationToken ct)

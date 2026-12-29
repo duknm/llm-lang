@@ -1,8 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: menu có thêm Kết quả bài tập
 // 2026-12-29: tạo file, thẻ một khóa học ở danh sách của khu Quản lý, thay cho dòng của bảng
 
 import { Link } from 'react-router-dom';
-import { ExternalLink, Eye, EyeOff, Globe, KeyRound, Lock, MoreHorizontal, Pencil, Settings, Trash2, Users } from 'lucide-react';
+import { ClipboardCheck, ExternalLink, Eye, EyeOff, Globe, KeyRound, Lock, MoreHorizontal, Pencil, Settings, Trash2, Users } from 'lucide-react';
 import { ABOVE_COVER, COVERS_CARD, CourseCard } from '@/components/CourseCard';
 import { MORE_BUTTON } from '@/components/manage/ChapterPanel';
 import { VISIBILITIES } from '@/components/manage/CourseForm';
@@ -112,6 +113,9 @@ export function ManagedCourseCard({
                 <KeyRound aria-hidden="true" className={itemIcon} /> Mã mời
               </button>
             )}
+            <Link to={`${base}/exercises`} className={popupItemClass()}>
+              <ClipboardCheck aria-hidden="true" className={itemIcon} /> Kết quả bài tập
+            </Link>
             <Link to={`/courses/${course.slug}`} className={popupItemClass()}>
               <ExternalLink aria-hidden="true" className={itemIcon} /> Xem như người học
             </Link>

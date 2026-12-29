@@ -214,10 +214,10 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 14. Trang gia sư
 
-- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Là tab "Học viên" của khóa trong khu Quản lý. Trang: `/manage/courses/{id}/learners` (bảng người học, từ lớp hay sai; link cũ `/progress` tự chuyển sang, giữ nguyên query) và `/manage/courses/{id}/learners/{userId}` (bài đã làm, bản đồ bài học, mục còn yếu).
-- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`. Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
+- Chỉ đọc (trừ nút "Xóa khỏi lớp"), cho chủ khóa và Admin. Là tab "Học viên" của khóa trong khu Quản lý. Trang: `/manage/courses/{id}/learners` (bảng người học, tỉ lệ đúng theo chương, từ lớp hay sai; link cũ `/progress` tự chuyển sang, giữ nguyên query) và `/manage/courses/{id}/learners/{userId}` (bài đã làm, bản đồ bài học, mục còn yếu). Tab "Bài tập" bên cạnh cho xem theo từng bài: `/manage/courses/{id}/exercises` và `.../exercises/lessons/{lessonId}`.
+- API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`, `/quizzes` (mọi quiz của khóa và tỉ lệ đúng theo chương), `/quizzes/{lessonId}` (một quiz: ai đã làm, ai chưa, từng câu). Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
 - Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
-- Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 6 (chưa tính lần kiểm tra vai trò chung của mọi API). Thêm tính năng thì giữ như vậy.
+- Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 6 / 5 / 9 (chưa tính lần kiểm tra vai trò chung của mọi API). Thêm tính năng thì giữ như vậy.
 - Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
 - **Bảng người học:** tiến độ, lần học gần nhất, số mục còn yếu; dòng tóm tắt đếm người học trong 7 ngày qua, nghỉ hơn 7 ngày và chưa học. Tất cả tính từ dữ liệu đã tải; danh sách bị cắt ở 500 thì ghi rõ "trong phần đang hiện". Link mang theo `?sort=` để "Người trước / Người sau" đi đúng thứ tự của bảng. Từ `lg`, trang một người có danh sách lớp bên trái, có ô tìm.
 - **Xem một lần làm** cũng ở trang của người đó: `?attempt=<id>` là đúng lần ấy; `?lesson=<id>` là lần gần nhất của bài (lấy `latestAttemptId` trong `lessons`, không lấy từ `recentAttempts` vì danh sách đó bị cắt ở 20). "Người sau" ở đây sang cùng bài của người kế tiếp; người đó chưa làm thì ghi rõ và vẫn đi tiếp được.
@@ -226,7 +226,17 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Bài đọc có cờ riêng `isEdited` (lưu đúng lúc nộp hoặc sau đó, kể cả bài mới thêm), vì sửa bài đọc không làm câu hỏi thành `Edited`. Có cờ thì đầu bài đọc có dòng cảnh báo.
   - Câu đã đổi đề không có `passageId`, nên trong quiz có bài đọc thì lưới số câu xếp riêng vào nhóm "Câu đã sửa đề sau lần làm".
 
+- **Tab Bài tập** tính trên **cả lớp** (người đã ghi danh, trừ chủ khóa) theo **lần làm gần nhất** của mỗi người, ở máy chủ; chỉ hai danh sách tên bị cắt ở 500. Phần trăm luôn làm tròn xuống. Điểm trung bình tính từ số câu đúng của từng người rồi làm tròn một lần, không lấy trung bình của các số đã làm tròn.
+  - `ExerciseRow` là một dòng bài, chỉ nhận chữ và đường dẫn: 10E (bài về nhà có hạn nộp) thêm nhóm "Bài về nhà" vào chính trang này, phía trên các chương.
+  - Danh sách lọc bằng `?q=&state=taken|untaken`. Trang một bài sắp học viên bằng `?sort=high|recent|name` (không có là điểm thấp trước).
+  - **Thống kê từng câu** chỉ đếm câu trả lời cho đúng đề hiện tại: câu đổi đề thì đếm lại từ đầu. Đúng / sai lấy theo lúc nộp. Bỏ trống tính là sai. Câu tự gõ gom theo cách so của lúc chấm (`QuizGrading.NormalizeTyped`), hiện nhiều nhất 5 câu trả lời sai. Câu lưu lại sau khi có người làm thì có cảnh báo và ghi "Đáp án hiện tại".
+  - "Sai nhiều nhất" là câu có nhiều người sai nhất; bằng nhau thì câu có ít người trả lời hơn.
+  - **Mở bài làm từ đây** dùng lại trang của người học: `?lesson=<id>&from=exercises&sort=`. Có `from=exercises` thì tab Bài tập sáng, nút quay lại về đúng bài, "Người trước / Người sau" đi theo danh sách người đã làm bài ấy. Đọc và viết địa chỉ này chỉ ở `lib/exercises.ts` (`takerLink`, `readTakerLink`).
+  - Cửa sổ một câu và cách gom câu theo bài đọc nằm ở `QuestionWindow.tsx`, dùng chung với xem bài làm.
+
 **Nợ**
+- Thống kê từng câu không báo khi **bài đọc** bị sửa sau lúc làm, chỉ báo khi câu hỏi bị sửa. Trang một lần làm thì có báo.
+- Điểm của người làm trước khi đổi đề vẫn tính cả câu cũ, nên số ở ô "Điểm trung bình" không suy ra được từ lưới số câu.
 - Câu không có `WordText` gom theo đề bài: nhiều câu nghe soạn tay cùng ghi "Nghe và chọn từ đúng" thành một mục. Cách tránh: Author điền ô từ được kiểm tra trong trình soạn quiz.
 - Từ đồng tự khác âm bị gộp (行 xíng / háng), vì `WordText` chỉ lưu chữ.
 - Từ còn yếu có thể ở lại mãi: người đã đạt quiz thường không làm lại, nên từ sai ở lần gần nhất vẫn tính là yếu, kể cả khi Author đã xóa câu đó.
@@ -244,10 +254,11 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 | `/manage/courses` | Danh sách khóa: mỗi khóa một thẻ, bộ lọc, số liệu một dòng, nút tạo khóa |
 | `/manage/courses/{id}` | Tab **Nội dung**: mục lục bên trái, chương hoặc bài đang chọn bên phải |
 | `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
+| `/manage/courses/{id}/exercises`, `.../exercises/lessons/{lessonId}` | Tab **Bài tập**: kết quả của lớp theo từng bài, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/lessons/{lessonId}/quiz` | **Trang soạn quiz**, không có đầu trang của khóa |
 | `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
 
-- **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
+- **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, kết quả bài tập, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
 - **Xuất bản, đổi chế độ, xóa** nằm ở một chỗ, `useCourseActions`, cho cả thẻ và tab Cài đặt. Nút khóa theo **khóa học** (`mutationKey`), không theo thẻ: thẻ bị lọc mất rồi hiện lại khi đang gửi thì vẫn khóa. Đổi chế độ từ thẻ thì tải khóa mới nhất rồi mới gửi, vì API lưu cả khóa.
 - **Bộ lọc** (`lib/courseFilter.ts`): tên khóa (Admin: cả tác giả), trạng thái, chế độ; lọc trên danh sách đã tải, giữ ở `?q=&status=&visibility=`. Khóa của API cũ không có `visibility` chỉ hiện khi không lọc chế độ. Khóa vừa đổi mà không còn khớp thì thẻ mất, focus về tiêu đề trang.
 - Mục đang chọn nằm trong query: `?lesson=<id>&tab=words|quiz`, `?chapter=<id>`, `?chapter=<id>&new=1` (thêm bài). Chọn mục khác thì thêm một bước lịch sử, đổi tab của bài thì thay bước hiện tại, nên trên điện thoại bấm Back một lần là về mục lục. `CourseContentPage` chọn màn bên phải ở một chỗ duy nhất.

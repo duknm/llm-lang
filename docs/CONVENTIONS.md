@@ -284,7 +284,7 @@ frontend/src/
   - Web tự chuyển trang sau khi lưu thì gọi hàm mà `useLeaveGuard` trả về trước `navigate`, nếu không người dùng bị hỏi oan.
   - `getQuestion` phải nói đúng thứ sẽ mất. Nút đăng xuất mới dùng `useLogout`, không gọi thẳng `logout()`.
 - **Thẻ bấm được cả thẻ:** một link có `COVERS_CARD`, nút và link khác trong thẻ có `ABOVE_COVER` (`CourseCard.tsx`). Không đặt `z-index` cho cả thẻ, nếu không menu mở trong thẻ bị thẻ sau che.
-- **Ô gõ có giữ trên địa chỉ trang** thì giá trị nằm ở state, địa chỉ chỉ ghi theo và đọc lại khi Back / Forward. Lấy thẳng từ `useSearchParams` thì con trỏ nhảy khi gõ giữa chữ, vì router đổi địa chỉ chậm hơn một nhịp.
+- **Ô gõ có giữ trên địa chỉ trang** thì giá trị nằm ở state, địa chỉ chỉ ghi theo và đọc lại khi Back / Forward. Lấy thẳng từ `useSearchParams` thì con trỏ nhảy khi gõ giữa chữ, vì router đổi địa chỉ chậm hơn một nhịp. Dùng `useAddressFilter` (`lib/addressFilter.ts`).
 - **Trang nhiều khung** dùng `SplitView`, route khai `handle={SPLIT_PAGE}` (trang cao bằng màn hình từ `md`, không có footer), mọi thẻ ở giữa có `md:flex md:min-h-0 md:flex-1 md:flex-col`. Khung tự cuộn phải có `relative`. Dưới `md` mỗi lúc một khung và cuộn theo trang.
   - Danh sách chỉ nên hiện từ `lg` thì truyền `from="lg"`. Khung thứ ba (xem trước) truyền `aside`: hiện từ `xl`, hẹp hơn thì thay chỗ nội dung khi `isAsideOpen`.
   - Trang soạn toàn màn hình khai `handle={EDITOR_PAGE}`: như `SPLIT_PAGE`, cột trái luôn chỉ icon, không có thanh đáy. Đầu trang dính ghi chiều cao vào `--page-bar-height`.

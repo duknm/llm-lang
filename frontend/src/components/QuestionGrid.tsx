@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: ô có thêm một dòng nhỏ (detail), vd phần trăm sai của cả lớp
 // 2026-12-29: số của ô do nơi gọi đặt được, chú giải tách riêng để nhiều lưới dùng chung một chú giải
 // 2026-12-28: tạo file, bảng số câu dùng lúc làm bài và lúc xem kết quả
 
@@ -24,6 +25,8 @@ export interface QuestionCell {
   state: QuestionState | null;
   isFlagged?: boolean;
   isCurrent?: boolean;
+  /** A second line under the number. `label` is how it is read out; `className` is the look of the cell. */
+  detail?: { text: string; label: string; className: string };
 }
 
 const cellClass = 'relative flex items-center justify-center rounded-lg border text-sm font-semibold tabular-nums';
@@ -68,7 +71,7 @@ export function QuestionGrid({
         <QuestionLegend isDuringAttempt={cells.some((cell) => cell.state === 'done' || cell.state === 'blank')} />
       )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2.5">
-        {cells.map(({ id, number, state, isFlagged, isCurrent }, index) => {
+        {cells.map(({ id, number, state, isFlagged, isCurrent, detail }, index) => {
           const shown = number ?? index + 1;
           const look = state && STATES[state];
           const Icon = look?.Icon;
@@ -78,17 +81,19 @@ export function QuestionGrid({
               type="button"
               data-question={id}
               aria-current={isCurrent || undefined}
-              aria-label={[`Câu ${shown}`, look?.label, isFlagged && 'đánh dấu'].filter(Boolean).join(', ')}
+              aria-label={[`Câu ${shown}`, look?.label, detail?.label, isFlagged && 'đánh dấu'].filter(Boolean).join(', ')}
               onClick={() => onPick(index)}
               className={cn(
                 cellClass,
                 'h-11 gap-0.5',
-                look?.className ?? 'border-line-strong text-ink',
+                look?.className ?? detail?.className ?? 'border-line-strong text-ink',
+                detail && 'h-12 flex-col gap-0 hover:border-current',
                 isCurrent && 'ring-2 ring-ink ring-offset-2 ring-offset-surface'
               )}
             >
               {shown}
               {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />}
+              {detail && <span className="text-xs font-normal">{detail.text}</span>}
               {isFlagged && (
                 <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 rounded-full bg-surface p-0.5 text-warning">
                   <Flag className="h-3.5 w-3.5 fill-current" />

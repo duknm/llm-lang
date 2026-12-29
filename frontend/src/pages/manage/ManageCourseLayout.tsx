@@ -1,8 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm tab Bài tập; bài làm mở từ đó thì tab này sáng
 // 2026-12-29: thêm link "Các khóa"; bỏ nhớ khóa mở gần nhất
 // 2026-12-29: tạo file, đầu trang và ba tab của một khóa học trong khu Quản lý
 
-import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, ExternalLink } from 'lucide-react';
 import { apiClient } from '@/api/client';
@@ -11,6 +12,7 @@ import { PopupMenu, popupItemClass } from '@/components/PopupMenu';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { buttonClass } from '@/components/ui/primitives';
+import { readTakerLink } from '@/lib/exercises';
 import { cn } from '@/lib/utils';
 import { useManage, type ManageContext } from '@/pages/manage/ManageArea';
 import type { CourseDetail } from '@/types/api';
@@ -25,12 +27,13 @@ export const useManagedCourse = () => useOutletContext<CourseContext>();
 const TABS = [
   { path: '', label: 'Nội dung' },
   { path: '/learners', label: 'Học viên' },
+  { path: '/exercises', label: 'Bài tập' },
   { path: '/settings', label: 'Cài đặt' },
 ];
 
 export function ManageCourseLayout() {
   const courseId = useParams().courseId!;
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const manage = useManage();
   const courseQuery = useQuery({
     queryKey: ['manage-course-detail', courseId],
@@ -40,7 +43,9 @@ export function ManageCourseLayout() {
 
   const base = `/manage/courses/${courseId}`;
   const title = course?.title ?? (courseQuery.error ? 'Không mở được khóa học' : 'Đang tải khóa học...');
-  const openTab = TABS.find(({ path }) => path && pathname.startsWith(base + path)) ?? TABS[0];
+  // An attempt that was opened from the results of a lesson still belongs to them.
+  const place = pathname.startsWith(`${base}/learners/`) && readTakerLink(new URLSearchParams(search)) ? `${base}/exercises` : pathname;
+  const openTab = TABS.find(({ path }) => path && place.startsWith(base + path)) ?? TABS[0];
 
   return (
     <div className="md:flex md:min-h-0 md:flex-1 md:flex-col">
@@ -92,20 +97,20 @@ export function ManageCourseLayout() {
           )}
         </div>
         <nav aria-label="Các phần của khóa học" className="-mb-px flex gap-1">
-          {TABS.map(({ path, label }) => (
-            <NavLink
-              key={path}
-              to={base + path}
-              end={!path}
-              className={({ isActive }) =>
-                cn(
-                  'inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-medium focus-visible:-outline-offset-2 md:min-h-10',
-                  isActive ? 'border-accent-text font-semibold text-accent-text' : 'border-transparent text-ink-soft hover:text-ink'
-                )
-              }
+          {TABS.map((tab) => (
+            <Link
+              key={tab.path}
+              to={base + tab.path}
+              aria-current={tab === openTab ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-11 items-center border-b-[3px] px-3 text-sm font-medium focus-visible:-outline-offset-2 md:min-h-10',
+                tab === openTab
+                  ? 'border-accent-text font-semibold text-accent-text'
+                  : 'border-transparent text-ink-soft hover:text-ink'
+              )}
             >
-              {label}
-            </NavLink>
+              {tab.label}
+            </Link>
           ))}
         </nav>
       </header>

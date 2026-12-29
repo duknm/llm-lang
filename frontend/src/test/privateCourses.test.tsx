@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang lớp gọi thêm kết quả các quiz
 // 2026-12-29: nhãn Riêng tư ở khu Quản lý nằm trên thẻ khóa học
 // 2026-12-29: sửa khóa và mã mời ở tab Cài đặt; bảng khóa học ở /manage/courses; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-25: tạo file, khóa Riêng tư: form khóa học, mã mời, trang /join, xóa người học, đổi người dùng, API cũ
@@ -42,6 +43,7 @@ function openApp(path: string, extra: Routes = {}, user: ReturnType<typeof perso
     'GET /api/manage/stats': () => ({ scope: 'author', publishedCourses: 1, draftCourses: 0, totalLessons: 0, totalLearners: 0 }),
     'GET /api/manage/courses/c-1': () => course(),
     'GET /api/manage/courses/c-1/invite-code': () => ({ code: 'ABCDE23456' }),
+    'GET /api/manage/courses/c-1/quizzes': () => ({ learnerCount: 2, quizzes: [], chapters: [] }),
     'GET /api/manage/courses/c-1/weak-words': () => ({ language: chinese, attemptedLearners: 0, total: 0, items: [] }),
     'GET /api/users/me/profile': () => ({ user, enrolledCourses: [course()] }),
     ...extra,

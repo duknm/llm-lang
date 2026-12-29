@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm API kết quả theo từng bài quiz của lớp
 // 2026-12-28: thêm API nhập chương từ file
 // 2026-12-25: thêm API xem và đổi mã mời, xóa người học khỏi khóa
 // 2026-12-23: thêm API tiến độ lớp: từ hay sai, chi tiết người học, chi tiết lần làm
@@ -56,6 +57,14 @@ public class ManageCoursesController(
     [HttpGet("courses/{id:guid}/weak-words")]
     public Task<CourseWeakWordsResponse> WeakWords(Guid id, CancellationToken ct) =>
         progress.GetWeakWordsAsync(id, ct);
+
+    [HttpGet("courses/{id:guid}/quizzes")]
+    public Task<CourseQuizzesResponse> Quizzes(Guid id, CancellationToken ct) =>
+        progress.GetQuizzesAsync(id, ct);
+
+    [HttpGet("courses/{id:guid}/quizzes/{lessonId:guid}")]
+    public Task<CourseQuizResponse> Quiz(Guid id, Guid lessonId, CancellationToken ct) =>
+        progress.GetQuizAsync(id, lessonId, ct);
 
     [HttpGet("courses/{id:guid}/learners/{userId:guid}")]
     public Task<LearnerProgressResponse> Learner(Guid id, Guid userId, CancellationToken ct) =>

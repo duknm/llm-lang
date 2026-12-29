@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: bộ lọc trên địa chỉ chuyển sang useAddressFilter
 // 2026-12-29: mỗi khóa một thẻ có sẵn các thao tác, thay cho bảng; thêm bộ lọc giữ trên địa chỉ trang
 // 2026-12-29: lời báo đã tạo khóa đi theo sang khóa đó
 // 2026-12-29: tạo file, bảng mọi khóa học đang quản lý (tách từ ManagePage)
 
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { CourseGrid } from '@/components/CourseCard';
 import { EmptyCard } from '@/components/EmptyCard';
@@ -16,6 +17,7 @@ import { ManageStatsView } from '@/components/ManageStatsView';
 import { QueryStatus } from '@/components/QueryStatus';
 import { Button, Input, Modal, Select } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
+import { useAddressFilter } from '@/lib/addressFilter';
 import { NO_FILTER, courseFilterParams, filterCourses, isFiltering, readCourseFilter } from '@/lib/courseFilter';
 import type { CourseFilter } from '@/lib/courseFilter';
 import { KEEP_FEEDBACK, useManage } from '@/pages/manage/ManageArea';
@@ -23,33 +25,12 @@ import type { CourseSummary } from '@/types/api';
 
 type OpenDialog = { kind: 'new' } | { kind: 'edit' | 'code'; course: CourseSummary };
 
-/**
- * The filter, also kept in the address: Back from a course finds it again. What is typed does not wait for the address,
- * which changes a moment later: the letters would jump.
- */
-function useCourseFilter() {
-  const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState(() => readCourseFilter(params));
-  const { key } = useLocation();
-  const navigationType = useNavigationType();
-  useEffect(() => {
-    if (navigationType === 'POP') setFilter(readCourseFilter(params));
-  }, [key]);
-
-  const change = (changes: Partial<CourseFilter>) => {
-    const next = { ...filter, ...changes };
-    setFilter(next);
-    setParams(courseFilterParams(next), { replace: true, preventScrollReset: true });
-  };
-  return [filter, change] as const;
-}
-
 export function ManageCoursesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const manage = useManage();
   const { courses, coursesQuery } = manage;
-  const [filter, changeFilter] = useCourseFilter();
+  const [filter, changeFilter] = useAddressFilter(readCourseFilter, courseFilterParams);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** The course that was changed last. */

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm tab Bài tập và trang kết quả của một bài
 // 2026-12-29: /manage luôn đưa tới danh sách khóa
 // 2026-12-29: trang khóa học có hai khung; link về trang chủ của trang 404 không còn chứa nút bên trong
 // 2026-12-29: trang soạn quiz có đường dẫn riêng trong khu Quản lý
@@ -45,6 +46,8 @@ import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
 import { CourseContentPage } from '@/pages/manage/CourseContentPage';
 import { CourseSettingsPage } from '@/pages/manage/CourseSettingsPage';
+import { ExerciseResultPage } from '@/pages/manage/ExerciseResultPage';
+import { ExercisesPage } from '@/pages/manage/ExercisesPage';
 import { ManageArea } from '@/pages/manage/ManageArea';
 import { ManageCourseLayout } from '@/pages/manage/ManageCourseLayout';
 import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
@@ -189,6 +192,8 @@ const routes = createRoutesFromElements(
           <Route index element={<CourseContentPage />} handle={SPLIT_PAGE} />
           <Route path="learners" element={<ClassProgressPage />} />
           <Route path="learners/:userId" element={<LearnerProgressPage />} handle={SPLIT_PAGE} />
+          <Route path="exercises" element={<ExercisesPage />} />
+          <Route path="exercises/lessons/:lessonId" element={<ExerciseResultPage />} />
           <Route path="settings" element={<CourseSettingsPage />} />
         </Route>
       </Route>

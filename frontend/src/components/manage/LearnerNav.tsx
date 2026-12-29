@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút người trước, người sau nhận cả danh sách người đã làm một bài
 // 2026-12-29: tạo file, danh sách lớp bên trái và nút người trước, người sau của trang một người học
 
 import { useEffect, useRef, useState } from 'react';
@@ -82,7 +83,7 @@ export function LearnerNavList({ query, learners, userId, linkOf }: {
 /** To the learners next to this one. They stay on the page when another learner comes up, and keep the focus. */
 export function LearnerSteps({ learners, userId, onOpen }: {
   /** Sorted. */
-  learners: CourseLearnerProgress[] | undefined;
+  learners: Pick<CourseLearnerProgress, 'userId' | 'displayName'>[] | undefined;
   userId: string;
   onOpen: (userId: string) => void;
 }) {

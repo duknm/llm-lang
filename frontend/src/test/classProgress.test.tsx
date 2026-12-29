@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang lớp gọi thêm kết quả các quiz, và tải lại chúng sau khi sửa khóa
 // 2026-12-29: thêm ca xem câu có bài đọc, lựa chọn, giải thích
 // 2026-12-29: vào lớp từ thẻ khóa học
 // 2026-12-29: lớp là một bảng; trang một người học có danh sách lớp, người trước / sau, bản đồ bài học; lần làm là cả trang với lưới số câu
@@ -122,6 +123,7 @@ function open(url: string, routes: Record<string, unknown> = {}, role = 'Author'
     [`GET ${API}`]: course,
     [`GET ${API}/learners`]: learners,
     [`GET ${API}/weak-words`]: weakWords,
+    [`GET ${API}/quizzes`]: { learnerCount: 3, quizzes: [], chapters: [] },
     [`GET ${API}/learners/id-An`]: progress,
     [`GET ${API}/learners/id-An/attempts/a-1`]: detail,
     ...routes,
@@ -313,7 +315,7 @@ describe('After the course was changed', () => {
       [`GET ${API}`]: withLesson,
       'DELETE /api/manage/lessons/l-1': undefined,
     });
-    const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
+    const paths = [`${API}/learners`, `${API}/weak-words`, `${API}/quizzes`, `${API}/learners/id-An`, `${API}/learners/id-An/attempts/a-1`];
     const loads = () => paths.map((path) => calls.filter((c) => c.path === path).length);
     const visitTutorPages = async () => {
       await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
@@ -323,7 +325,7 @@ describe('After the course was changed', () => {
       await attemptShown();
     };
     await visitTutorPages();
-    expect(loads()).toEqual([1, 1, 1, 1]);
+    expect(loads()).toEqual([1, 1, 1, 1, 1]);
 
     closeAttempt();
     await attemptClosed();
@@ -335,7 +337,7 @@ describe('After the course was changed', () => {
     await settle();
     await visitTutorPages();
 
-    await waitFor(() => expect(loads()).toEqual([2, 2, 2, 2]));
+    await waitFor(() => expect(loads()).toEqual([2, 2, 2, 2, 2]));
   });
 });
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: menu có thêm Kết quả bài tập
 // 2026-12-29: tạo file, danh sách khóa ở khu Quản lý: thẻ, thao tác trên thẻ, bộ lọc, chỗ mở của menu
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,9 +112,9 @@ describe('A card', () => {
   });
 
   it.each([
-    ['Tiếng Đức', ['Chuyển về Nháp', 'Sửa thông tin khóa', 'Chuyển sang Công khai', 'Mã mời', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
-    ['Giao tiếp', ['Xuất bản ngay', 'Sửa thông tin khóa', 'Chuyển sang Riêng tư', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
-    ['Khóa cũ', ['Xuất bản ngay', 'Sửa thông tin khóa', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
+    ['Tiếng Đức', ['Chuyển về Nháp', 'Sửa thông tin khóa', 'Chuyển sang Công khai', 'Mã mời', 'Kết quả bài tập', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
+    ['Giao tiếp', ['Xuất bản ngay', 'Sửa thông tin khóa', 'Chuyển sang Riêng tư', 'Kết quả bài tập', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
+    ['Khóa cũ', ['Xuất bản ngay', 'Sửa thông tin khóa', 'Kết quả bài tập', 'Xem như người học', 'Tất cả cài đặt', 'Xóa khóa học']],
   ])('%s: has the right things in its menu, in order', async (title, items) => {
     openApp('/manage/courses', { courses: [german, chineseCourse, course('c-4', 'Khóa cũ', { visibility: undefined })] });
     await loaded();

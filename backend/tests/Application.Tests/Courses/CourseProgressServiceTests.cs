@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: ClassAsync, EnrollAsync dùng chung với CourseQuizResultsTests
 // 2026-12-29: thêm ca lựa chọn, giải thích và bài đọc khi xem một lần làm
 // 2026-12-28: thêm ca câu gõ từng bị tính sai vì dấu chấm cuối
 // 2026-12-23: thêm ca đáp án bị sửa lúc đang nộp bài, sửa cùng thời điểm nộp, và lượt sai cũ của người đã làm đúng
@@ -33,14 +34,14 @@ public class CourseProgressServiceTests
         new(db, user ?? FakeCurrentUser.Author);
 
     /// <summary>Three learners, enrolled one minute apart.</summary>
-    private static async Task<AppDbContext> ClassAsync()
+    internal static async Task<AppDbContext> ClassAsync()
     {
         var db = await TestDb.CreateSeededAsync();
         await EnrollAsync(db, Course, Learner, Minh, Linh);
         return db;
     }
 
-    private static Task EnrollAsync(AppDbContext db, Guid courseId, params Guid[] userIds)
+    internal static Task EnrollAsync(AppDbContext db, Guid courseId, params Guid[] userIds)
     {
         db.Enrollments.AddRange(userIds.Select((id, i) => new Enrollment { UserId = id, CourseId = courseId, CreatedAt = T0.AddMinutes(i) }));
         return db.SaveChangesAsync();
@@ -97,6 +98,8 @@ public class CourseProgressServiceTests
     [
         () => Service(db, user).GetLearnersAsync(courseId, Ct),
         () => Service(db, user).GetWeakWordsAsync(courseId, Ct),
+        () => Service(db, user).GetQuizzesAsync(courseId, Ct),
+        () => Service(db, user).GetQuizAsync(courseId, SeedIds.CppLesson1, Ct),
         () => Service(db, user).GetLearnerAsync(courseId, userId, Ct),
         () => Service(db, user).GetAttemptAsync(courseId, userId, attemptId, Ct),
     ];

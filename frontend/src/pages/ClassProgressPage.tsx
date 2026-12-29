@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm tỉ lệ đúng theo chương
 // 2026-12-29: danh sách người học thành bảng (điện thoại: mỗi người một khối), thêm dòng tóm tắt; cách sắp xếp chuyển sang lib/learners
 // 2026-12-29: thành tab Học viên của khóa: tên khóa và lối về nằm ở đầu trang chung
 // 2026-12-28: đổi cách sắp xếp không làm trang nhảy lên đầu
@@ -15,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserMinus } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
+import { ChapterScores } from '@/components/manage/ChapterScores';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { WeakItemText } from '@/components/WeakItemText';
@@ -290,6 +292,7 @@ export function ClassProgressPage() {
   return (
     <div className="w-full max-w-6xl px-4 sm:px-6 py-6 space-y-8">
       <LearnerList courseId={course.id} isPrivate={course.visibility === 'Private'} />
+      <ChapterScores courseId={course.id} />
       <WeakWords courseId={course.id} />
     </div>
   );
