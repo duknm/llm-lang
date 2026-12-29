@@ -23,6 +23,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 17. [Đăng nhập và phiên](#17-đăng-nhập-và-phiên)
 18. [Mất kết nối và máy chủ ngủ](#18-mất-kết-nối-và-máy-chủ-ngủ)
 19. [Khởi động API và database](#19-khởi-động-api-và-database)
+20. [Tài khoản và mật khẩu](#20-tài-khoản-và-mật-khẩu)
 
 ## 1. Khóa học, bài học và tiến độ
 
@@ -247,7 +248,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 15. Khu Quản lý
 
-- Cho Author (khóa của mình) và Admin (mọi khóa). Trang Cấp quyền chỉ cho Admin.
+- Cho Author (khóa của mình) và Admin (mọi khóa). Trang Tài khoản chỉ cho Admin ([mục 20](#20-tài-khoản-và-mật-khẩu)).
 
 | Đường dẫn | Là gì |
 | --- | --- |
@@ -304,6 +305,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Chỉ 401 mới đăng xuất. Lỗi khác khi kiểm tra phiên thì giữ token, hiện khung báo có nút "Thử lại", "Đăng xuất" (`SessionErrorNotice`, `sessionError` trong `AuthContext`), không chuyển về `/login`.
 - Phiên theo kịp tab khác (sự kiện `storage`): tab kia đăng xuất thì tab này cũng ra; cùng người đăng nhập lại thì trang và nháp giữ nguyên; người khác thì gỡ trang, xóa cache rồi mới hiện người mới.
 - Bấm "Đăng xuất" thì sang `/login` trước rồi mới xóa phiên, để người đăng nhập kế tiếp không bị đưa về trang của người trước.
+- Bị đăng xuất khi đang làm quiz thì về `/login`, đăng nhập lại là quay lại đúng quiz đó. Bài đang làm **chỉ còn với quiz tính giờ**, vì chỉ quiz đó có nháp trên máy ([mục 6](#6-thi-tính-giờ)).
 - `localStorage` bị chặn hoặc đầy thì token nằm trong bộ nhớ của tab (`getStoredToken` / `setStoredToken`), F5 là phải đăng nhập lại. Token đó được dùng tới khi đăng xuất, gặp 401, hoặc tới lần ghi thành công kế tiếp; ghi được rồi thì trong tab không còn token.
 - Ô mật khẩu (`PasswordInput`) có nút hiện chữ; gửi form thì ẩn lại **trước khi** gửi, để trình duyệt lưu mật khẩu đúng cách.
 
@@ -313,7 +315,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 18. Mất kết nối và máy chủ ngủ
 
-- Mọi request ở frontend có timeout 120 giây (cả lúc đọc body). Lỗi mạng và timeout là `ConnectionError`, tách khỏi `ApiError`; với request ghi, câu báo nói chưa chắc đã lưu. Timeout không tự gửi lại; lỗi mạng khi đọc vẫn thử lại một lần.
+- Mọi request ở frontend có timeout 120 giây (cả lúc đọc body). Lỗi mạng và timeout là `ConnectionError`, tách khỏi `ApiError`; với request ghi, câu báo nói chưa chắc đã lưu. Timeout không tự gửi lại; lỗi mạng khi đọc vẫn thử lại một lần. Request bị 401 chỉ vì chính người đó vừa đổi mật khẩu thì được gửi lại một lần bằng token mới ([mục 20](#20-tài-khoản-và-mật-khẩu)).
 - Tải lại nền bị lỗi thì giữ dữ liệu đang xem, kèm khung báo có nút "Tải lại" (`QueryStatus`, `shownData`). Riêng 403 và 404 thì bỏ dữ liệu cũ.
 - Request chờ quá 5 giây thì hiện dòng "Máy chủ đang khởi động..." (`SlowRequestNotice`), nằm trên cả cửa sổ soạn. Header, `Modal`, mục lục bài học và trang làm quiz né dòng này bằng biến CSS `--notice-height` (đo bằng `useHeightVariable`).
 
@@ -332,3 +334,34 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 **Nợ**
 - Bài học mẫu của môi trường Development vẫn có nội dung lập trình (C++, Python) của dự án cũ.
 - DB bị cắt kết nối đột ngột (Neon bảo trì, hoặc cắt sớm hơn lúc pool bỏ kết nối rảnh) thì request kế tiếp lỗi 500 một lần, nhiều request cùng lúc thì lỗi nhiều cái. Sau đó tự hồi phục.
+
+## 20. Tài khoản và mật khẩu
+
+LLMoon không gửi được email nên không có "quên mật khẩu": ai quên thì nhắn Admin đặt lại, rồi tự đổi ở trang Hồ sơ.
+
+**Trang Tài khoản** (`/admin/users`, chỉ Admin)
+- Mỗi người có nút cấp hoặc thu quyền Tác giả, và menu ⋯: "Đặt lại mật khẩu", "Xóa tài khoản". Tài khoản Admin, kể cả của mình, không có thao tác nào; gọi thẳng API thì nhận 403.
+- Đang gửi thì chỉ khóa các nút của **người đó**, theo khóa mutation `['change-user', id]`.
+- `GET /api/admin/users` có thêm `courseCount`, số khóa người đó làm chủ. Đăng nhập, `/me` và hồ sơ không có trường này.
+
+**Đặt lại mật khẩu** (`PUT /api/admin/users/{id}/password`, 204)
+- Hộp thoại tạo sẵn mật khẩu 10 ký tự, hiện chữ. Đổi xong hộp vẫn mở để chép; đóng rồi thì không xem lại được. Mật khẩu chỉ nằm trong state của hộp.
+- Người đó bị đăng xuất ở mọi nơi. Mất phản hồi thì bấm lại, gửi cùng mật khẩu nhiều lần không sao.
+
+**Xóa tài khoản** (`DELETE /api/admin/users/{id}`, 204)
+- Phải gõ lại email. Ghi danh, tiến độ, bài làm, thẻ ôn, lựa chọn dạng chữ mất theo (cascade). **Khóa học chuyển sang Admin đang bấm**, giữ nguyên học viên, mã mời, trạng thái: xóa khóa là mất bài làm của người khác.
+- Chuyển khóa và xóa nằm trong một lần `SaveChanges`. Người đó vừa tạo thêm khóa hay đổi mật khẩu đúng lúc ấy thì làm lại một lần, vẫn vướng thì 409.
+- Mất phản hồi hoặc 404 thì giao diện tải lại danh sách rồi mới kết luận: 404 cũng có thể do API bản cũ chưa có đường dẫn này.
+- Request của chính người vừa bị xóa mà đang lưu dở thì nhận 401 (`GlobalExceptionHandler`), không phải 500.
+
+**Tự đổi mật khẩu** (trang Hồ sơ, `PUT /api/users/me/password`)
+- Mọi vai trò. Admin cần ít nhất 12 ký tự, người khác 6. Sai mật khẩu hiện tại là **400**, không phải 401. Tối đa 10 lần / 10 phút theo tài khoản.
+- Trả token mới như lúc đăng nhập. Thiết bị khác bị đăng xuất; tab này và các tab cùng trình duyệt ở lại, trang và cache giữ nguyên (`changePassword` trong `AuthContext`).
+- Chỉ lưu khi số phiên trong DB vẫn là bản vừa kiểm tra; Admin vừa đặt lại thì 409.
+- API từ chối token cũ trước khi trình duyệt kịp có token mới. Vì vậy lúc đổi, tab giữ khóa `llm_password_change` (Web Locks, chung mọi tab); request khác gặp 401 thì chờ khóa xong, có token mới của cùng người thì gửi lại, không thì đăng xuất như thường.
+
+**Nợ**
+- Trình duyệt không có Web Locks (rất cũ, hoặc trang `http` không phải localhost): request đang chạy đúng lúc đổi mật khẩu có thể làm người đó bị đăng xuất. Đăng nhập lại bằng mật khẩu mới là được.
+- Mất phản hồi khi đổi mật khẩu thì không biết đã đổi chưa; giao diện chỉ dặn thử mật khẩu mới rồi mật khẩu cũ.
+- Không có nhật ký ai đã đặt lại hay xóa tài khoản nào. Chưa khóa được tài khoản, chưa đổi được tên và email (phần còn lại của 10D).
+- Trên điện thoại, nút × ở góc hộp thoại cao 28px (`Modal` dùng chung); các nút khác từ 44px.

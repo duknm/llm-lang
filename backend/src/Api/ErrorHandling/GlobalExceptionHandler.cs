@@ -1,12 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lưu bị hỏng vì tài khoản đang gọi vừa bị xóa thì trả 401 thay vì 500
 // 2026-12-28: body quá lớn trả 413 thay vì 500
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ JudgeUnavailableException (gỡ hệ thống chấm code)
 
+using System.Data.Common;
+using Llm.Application.Abstractions;
 using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Llm.Api.ErrorHandling;
 
@@ -18,6 +22,9 @@ public class GlobalExceptionHandler(
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
+        if (await IsCallerDeletedAsync(httpContext, exception, ct))
+            exception = new UnauthorizedException(ErrorMessages.NotLoggedIn);
+
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Không tìm thấy"),
@@ -49,5 +56,21 @@ public class GlobalExceptionHandler(
             Exception = exception,
             ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = detail },
         });
+    }
+
+    /// <summary>
+    /// An Admin can delete an account while one of its requests is running. What that request saves then has no user any
+    /// more, or finds its rows gone. Any request that saves something can end this way, so it is handled here.
+    /// </summary>
+    private static async Task<bool> IsCallerDeletedAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
+    {
+        if (exception is not DbUpdateException ||
+            !(exception is DbUpdateConcurrencyException || exception.GetBaseException() is DbException { SqlState: "23503" }))
+            return false;
+
+        // Not the context of the request, which still holds what could not be saved.
+        await using var scope = httpContext.RequestServices.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        return scope.ServiceProvider.GetRequiredService<ICurrentUser>().Id is { } id && !await db.Users.AnyAsync(u => u.Id == id, ct);
     }
 }

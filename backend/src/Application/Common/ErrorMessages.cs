@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm thông báo đặt lại, đổi mật khẩu và xóa tài khoản
 // 2026-12-28: thêm thông báo nhập chương trùng tên, dữ liệu gửi lên quá lớn
 // 2026-12-28: thêm thông báo bài đọc của quiz, trang soạn quiz bản cũ
 // 2026-12-26: thêm thông báo chọn dạng chữ
@@ -21,6 +22,12 @@ public static class ErrorMessages
     public const string InvalidCredentials = "Email hoặc mật khẩu không chính xác.";
     public const string EmailAlreadyUsed = "Email đã được sử dụng.";
     public const string UserNotFound = "Không tìm thấy người dùng.";
+    public const string AdminRoleFixed = "Không thể thay đổi vai trò của Quản trị viên.";
+    public const string AdminPasswordFixed =
+        "Không đặt lại được mật khẩu của Quản trị viên. Quản trị viên tự đổi mật khẩu ở trang Hồ sơ.";
+    public const string AdminNotDeletable = "Không xóa được tài khoản Quản trị viên.";
+    public const string UserDeleteConflict =
+        "Chưa xóa được vì tài khoản này vừa có thay đổi, ví dụ người này vừa tạo thêm khóa học. Vui lòng thử lại.";
     public const string NotLoggedIn = "Vui lòng đăng nhập để thực hiện thao tác này.";
     public const string NoPermission = "Bạn không có quyền thực hiện thao tác này.";
 
@@ -76,5 +83,11 @@ public static class ErrorMessages
     public const string PasswordRequired = "Vui lòng nhập mật khẩu.";
     public const string PasswordTooShort = "Mật khẩu phải có tối thiểu 6 ký tự.";
     public const string PasswordTooLong = "Mật khẩu tối đa 100 ký tự.";
+    public const string AdminPasswordTooShortFormat = "Mật khẩu của Quản trị viên phải có tối thiểu {0} ký tự.";
+    public const string CurrentPasswordRequired = "Vui lòng nhập mật khẩu hiện tại.";
+    public const string CurrentPasswordWrong = "Mật khẩu hiện tại không đúng.";
+    public const string NewPasswordSame = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+    public const string PasswordChangeConflict =
+        "Mật khẩu của tài khoản này vừa được đổi ở nơi khác nên lần đổi này không được lưu.";
     public const string DisplayNameTooLong = "Tên hiển thị tối đa 100 ký tự.";
 }

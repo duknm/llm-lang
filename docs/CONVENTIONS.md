@@ -146,11 +146,11 @@ public abstract class Entity
 | 201 | Tạo mới thành công (kèm header `Location`) |
 | 204 | Xóa thành công |
 | 400 | Dữ liệu gửi lên sai |
-| 401 | Chưa đăng nhập hoặc token hết hạn |
+| 401 | Chưa đăng nhập, token hết hạn, hoặc mật khẩu đã đổi sau lần đăng nhập đó. Chỉ dùng cho token hỏng: frontend gặp 401 là đăng xuất |
 | 403 | Đã đăng nhập nhưng không có quyền |
 | 404 | Không tìm thấy, **hoặc** có tồn tại nhưng người xem không được thấy (vd khóa Draft) |
 | 409 | Xung đột (email đã dùng, slug trùng) |
-| 429 | Vượt giới hạn theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ. Theo tài khoản: nhập mã mời 10 lần/10 phút (`Api/RateLimiting/AuthRateLimiting.cs`) |
+| 429 | Vượt giới hạn theo IP: đăng nhập 10 lần/phút, đăng ký 5 lần/giờ. Theo tài khoản: nhập mã mời và tự đổi mật khẩu, mỗi việc 10 lần/10 phút (`Api/RateLimiting/AuthRateLimiting.cs`) |
 
 ### 3.6 Xử lý lỗi
 
@@ -162,6 +162,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 | `BadRequestException` | 400 |
 | `ForbiddenException` | 403 |
 | `ConflictException` | 409 |
+| `UnauthorizedException`; lưu bị hỏng vì tài khoản đang gọi vừa bị xóa | 401 |
 | Lỗi validation của FluentValidation | 400 (`ValidationProblemDetails`, có lỗi theo từng trường) |
 | Mọi lỗi khác | 500. Môi trường Production chỉ trả thông báo chung, không lộ chi tiết |
 
@@ -184,7 +185,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 
 ### 3.8 Xác thực và phân quyền
 
-- JWT chứa claims `sub` (UserId), `role`, `name`. Thời hạn 7 ngày, chưa cần refresh token trong MVP.
+- JWT chứa claims `sub` (UserId), `role`, `name`, `session_version`. Mỗi request đọc lại vai trò và số phiên từ DB trong một truy vấn (`CurrentUser.RefreshRoleAsync`). Thời hạn 7 ngày, chưa cần refresh token trong MVP.
 - `ICurrentUser` (đăng ký Scoped) đọc claims và có `Id`, `Role`, `IsAdmin`. Service inject vào khi cần biết ai đang gọi.
   **Khác dự án cũ:** dự án cũ đọc claims thành `UserHeader` trong controller rồi truyền `organizationId`, `userId` qua từng tham số của service.
 - **Phân quyền theo role:** `[Authorize(Roles = Roles.Author + "," + Roles.Admin)]` đặt trên controller `/api/manage/*`.
@@ -249,7 +250,7 @@ Service **ném exception**, một `GlobalExceptionHandler` (`IExceptionHandler`)
 ```
 frontend/src/
 ├── api/
-│   ├── client.ts            # fetch wrapper: gắn JWT, timeout, gặp 401 thì đăng xuất
+│   ├── client.ts            # fetch wrapper: gắn JWT, timeout, gặp 401 thì đăng xuất (hoặc gửi lại, nếu mật khẩu vừa đổi)
 │   └── generated/           # type sinh từ Swagger, KHÔNG sửa tay
 ├── components/
 │   ├── ui/                  # component shadcn/ui
@@ -311,6 +312,8 @@ frontend/src/
 | Unit (xUnit) | `backend/tests/Application.Tests` | Đức | Service với EF InMemory: `EnsureCanEdit`, tính % tiến độ, khóa tuần tự, thống kê quản lý |
 | Script (`node --test`) | `scripts/*.test.mjs` | Đức | Chuyển đổi dữ liệu HSK: chọn âm, `textAlt`, gộp nghĩa tiếng Việt, file đã sinh |
 | Frontend (Vitest) | `frontend/src/test` | Đức | HTTP client và vài luồng UI chính, gọi API bằng `fetch` giả (`src/test/fakeApi.ts`) |
+
+File test frontend nào render cả `App` thì `afterEach` phải chuyển sang `/join`, rồi phát `AUTH_UNAUTHORIZED_EVENT`, rồi mới `vi.restoreAllMocks()` (xem `exercises.test.tsx`). `App` dùng một cache cho cả file: thiếu bước này thì dữ liệu lọt sang test sau, CI lúc xanh lúc đỏ.
 
 Tên test mô tả hành vi: `Complete_MarksFirstLessonDone_AndUnlocksNext_WhenSequentialLock`.
 

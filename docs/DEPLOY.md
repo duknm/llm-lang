@@ -190,6 +190,14 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 10D1 (đặt lại, đổi mật khẩu, xóa tài khoản)
+
+Lùi một bên hay cả hai bên đều được, không cần chuẩn bị. Bản cũ đăng ký và đăng nhập được trên schema mới, kể cả bằng mật khẩu đã đổi (đã chạy thử với API của `main`). Khóa đã chuyển sang Admin vẫn là của Admin.
+
+- **Lùi API thì token đã bị đăng xuất dùng lại được** cho tới khi hết hạn (7 ngày), vì bản cũ không xem số phiên. Ai được đặt lại mật khẩu vì bị lộ thì người đang giữ token cũ vào lại được. Muốn chặn chắc chắn thì đổi `Jwt__Secret` trên Render: **mọi người** phải đăng nhập lại.
+- **Không chạy Down** của migration `AddUserSessionVersion`: Down xóa số phiên, lên lại bản mới thì ai cũng về 0. Token cũ khi đó dùng lại được, còn người đã đổi mật khẩu thì bị đăng xuất.
+- Giao diện mới gặp API cũ: đổi, đặt lại mật khẩu và xóa tài khoản báo máy chủ đang cập nhật, không đổi gì.
+
 ### Quay lại bản trước giai đoạn 9B (nhập chương từ file)
 
 Lùi một bên hay cả hai bên đều được, không có migration. Chương đã nhập là dữ liệu bình thường, bản cũ đọc và sửa được như chương soạn tay (cùng bảng, cùng cách lưu; suy từ code, chưa chạy thử chiều này). Giao diện mới gặp API cũ thì nút "Nhập từ file" báo máy chủ đang cập nhật và không lưu gì (đã chạy thử với API của `main`, commit `bc07aa2`).

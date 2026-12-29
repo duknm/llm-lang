@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mục Cấp quyền đổi tên thành Tài khoản
 // 2026-12-29: trang soạn quiz cũng thu menu còn icon và bỏ thanh đáy như trang bài học
 // 2026-12-29: đã đăng nhập thì menu là cột bên trái từ md (SideNav); trang nhiều khung cao vừa màn hình, bỏ footer; đăng xuất hỏi trước khi bỏ bài đang soạn
 // 2026-12-28: khung báo chưa kết nối được tách ra SessionErrorNotice
@@ -16,7 +17,7 @@
  * Khung bố cục chung toàn trang:
  * - Đã đăng nhập, từ md: cột menu bên trái (SideNav). Khách: thanh ngang trên đầu.
  * - Dưới md: thanh đầu trang có nút ☰ đủ mọi mục, và thanh đáy cho các trang chính (trang bài học không có thanh này).
- * - Mục "Quản lý" (Author/Admin) và "Cấp quyền" (chỉ Admin) hiện theo role.
+ * - Mục "Quản lý" (Author/Admin) và "Tài khoản" (chỉ Admin) hiện theo role.
  */
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
@@ -62,7 +63,7 @@ export function AppLayout() {
   ];
   const teachItems: NavItem[] = [
     ...(user && user.role !== 'Learner' ? [{ to: '/manage', label: 'Quản lý', Icon: FolderKanban }] : []),
-    ...(user?.role === 'Admin' ? [{ to: '/admin/users', label: 'Cấp quyền', Icon: ShieldCheck }] : []),
+    ...(user?.role === 'Admin' ? [{ to: '/admin/users', label: 'Tài khoản', Icon: ShieldCheck }] : []),
   ];
   const profileItem: NavItem = { to: '/profile', label: 'Hồ sơ', Icon: CircleUser };
 

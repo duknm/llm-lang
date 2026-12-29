@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm navigator.locks giả
 // 2026-12-29: findBy và waitFor chờ tới 5 giây: máy CI chậm hơn máy của người viết
 // 2026-12-29: thêm File.arrayBuffer (chuyển từ words.test.tsx)
 // 2026-12-28: thêm scrollIntoView giả
@@ -50,6 +51,21 @@ File.prototype.arrayBuffer ??= function (this: File) {
     reader.readAsArrayBuffer(this);
   });
 };
+
+// Every browser has this, but jsdom does not. Here everyone waits for everyone before them, whatever the name and mode.
+if (!navigator.locks) {
+  let last: Promise<unknown> = Promise.resolve();
+  Object.defineProperty(navigator, 'locks', {
+    value: {
+      request: (_name: string, ...rest: unknown[]) => {
+        const result = last.then(rest.at(-1) as () => unknown);
+        last = result.catch(() => undefined);
+        return result;
+      },
+    },
+    configurable: true,
+  });
+}
 
 // jsdom only prints an error. The router calls it on every page.
 window.scrollTo = () => {};

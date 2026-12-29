@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm SendWithTokenAsync, CreateToken; StartAsync nhận interceptor
 // 2026-12-28: bỏ qua transaction của EF InMemory
 // 2026-12-25: dùng JWT, ValidationFilter và cách ghi enum như Program.cs; rate limiter đứng sau authentication; thêm SendAsync, SeedAsync
 // 2026-12-23: tạo file (chuyển từ AuthRateLimitingTests), thêm CORS và route báo lỗi 500
@@ -21,6 +22,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -40,7 +42,7 @@ public static class TestApi
     /// The real controllers, JWT login, CORS and rate limiting setup on Kestrel with a random port, in the same middleware order
     /// as Program.cs.
     /// </summary>
-    public static async Task<WebApplication> StartAsync(string? forwardLimit = null, string? allowedOrigins = null)
+    public static async Task<WebApplication> StartAsync(string? forwardLimit = null, string? allowedOrigins = null, params IInterceptor[] interceptors)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -54,7 +56,8 @@ public static class TestApi
 
         var dbName = Guid.NewGuid().ToString();
         builder.Services.AddApplication(builder.Configuration);
-        builder.Services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName).ConfigureWarnings(TestDb.IgnoreTransactions));
+        builder.Services.AddDbContext<AppDbContext>(options => options
+            .UseInMemoryDatabase(dbName).ConfigureWarnings(TestDb.IgnoreTransactions).AddInterceptors(interceptors));
         builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentUser, CurrentUser>();
@@ -98,19 +101,24 @@ public static class TestApi
     }
 
     /// <summary>Sends a request as this user, with a real token; null is a guest.</summary>
-    public static async Task<HttpResponseMessage> SendAsync(
-        WebApplication app, Guid? userId, HttpMethod method, string path, object? body = null)
+    public static Task<HttpResponseMessage> SendAsync(
+        WebApplication app, Guid? userId, HttpMethod method, string path, object? body = null) =>
+        // The role in the token does not matter: the API reads the current one from the database.
+        SendWithTokenAsync(app, userId is { } id ? CreateToken(app, new User { Id = id, DisplayName = "Test" }) : null, method, path, body);
+
+    public static string CreateToken(WebApplication app, User user) =>
+        app.Services.GetRequiredService<JwtTokenGenerator>().Create(user);
+
+    /// <summary>Sends a request with this token; null is a guest.</summary>
+    public static async Task<HttpResponseMessage> SendWithTokenAsync(
+        WebApplication app, string? token, HttpMethod method, string path, object? body = null)
     {
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
             request.Content = JsonContent.Create(body);
-        if (userId is { } id)
-        {
-            // The role in the token does not matter: the API reads the current one from the database.
-            var token = app.Services.GetRequiredService<JwtTokenGenerator>().Create(new User { Id = id, DisplayName = "Test" });
+        if (token is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
         return await client.SendAsync(request);
     }
 }

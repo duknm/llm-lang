@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: luật mật khẩu chuyển sang lib/password
 // 2026-12-28: mật khẩu có nút hiện chữ; nối nhãn với ô, trình duyệt điền được email và mật khẩu
 // 2026-12-25: đăng ký xong thì quay lại trang đang cần (vd trang mã mời)
 // 2026-12-24: câu báo lỗi có icon và được trình đọc màn hình đọc
@@ -12,6 +13,7 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { StatusText } from '@/components/StatusText';
 import { useAuth } from '@/context/AuthContext';
 import { Button, Card, Input } from '@/components/ui/primitives';
+import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/lib/password';
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -29,8 +31,9 @@ export function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError('Mật khẩu phải có tối thiểu 6 ký tự.');
+    const problem = passwordProblem(password);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (password !== confirmPassword) {
@@ -109,7 +112,7 @@ export function RegisterPage() {
               id="register-password"
               autoComplete="new-password"
               required
-              placeholder="Ít nhất 6 ký tự"
+              placeholder={`Ít nhất ${MIN_PASSWORD_LENGTH} ký tự`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

@@ -38,7 +38,8 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Người học | `Learner` | có | Role mặc định. Học viên **tự đăng ký** tài khoản. |
 | Tác giả | `Author` | có | Được Admin cấp quyền. Tạo và sửa khóa học **của chính mình**. |
 | Quản trị | `Admin` | có | Mọi quyền, kể cả sửa nội dung của người khác và cấp quyền Author. |
-| Chủ sở hữu | `OwnerId` | có | Người tạo khóa học. Quyết định ai được sửa. |
+| Chủ sở hữu | `OwnerId` | có | Người tạo khóa học, hoặc Admin đã xóa tài khoản của người tạo. Quyết định ai được sửa. |
+| Số phiên | `User.SessionVersion` | có | Tăng mỗi lần đổi mật khẩu. Token mang số lúc đăng nhập (claim `session_version`), khác số trong DB thì 401. Token không có số tính là 0. |
 
 ## Quyết định đã chốt
 
@@ -84,7 +85,10 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **`UseRateLimiter` đứng sau `UseAuthentication`, trước `UseAuthorization`.** Đứng trước thì không biết tài khoản nào đang nhập mã mời. `UseAuthentication` không từ chối request nào, nên đăng nhập và đăng ký vẫn được đếm đủ theo IP.
 - **`/health` không được đụng DB.** Render gọi liên tục, Neon sẽ không ngủ và hết giờ compute miễn phí. Tương tự, không thêm việc chạy nền truy vấn DB đều đặn.
 - **Chỉ 401 mới đăng xuất.** Lỗi mạng, timeout, 429 và 5xx phải giữ token: API trên Render ngủ sau 15 phút là chuyện bình thường.
-- **401 về muộn không được xóa phiên mới.** Request có thể chờ tới 120 giây, nên `requestJson` so token đã gửi với token đang lưu.
+- **Chỗ nào đổi mật khẩu cũng phải tăng `User.SessionVersion`** (`AuthService.SetPassword`), kể cả sửa bằng tay trong DB. Nó vừa đăng xuất các phiên cũ, vừa là concurrency token: không tăng thì lần băm lại lúc đăng nhập có thể ghi đè mật khẩu mới bằng mật khẩu cũ. Đổi vai trò và băm lại thì **không** tăng.
+- **Sai mật khẩu hiện tại là 400, không phải 401**, vì 401 là đăng xuất.
+- **Xóa tài khoản thì khóa học chuyển sang Admin đang bấm, không xóa theo.** `courses.owner_id` là `Restrict`. Tìm khóa theo chủ, không theo vai trò: người đã bị thu quyền Tác giả vẫn còn khóa.
+- **401 về muộn không được xóa phiên mới.** Request có thể chờ tới 120 giây, nên `requestJson` so token đã gửi với token đang lưu. Token đang lưu là của **cùng người** thì gửi lại một lần (401 nghĩa là chưa làm gì).
 - **Timeout khi ghi không có nghĩa là chưa lưu.** Không tự gửi lại, và không tải lại `version` của từ hay quiz đang soạn: có `version` mới thì lần lưu sau ghi đè thay vì nhận 409.
 - **Xem và soạn không dùng chung query key.** Trình soạn từ và quiz tải một lần rồi giữ `version` đó (`manage-lesson-words`, `manage-quiz`). Màn chỉ xem mà dùng chung key thì lần tải lại nền đưa `version` mới vào bản đang soạn, lưu là ghi đè người khác thay vì nhận 409. Màn xem quiz dùng `manage-quiz-view`.
 - **Nháp quiz trên máy luôn gửi `version` mà nó bắt đầu từ đó**, không bao giờ thay bằng `version` mới của máy chủ. Thay là lưu đè lên người khác thay vì nhận 409.
