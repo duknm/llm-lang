@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: câu có lựa chọn: báo câu đã sửa sau lần làm, giữ câu trả lời không còn trong các lựa chọn, ghi "(bỏ trống)"; báo bài đọc đã sửa; câu đã đổi đề không tách đôi nhóm của bài đọc
 // 2026-12-29: lựa chọn đã chọn chỉ tô đỏ khi biết câu đó sai; câu bỏ trống không có lựa chọn nào được ghi là đã chọn
 // 2026-12-29: cửa sổ của câu không có bài đọc cao vừa nội dung; Trước / Sau đứng yên khi chuyển câu
 // 2026-12-29: tạo file, xem từng câu của một lần làm: bộ lọc, lưới số câu, cửa sổ một câu; dùng chung cho người học và người dạy (thay danh sách thẻ của AttemptReview, AttemptDetail)
@@ -30,8 +31,10 @@ export interface AttemptQuestion {
   correctAnswers: string[] | null;
   /** What happened to the question since then. */
   change?: QuestionState;
+  /** Empty when the answer is typed. */
   options?: string[];
-  passage?: QuizPassage | null;
+  /** The same object for all its questions. */
+  passage?: (QuizPassage & { isEdited?: boolean }) | null;
   explanation?: string | null;
   audioText?: string | null;
   wordText?: string | null;
@@ -69,18 +72,22 @@ function Answers({ texts, hasMarks, language }: {
   );
 }
 
-function OptionLine({ letter, option, isRight, isChosen, isWrong, isOwn, language }: {
+function OptionLine({ letter, option, isRight, isChosen, isWrong, isEdited, isOwn, language }: {
   letter: string;
   option: string;
+  /** With the answers of today. */
   isRight: boolean;
   isChosen: boolean;
   /** Chosen, and known to be wrong. */
   isWrong: boolean;
+  isEdited: boolean;
   isOwn: boolean;
   language: Language | null;
 }) {
   const chosen = isOwn ? 'Bạn chọn' : 'Đã chọn';
-  const note = isChosen ? (isRight ? `${chosen}, đúng` : chosen) : isRight ? 'Đáp án đúng' : null;
+  // An edited question may have been graded with other answers, so its options never say how the chosen one was graded.
+  const right = isEdited ? 'Đáp án hiện tại' : isChosen ? 'đúng' : 'Đáp án đúng';
+  const note = [isChosen && chosen, isRight && right].filter(Boolean).join(isEdited ? ' · ' : ', ');
   const Icon = isRight ? CheckCircle2 : isWrong ? XCircle : null;
   return (
     <li
@@ -111,14 +118,11 @@ function CorrectAnswers({ question, hasMarks, language }: { question: AttemptQue
     return <p className="text-ink-muted">Đề của câu này đã được sửa sau lần làm, nên không hiện đáp án.</p>;
   }
   if (!question.correctAnswers) return null;
-  const isEdited = question.change === 'Edited';
   return (
-    <>
-      <p className="break-words text-ink-soft">
-        {isEdited ? 'Đáp án hiện tại' : 'Đáp án đúng'}: <Answers texts={question.correctAnswers} hasMarks={hasMarks} language={language} />
-      </p>
-      {isEdited && <StatusText tone="warning">Câu này đã thay đổi sau lần làm, đáp án lúc đó có thể khác.</StatusText>}
-    </>
+    <p className="break-words text-ink-soft">
+      {question.change === 'Edited' ? 'Đáp án hiện tại' : 'Đáp án đúng'}:{' '}
+      <Answers texts={question.correctAnswers} hasMarks={hasMarks} language={language} />
+    </p>
   );
 }
 
@@ -130,7 +134,15 @@ function QuestionBody({ question, isOwn, language, voice }: {
 }) {
   const { options, givenAnswer, correctAnswers, state } = question;
   // Without options in the data it may still have been one to choose, whose options can have marks.
-  const hasMarks = !options;
+  const hasMarks = !options || options.length > 0;
+  const isEdited = question.change === 'Edited';
+  const isBlank = !givenAnswer.trim();
+  const given = (
+    <p className="break-words text-sm text-ink-soft">
+      {isOwn ? 'Bạn trả lời' : 'Đã trả lời'}:{' '}
+      {isBlank ? <em>(bỏ trống)</em> : <Answers texts={[givenAnswer]} hasMarks={hasMarks} language={language} />}
+    </p>
+  );
   return (
     <div className="space-y-4">
       <p {...languageTextProps(language)} className="text-lg font-medium text-ink whitespace-pre-line break-words">
@@ -152,34 +164,37 @@ function QuestionBody({ question, isOwn, language, voice }: {
       )}
 
       {options && options.length > 0 ? (
-        <ul className="space-y-1">
-          {options.map((option, index) => {
-            const isChosen = givenAnswer.trim() !== '' && option === givenAnswer;
-            const isRight = Boolean(correctAnswers?.includes(option));
-            return (
-              <OptionLine
-                key={index}
-                letter={optionLetter(index)}
-                option={option}
-                isRight={isRight}
-                isChosen={isChosen}
-                isWrong={isChosen && !isRight && state === 'wrong'}
-                isOwn={isOwn}
-                language={language}
-              />
-            );
-          })}
-        </ul>
+        <div className="space-y-2">
+          {/* Blank, or an option that has been edited or removed since. */}
+          {(isBlank || !options.includes(givenAnswer)) && given}
+          <ul className="space-y-1">
+            {options.map((option, index) => {
+              const isChosen = !isBlank && option === givenAnswer;
+              const isRight = Boolean(correctAnswers?.includes(option));
+              return (
+                <OptionLine
+                  key={index}
+                  letter={optionLetter(index)}
+                  option={option}
+                  isRight={isRight}
+                  isChosen={isChosen}
+                  isWrong={isChosen && !isRight && state === 'wrong'}
+                  isEdited={isEdited}
+                  isOwn={isOwn}
+                  language={language}
+                />
+              );
+            })}
+          </ul>
+        </div>
       ) : (
         <div className="space-y-2 text-sm text-ink-soft">
-          <p className="break-words">
-            {isOwn ? 'Bạn trả lời' : 'Đã trả lời'}:{' '}
-            {givenAnswer.trim() ? <Answers texts={[givenAnswer]} hasMarks={hasMarks} language={language} /> : <em>(bỏ trống)</em>}
-          </p>
+          {given}
           {/* A learner who was right has just read it above. A teacher also wants to see what else counts. */}
           {!(isOwn && state === 'correct') && <CorrectAnswers question={question} hasMarks={hasMarks} language={language} />}
         </div>
       )}
+      {isEdited && <StatusText tone="warning">Câu này đã thay đổi sau lần làm, đáp án lúc đó có thể khác.</StatusText>}
       {question.explanation && (
         <p className="text-sm text-ink-soft whitespace-pre-line break-words">
           <strong>Giải thích:</strong> <MarkedText text={question.explanation} />
@@ -305,6 +320,11 @@ function QuestionWindow({ items, index, filterLabel, isOwn, language, onStep, on
             tabIndex={0}
             className={cn(pane, 'border-t border-line lg:order-first lg:border-r lg:border-t-0')}
           >
+            {passage.isEdited && (
+              <StatusText tone="warning" className="mb-3">
+                Bài đọc này đã thay đổi sau lần làm, nội dung lúc đó có thể khác.
+              </StatusText>
+            )}
             <QuizPassageText passage={passage} language={language} />
           </section>
         )}
@@ -336,17 +356,20 @@ export function AttemptQuestions({ questions, language, isOwn }: {
     setOpenId(id);
   };
 
-  const isDeleted = ({ question }: Numbered) => question.change === 'Deleted';
-  const groups = [
-    ...groupByPassage(items.filter((item) => !isDeleted(item)), ({ question }) => question.passage ?? null),
-    { passage: null, isDeleted: true, items: items.filter(isDeleted) },
-  ].filter((group) => group.items.some(matches));
   const passages = [...new Set(questions.flatMap(({ passage }) => passage ?? []))];
-  const titleOf = (group: (typeof groups)[number]) => {
-    if (group.passage) return `Bài đọc ${passages.indexOf(group.passage) + 1}`;
-    if ('isDeleted' in group) return 'Câu đã xóa khỏi quiz';
-    return passages.length > 0 ? 'Câu không thuộc bài đọc' : null;
-  };
+  const isDeleted = ({ question }: Numbered) => question.change === 'Deleted';
+  // It may belong to a passage, but the API does not say to which: left in its place, it would split that one in two.
+  const isUnplaced = ({ question }: Numbered) => passages.length > 0 && question.change === 'PromptChanged';
+  const groups = [
+    ...groupByPassage(items.filter((item) => !isDeleted(item) && !isUnplaced(item)), ({ question }) => question.passage ?? null)
+      .map(({ passage, items }) => ({
+        passage,
+        items,
+        title: passage ? `Bài đọc ${passages.indexOf(passage) + 1}` : passages.length > 0 ? 'Câu không thuộc bài đọc' : null,
+      })),
+    { passage: null, items: items.filter(isUnplaced), title: 'Câu đã sửa đề sau lần làm' },
+    { passage: null, items: items.filter(isDeleted), title: 'Câu đã xóa khỏi quiz' },
+  ].filter((group) => group.items.some(matches));
 
   return (
     <div ref={rootRef} className="space-y-5">
@@ -376,7 +399,7 @@ export function AttemptQuestions({ questions, language, isOwn }: {
         </p>
       )}
       {groups.map((group) => {
-        const title = titleOf(group);
+        const { title } = group;
         const cells = group.items.filter(matches);
         return (
           <section key={group.items[0].question.id} aria-label={title ?? 'Các câu'} className="space-y-3">

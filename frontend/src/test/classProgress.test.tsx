@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm ca xem câu có bài đọc, lựa chọn, giải thích
 // 2026-12-29: vào lớp từ thẻ khóa học
 // 2026-12-29: lớp là một bảng; trang một người học có danh sách lớp, người trước / sau, bản đồ bài học; lần làm là cả trang với lưới số câu
 // 2026-12-29: lớp là tab Học viên của khóa, ở /learners
@@ -536,6 +537,41 @@ describe('An attempt of a learner', () => {
     expect(screen.getByRole('dialog', { name: 'Câu 4' })).toHaveTextContent('Đúng');
     expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Câu đã xóa khỏi quiz', hidden: true })).toHaveTextContent('1/1 đúng');
+  });
+
+  it('shows a question as the learner saw it, with its passage, options and explanation', async () => {
+    const reading = {
+      options: ['any', 'no'], currentAnswers: ['no'], givenAnswer: 'any', explanation: 'Vì là câu phủ định.', audioText: null, passageId: 'p-1',
+    };
+    open(`${LEARNER_URL}?attempt=a-1`, {
+      [`GET ${API}/learners/id-An/attempts/a-1`]: {
+        ...detail,
+        answers: [
+          answer({ ...reading, prompt: 'Chỗ trống (17)' }),
+          answer({ ...reading, prompt: 'Chỗ trống (18)', questionState: 'Edited', givenAnswer: 'some' }),
+          answer({ prompt: 'Gõ từ', options: [], currentAnswers: ['[b]'], givenAnswer: '[u]x[/u]', explanation: null, audioText: '你好', passageId: null }),
+          // The API sends no options: the answer may still be one of them, with marks.
+          answer({ prompt: 'Đề cũ', questionState: 'PromptChanged', options: [], givenAnswer: '[u]y[/u]', explanation: null, audioText: null, passageId: null }),
+        ],
+        passages: [{ id: 'p-1', title: 'Thư gửi bạn', content: 'There is (17) time.', source: null, isEdited: true }],
+      } satisfies LearnerAttemptDetail,
+    });
+    const group = await screen.findByRole('region', { name: 'Bài đọc 1' });
+    expect(within(group).getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Câu 1, sai' }));
+    const body = () => screen.getByRole('region', { name: 'Câu hỏi' });
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+
+    expect(screen.getByRole('region', { name: 'Bài đọc' })).toHaveTextContent(/^Bài đọc này đã thay đổi.*Thư gửi bạnThere is \(17\) time\.$/);
+    expect(body()).toHaveTextContent('Chỗ trống (17)A. any Đã chọnB. no Đáp án đúngGiải thích: Vì là câu phủ định.');
+    next();
+    expect(body()).toHaveTextContent('Đã trả lời: someA. any B. no Đáp án hiện tạiCâu này đã thay đổi sau lần làm');
+    next();
+    expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
+    expect(within(body()).getByRole('button', { name: 'Hiện chữ' })).toBeInTheDocument();
+    expect(body()).toHaveTextContent('Đã trả lời: [u]x[/u]Đáp án đúng: [b]');
+    next();
+    expect(body()).toHaveTextContent('Đã trả lời: yĐề của câu này đã được sửa sau lần làm');
   });
 
   it('says when it does not exist, and the way back still works', async () => {

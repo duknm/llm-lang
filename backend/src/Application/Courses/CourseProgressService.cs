@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xem lần làm có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
 // 2026-12-26: dùng LanguageResponse.From
 // 2026-12-23: chấm lại câu trả lời để nhận ra đáp án bị sửa đúng lúc người học nộp bài
 // 2026-12-23: tạo file
@@ -158,17 +159,31 @@ public class CourseProgressService(IAppDbContext db, ICurrentUser user)
             .Include(a => a.Question)
             .ToListAsync(ct);
 
+        var items = answers.Select(a => ToAnswerItem(a, attempt.SubmittedAt)).ToList();
+
+        // In a query of their own: joined to the answers, a long text would come once per question.
+        var passageIds = items.Select(i => i.PassageId).OfType<Guid>().Distinct().ToList();
+        var passages = await db.QuizPassages.AsNoTracking()
+            .Where(p => passageIds.Contains(p.Id))
+            .Select(p => new LearnerAttemptPassageResponse(
+                p.Id, p.Title, p.Content, p.Source, (p.UpdatedAt ?? p.CreatedAt) >= attempt.SubmittedAt))
+            .ToListAsync(ct);
+
         return new LearnerAttemptResponse(
             course.Language,
             attempt with { IsLatest = await LatestOnly(attempts).AnyAsync(ct) },
-            answers.Select(a =>
-                {
-                    var state = StateOf(a, attempt.SubmittedAt);
-                    return new LearnerAnswerItem(
-                        a.Prompt, a.WordText, a.GivenAnswer, a.IsCorrect, state,
-                        state is QuestionState.Unchanged or QuestionState.Edited ? a.Question!.Answers : []);
-                })
-                .ToList());
+            items,
+            passages.OrderBy(p => passageIds.IndexOf(p.Id)).ToList());
+    }
+
+    private static LearnerAnswerItem ToAnswerItem(QuizAttemptAnswer answer, DateTime submittedAt)
+    {
+        var state = StateOf(answer, submittedAt);
+        // Of another prompt, they would only mislead.
+        var question = state is QuestionState.Unchanged or QuestionState.Edited ? answer.Question : null;
+        return new LearnerAnswerItem(
+            answer.Prompt, answer.WordText, answer.GivenAnswer, answer.IsCorrect, state,
+            question?.Answers ?? [], question?.Options ?? [], question?.Explanation, question?.AudioText, question?.PassageId);
     }
 
     private static QuestionState StateOf(QuizAttemptAnswer answer, DateTime submittedAt)

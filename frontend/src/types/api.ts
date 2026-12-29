@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xem một lần làm của người học có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
 // 2026-12-28: thêm type nhập chương từ file
 // 2026-12-28: quiz có bài đọc dùng chung và giới hạn thời gian
 // 2026-12-26: thêm WordForm, User.wordForms, tên và font hai dạng chữ của Language, ReviewWord
@@ -439,12 +440,26 @@ export interface LearnerAnswer {
   questionState: QuestionState;
   /** The answers of the question as it is now. Empty for `PromptChanged` and `Deleted`. */
   currentAnswers: string[];
+  // Also of the question as it is now, and also empty for those two. Not sent by an API older than these fields.
+  /** Also empty for TypedAnswer. */
+  options?: string[];
+  explanation?: string | null;
+  audioText?: string | null;
+  passageId?: string | null;
+}
+
+/** The passage as it is now. */
+export interface LearnerAttemptPassage extends QuizPassage {
+  /** Saved since the attempt. Its questions can still be `Unchanged`. */
+  isEdited: boolean;
 }
 
 export interface LearnerAttemptDetail {
   language: Language | null;
   attempt: LearnerAttempt;
   answers: LearnerAnswer[];
+  /** Each passage of the answers once. Not sent by an API older than this field. */
+  passages?: LearnerAttemptPassage[];
 }
 
 // Vocabulary and reviews. All times are UTC ISO strings.
