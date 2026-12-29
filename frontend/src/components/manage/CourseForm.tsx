@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: cửa sổ khóa học dùng cho cả sửa khóa; tách câu hỏi khi đổi chế độ để thẻ khóa học dùng chung
 // 2026-12-29: cửa sổ tạo khóa đã nhập gì thì hỏi trước khi đóng
 // 2026-12-29: tạo file, form thông tin khóa học dùng cho cửa sổ tạo khóa và tab Cài đặt (tách từ ManagePage)
 
@@ -24,13 +25,15 @@ export const VISIBILITIES: Record<CourseVisibility, { label: string; explanation
   Private: { label: 'Riêng tư', explanation: 'Chỉ người có mã mời mới vào được. Người khác không thấy khóa này.' },
 };
 
+const KEEPS_LEARNERS = 'Người đã đăng ký vẫn học tiếp như cũ. Người mới phải có mã mời.';
+
 /**
  * What to say after a course was saved. The API may be older than this page: it then ignores the visibility, and
  * everyone can see the course.
  * @param sent the visibility in the request, if it was sent
  * @param before the one the form was opened with; undefined for a new course
  */
-function describeSave(saved: CourseSummary, sent?: CourseVisibility, before?: CourseVisibility): Feedback {
+export function describeSave(saved: CourseSummary, sent?: CourseVisibility, before?: CourseVisibility): Feedback {
   if (sent === 'Private' && saved.visibility !== 'Private') {
     const advice =
       saved.status === 'Draft'
@@ -49,7 +52,8 @@ function describeSave(saved: CourseSummary, sent?: CourseVisibility, before?: Co
   return { text: 'Đã lưu thông tin khóa học.', isError: false };
 }
 
-const toForm = (course: CourseSummary): UpsertCourseInput => ({
+/** All of a course, as a save needs it. */
+export const toForm = (course: CourseSummary): UpsertCourseInput => ({
   title: course.title,
   slug: course.slug,
   description: course.description,
@@ -60,6 +64,16 @@ const toForm = (course: CourseSummary): UpsertCourseInput => ({
   track: course.track ?? '',
   visibility: course.visibility,
 });
+
+/**
+ * Before a save that sets the visibility. It does not say what the course is now: a save without an answer may have
+ * changed that.
+ */
+export const visibilityQuestion = (course: CourseSummary, visibility: CourseVisibility) =>
+  `Đặt "${course.title}" ở chế độ ${VISIBILITIES[visibility].label}? ` +
+  (visibility === 'Public'
+    ? `Ai cũng sẽ thấy khóa này${course.status === 'Draft' ? ' khi khóa được xuất bản' : ''} và tự đăng ký học được, không cần mã mời.`
+    : KEEPS_LEARNERS);
 
 const emptyForm = (orderIndex: number): UpsertCourseInput => ({
   title: '',
@@ -164,19 +178,8 @@ export function CourseForm({
     const isSent =
       !editingCourse || (canChooseVisibility && (isVisibilityUnsure || form.visibility !== editingCourse.visibility));
     const input = { ...form, slug, visibility: isSent ? form.visibility : undefined };
-    // Also when the form was opened with a public course: a save without an answer may have made it private. So the
-    // question does not say what the course is now.
-    if (
-      editingCourse &&
-      input.visibility === 'Public' &&
-      !window.confirm(
-        `Đặt "${editingCourse.title}" ở chế độ Công khai? Ai cũng sẽ thấy khóa này${
-          editingCourse.status === 'Draft' ? ' khi khóa được xuất bản' : ''
-        } và tự đăng ký học được, không cần mã mời.`
-      )
-    ) {
-      return;
-    }
+    // Also when the form was opened with a public course: a save without an answer may have made it private.
+    if (editingCourse && input.visibility === 'Public' && !window.confirm(visibilityQuestion(editingCourse, 'Public'))) return;
     save.mutate(input, {
       onSuccess: (saved) => {
         release();
@@ -318,9 +321,7 @@ export function CourseForm({
             ))}
             <div role="status">
               {editingCourse?.visibility === 'Public' && form.visibility === 'Private' && (
-                <StatusText tone="warning">
-                  Người đã đăng ký vẫn học tiếp như cũ. Người mới phải có mã mời.
-                </StatusText>
+                <StatusText tone="warning">{KEEPS_LEARNERS}</StatusText>
               )}
             </div>
           </fieldset>
@@ -364,12 +365,14 @@ export function CourseForm({
   );
 }
 
-/** Mount it to open it. */
-export function NewCourseDialog({
+/** Creates a course, or edits `course`. Mount it to open it. */
+export function CourseDialog({
+  course,
   manage,
   onClose,
   onSaved,
 }: {
+  course?: CourseSummary;
   manage: ManageContext;
   onClose: () => void;
   onSaved: (saved: CourseSummary) => void;
@@ -382,8 +385,14 @@ export function NewCourseDialog({
     onClose();
   };
   return (
-    <Modal open onClose={close} title="Tạo khóa học mới" maxWidth="max-w-lg" isBusy={isSaving}>
-      <CourseForm manage={manage} onSaved={onSaved} onCancel={close} onHeldChange={(held) => void (isHeld.current = held)} />
+    <Modal open onClose={close} title={course ? 'Sửa thông tin khóa học' : 'Tạo khóa học mới'} maxWidth="max-w-lg" isBusy={isSaving}>
+      <CourseForm
+        course={course}
+        manage={manage}
+        onSaved={onSaved}
+        onCancel={close}
+        onHeldChange={(held) => void (isHeld.current = held)}
+      />
     </Modal>
   );
 }

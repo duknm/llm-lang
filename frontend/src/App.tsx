@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: /manage luôn đưa tới danh sách khóa
 // 2026-12-29: trang khóa học có hai khung; link về trang chủ của trang 404 không còn chứa nút bên trong
 // 2026-12-29: trang soạn quiz có đường dẫn riêng trong khu Quản lý
 // 2026-12-29: khu Quản lý có nhiều đường dẫn (khóa, học viên, cài đặt); link /progress cũ chuyển sang /learners
@@ -47,7 +48,6 @@ import { CourseSettingsPage } from '@/pages/manage/CourseSettingsPage';
 import { ManageArea } from '@/pages/manage/ManageArea';
 import { ManageCourseLayout } from '@/pages/manage/ManageCourseLayout';
 import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
-import { ManageHome } from '@/pages/manage/ManageHome';
 import { QuizEditorPage } from '@/pages/manage/QuizEditorPage';
 import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
@@ -181,7 +181,7 @@ const routes = createRoutesFromElements(
           </ProtectedRoute>
         }
       >
-        <Route index element={<ManageHome />} />
+        <Route index element={<Navigate to="/manage/courses" replace />} />
         <Route path="courses" element={<ManageCoursesPage />} />
         <Route path="courses/:courseId/progress" element={<OldProgressLink />} />
         <Route path="courses/:courseId/lessons/:lessonId/quiz" element={<QuizEditorPage />} handle={EDITOR_PAGE} />

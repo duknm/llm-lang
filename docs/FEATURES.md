@@ -237,13 +237,16 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 | Đường dẫn | Là gì |
 | --- | --- |
-| `/manage` | Vào thẳng khóa mở gần nhất **trên trình duyệt đó** (`llm_last_managed_course_<userId>`), không có thì khóa đầu tiên. Khóa nhớ đã mất thì quên nó và về danh sách, kèm lời báo |
-| `/manage/courses` | Bảng mọi khóa, số liệu một dòng, nút tạo khóa |
+| `/manage` | Chuyển sang `/manage/courses` (`replace`) |
+| `/manage/courses` | Danh sách khóa: mỗi khóa một thẻ, bộ lọc, số liệu một dòng, nút tạo khóa |
 | `/manage/courses/{id}` | Tab **Nội dung**: mục lục bên trái, chương hoặc bài đang chọn bên phải |
 | `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/lessons/{lessonId}/quiz` | **Trang soạn quiz**, không có đầu trang của khóa |
 | `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
 
+- **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
+- **Xuất bản, đổi chế độ, xóa** nằm ở một chỗ, `useCourseActions`, cho cả thẻ và tab Cài đặt. Nút khóa theo **khóa học** (`mutationKey`), không theo thẻ: thẻ bị lọc mất rồi hiện lại khi đang gửi thì vẫn khóa. Đổi chế độ từ thẻ thì tải khóa mới nhất rồi mới gửi, vì API lưu cả khóa.
+- **Bộ lọc** (`lib/courseFilter.ts`): tên khóa (Admin: cả tác giả), trạng thái, chế độ; lọc trên danh sách đã tải, giữ ở `?q=&status=&visibility=`. Khóa của API cũ không có `visibility` chỉ hiện khi không lọc chế độ. Khóa vừa đổi mà không còn khớp thì thẻ mất, focus về tiêu đề trang.
 - Mục đang chọn nằm trong query: `?lesson=<id>&tab=words|quiz`, `?chapter=<id>`, `?chapter=<id>&new=1` (thêm bài). Chọn mục khác thì thêm một bước lịch sử, đổi tab của bài thì thay bước hiện tại, nên trên điện thoại bấm Back một lần là về mục lục. `CourseContentPage` chọn màn bên phải ở một chỗ duy nhất.
 - `ManageArea` là route cha, giữ dòng báo kết quả và trạng thái "mất phản hồi" cho cả khu: đổi tab không mở khóa nút quá sớm. Lời báo mất ở lần chuyển trang kế tiếp; thao tác tự chuyển trang sau khi báo thì truyền `state: KEEP_FEEDBACK` cho `navigate`. Mất phản hồi khi ghi thì trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
 - Phần **xem** từ vựng lấy từ `GET /api/lessons/{id}`, phần xem quiz dùng key riêng `manage-quiz-view`: không dùng chung key với trình soạn (lý do ở [CONTEXT.md](../CONTEXT.md)).
@@ -272,7 +275,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
 - `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
 - **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
-- **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseRows`: mỗi khóa một dòng, cả dòng bấm được nhưng bàn phím chỉ dừng một lần.
+- **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseCards`: mỗi khóa một thẻ, cả thẻ bấm được nhưng bàn phím chỉ dừng một lần. Khung thẻ và số cột (`CourseCard`, `CourseGrid`: 1, 2 từ `lg`, 3 từ `2xl`) chung với khu Quản lý.
+- **Menu nổi** (`PopupMenu`) mở xuống; thiếu chỗ mà bên trên rộng hơn thì mở lên. Không cao hơn chỗ trống, dài quá thì cuộn bên trong.
 - **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học và trang soạn quiz luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài, trang soạn quiz thì không có). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
 

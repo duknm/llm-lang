@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mở thẳng khóa học, vì /manage giờ là danh sách khóa
 // 2026-12-29: bản nháp là bài học đang soạn ở đường dẫn mới của khu Quản lý; nút Đăng xuất và logo có cả ở đầu trang điện thoại lẫn cột menu trái
 // 2026-12-28: thêm ca đăng xuất từ khung báo lỗi ở /join vẫn giữ mã
 // 2026-12-28: khóa mẫu có isEnrolled, vì trang chủ của người đã đăng nhập chỉ hiện khóa của họ
@@ -102,7 +103,7 @@ describe('Another tab logs out', () => {
       },
     ],
   ])('ends the session here too, after %s', async (_, logOut) => {
-    openApp('/manage');
+    openApp('/manage/courses/c-1');
     await writeDraft();
 
     await logOut();
@@ -125,7 +126,7 @@ describe('Another tab logs out', () => {
   });
 
   it('does nothing when something else in the storage changes', async () => {
-    const { meCount } = openApp('/manage');
+    const { meCount } = openApp('/manage/courses/c-1');
     await writeDraft();
     await storageEvent('llm_theme');
     expectDraft();
@@ -135,7 +136,7 @@ describe('Another tab logs out', () => {
 
 describe('Another tab logs in again as the same user', () => {
   it.each([AN_2, 'opaque-an'])('keeps the page and the draft while and after checking the new token (%s)', async (token) => {
-    const { answerMeWith, meCount } = openApp('/manage');
+    const { answerMeWith, meCount } = openApp('/manage/courses/c-1');
     await writeDraft();
     answerMeWith(waitForTest);
 
@@ -149,7 +150,7 @@ describe('Another tab logs in again as the same user', () => {
   });
 
   it('keeps them when the new token cannot be checked, and a retry works', async () => {
-    const { answerMeWith } = openApp('/manage');
+    const { answerMeWith } = openApp('/manage/courses/c-1');
     await writeDraft();
     answerMeWith(noNetwork);
 
@@ -166,7 +167,7 @@ describe('Another tab logs in again as the same user', () => {
 
 describe('Another tab logs in as someone else', () => {
   it('closes the page of the first user before the new token is checked', async () => {
-    const { answerMeWith } = openApp('/manage');
+    const { answerMeWith } = openApp('/manage/courses/c-1');
     await writeDraft();
     answerMeWith(waitForTest);
 
@@ -182,7 +183,7 @@ describe('Another tab logs in as someone else', () => {
   });
 
   it('closes it after the check when the token does not say whose it is', async () => {
-    openApp('/manage');
+    openApp('/manage/courses/c-1');
     await writeDraft();
 
     await changeInOtherTab('opaque-binh');
@@ -210,7 +211,7 @@ describe('The token changes while it is being checked', () => {
     ['answers', () => an],
     ['is refused', () => problem(401, 'Bạn chưa đăng nhập.')()],
   ])('checks the new one when the old check %s before the event arrives', async (_, oldAnswer) => {
-    const { answerMeWith, meCount } = openApp('/manage', waitForTest);
+    const { answerMeWith, meCount } = openApp('/manage/courses/c-1', waitForTest);
     setStoredToken(BINH);
     answerMeWith(owner);
 
@@ -222,7 +223,7 @@ describe('The token changes while it is being checked', () => {
   });
 
   it('checks the new one at once when the event arrives first, and ignores the old answer', async () => {
-    const { answerMeWith, meCount } = openApp('/manage', waitForTest);
+    const { answerMeWith, meCount } = openApp('/manage/courses/c-1', waitForTest);
     answerMeWith(owner);
     await changeInOtherTab(BINH);
     expect(await screen.findByRole('heading', { name: 'Khóa của Bình' })).toBeInTheDocument();
@@ -246,7 +247,7 @@ it('keeps the invite link for the next login when logging out from that notice',
 });
 
 it('offers logging out when the session cannot be checked', async () => {
-  openApp('/manage', problem(500, 'Đã có lỗi xảy ra.'));
+  openApp('/manage/courses/c-1', problem(500, 'Đã có lỗi xảy ra.'));
   await screen.findByText(/Chưa kết nối được/);
 
   fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));

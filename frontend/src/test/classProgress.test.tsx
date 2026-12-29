@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: vào lớp từ thẻ khóa học
 // 2026-12-29: lớp là một bảng; trang một người học có danh sách lớp, người trước / sau, bản đồ bài học; lần làm là cả trang với lưới số câu
 // 2026-12-29: lớp là tab Học viên của khóa, ở /learners
 // 2026-12-23: thêm ca Back sau khi đóng lần làm, focus vào danh sách câu, tải lại số liệu sau khi sửa khóa
@@ -160,7 +161,7 @@ afterEach(() => {
 describe('Class progress page', () => {
   it('opens from the manage page', async () => {
     const { actor, calls } = open('/manage');
-    await actor.click(await screen.findByRole('link', { name: 'Học viên' }));
+    await actor.click(await screen.findByRole('link', { name: 'Học viên: Khóa HSK' }));
 
     expect(await screen.findByRole('heading', { name: 'Người học (3)' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(CLASS_URL);
@@ -307,7 +308,7 @@ describe('After the course was changed', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const lesson = { id: 'l-1', title: 'Bài 1', orderIndex: 1, isCompleted: false, isLocked: false };
     const withLesson = { ...course, chapters: [{ id: 'ch-1', title: 'Chương 1', orderIndex: 1, lessons: [lesson] }] };
-    const { actor, calls } = open('/manage', {
+    const { actor, calls } = open('/manage/courses/c-1', {
       [`GET ${API}`]: withLesson,
       'DELETE /api/manage/lessons/l-1': undefined,
     });

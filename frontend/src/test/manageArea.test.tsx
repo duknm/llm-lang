@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: /manage luôn là danh sách khóa: bỏ bốn ca về khóa nhớ, thêm ca rời màn đang soạn bằng "Quản lý" và "Các khóa"
 // 2026-12-29: thêm ca đóng cửa sổ tạo khóa, hủy hoặc lưu ngay sau khi soạn tiếp
 // 2026-12-29: soạn quiz là một trang: rời thì hỏi, bản nháp được giữ
 // 2026-12-29: thêm ca từ màn thêm bài về chương, lời báo cũ, nháp giữ bản gốc, mục lục cuộn tới mục đang mở, chương và xuất bản chạy đúng
@@ -48,7 +49,6 @@ const problem = (status: number, detail: string) => () => new Response(JSON.stri
 
 const COURSE = '/manage/courses/c-1';
 const DRAFT_KEY = lessonDraftKey('u-an', 'l-1');
-const REMEMBERED = 'llm_last_managed_course_u-an';
 
 type Routes = Record<string, () => unknown>;
 
@@ -84,6 +84,7 @@ const press = async (name: string | RegExp) => fireEvent.click(await screen.find
 const follow = async (name: string | RegExp, within_ = screen as Pick<typeof screen, 'findByRole'>) =>
   fireEvent.click(await within_.findByRole('link', { name }));
 const tree = () => within(screen.getByRole('navigation', { name: 'Mục lục khóa học' }));
+const menu = () => within(screen.getByRole('navigation', { name: 'Menu chính' }));
 const where = () => window.location.pathname + window.location.search;
 const titleBox = () => screen.findByLabelText<HTMLInputElement>('Tiêu đề bài học');
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 40)));
@@ -120,59 +121,22 @@ describe('Addresses', () => {
     expect(screen.getAllByRole('link', { name: /^(Zung|Bo)$/ }).map((link) => link.textContent)).toEqual(['Bo', 'Zung']);
   });
 
-  it('/manage opens the first course, and the one opened last from then on', async () => {
+  it('/manage opens the list of courses, also from inside a course, and Back does not get stuck there', async () => {
+    localStorage.setItem('llm_last_managed_course_u-an', 'c-2');
     openApp('/manage');
+    fireEvent.click(await screen.findByRole('link', { name: 'Khóa một' }));
     await waitFor(() => expect(where()).toBe(COURSE));
-    await press(/Đổi khóa học/);
-    await follow('Khóa hai');
-    expect(await screen.findByRole('heading', { name: 'Khóa hai' })).toBeInTheDocument();
-    expect(localStorage.getItem(REMEMBERED)).toBe('c-2');
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu chính' })).getByRole('link', { name: 'Quản lý' }));
-    await waitFor(() => expect(where()).toBe('/manage/courses/c-2'));
-  });
-
-  it('/manage forgets a course that is gone, and says so once', async () => {
-    localStorage.setItem(REMEMBERED, 'c-gone');
-    openApp('/manage');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Khóa bạn mở lần trước đã bị xóa');
+    expect(await screen.findByRole('link', { name: 'Thêm bài học' })).toBeInTheDocument();
+    await follow('Quản lý', menu());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quản lý khóa học' })).toBeInTheDocument();
     expect(where()).toBe('/manage/courses');
-    expect(localStorage.getItem(REMEMBERED)).toBeNull();
-    await settle();
-    expect(where()).toBe('/manage/courses');
-    expect(screen.getByRole('alert')).toHaveTextContent('Khóa bạn mở lần trước đã bị xóa');
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu chính' })).getByRole('link', { name: 'Quản lý' }));
+    act(() => window.history.back());
     await waitFor(() => expect(where()).toBe(COURSE));
   });
 
-  it('/manage remembers the course when the list cannot be loaded', async () => {
-    localStorage.setItem(REMEMBERED, 'c-2');
-    const { routes } = openApp('/manage', { 'GET /api/manage/courses': problem(429, 'Quá nhiều yêu cầu.') });
-    expect(await screen.findByText(/Quá nhiều yêu cầu/)).toBeInTheDocument();
-    expect(localStorage.getItem(REMEMBERED)).toBe('c-2');
-    routes['GET /api/manage/courses'] = () => [course(), course('c-2')];
-    await press('Tải lại');
-    await waitFor(() => expect(where()).toBe('/manage/courses/c-2'));
-  });
-
-  it('/manage does not forget a course that an older list has not got, when the new one cannot be loaded', async () => {
-    const menu = () => within(screen.getByRole('navigation', { name: 'Menu chính' }));
-    const { routes } = openApp('/manage/courses');
-    await screen.findByRole('link', { name: 'Khóa hai' });
-    fireEvent.click(menu().getByRole('link', { name: 'Khóa học' }));
-    await waitFor(() => expect(where()).toBe('/courses'));
-    // Created in another tab.
-    localStorage.setItem(REMEMBERED, 'c-3');
-    routes['GET /api/manage/courses'] = problem(429, 'Quá nhiều yêu cầu.');
-    const later = Date.now() + 3_600_000;
-    vi.spyOn(Date, 'now').mockReturnValue(later);
-
-    fireEvent.click(menu().getByRole('link', { name: 'Quản lý' }));
-    expect(await screen.findByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
-    expect(where()).toBe('/manage');
-    expect(localStorage.getItem(REMEMBERED)).toBe('c-3');
-    routes['GET /api/manage/courses'] = () => [course(), course('c-3')];
-    await press('Tải lại');
-    await waitFor(() => expect(where()).toBe('/manage/courses/c-3'));
+  it('a course leads back to the list', async () => {
+    openApp(`${COURSE}/settings`);
+    expect(await screen.findByRole('link', { name: 'Các khóa' })).toHaveAttribute('href', '/manage/courses');
   });
 
   it('/manage offers to create the first course', async () => {
@@ -181,12 +145,10 @@ describe('Addresses', () => {
     expect(screen.getByRole('dialog', { name: 'Tạo khóa học mới' })).toBeInTheDocument();
   });
 
-  it('a link to a course that is gone says so in place, leads to the others, and is not remembered', async () => {
-    localStorage.setItem(REMEMBERED, 'c-gone');
+  it('a link to a course that is gone says so in place, and leads to the others', async () => {
     openApp('/manage/courses/c-gone', { 'GET /api/manage/courses/c-gone': problem(404, 'Không có khóa này.') });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(where()).toBe('/manage/courses/c-gone');
-    expect(localStorage.getItem(REMEMBERED)).toBeNull();
     await follow('Tất cả khóa học');
     expect(await screen.findByRole('link', { name: 'Khóa hai' })).toHaveAttribute('href', '/manage/courses/c-2');
   });
@@ -355,7 +317,9 @@ describe('Leaving a lesson that is being edited', () => {
     ['a tab of the lesson', () => follow('Quiz')],
     ['a tab of the course', () => follow('Học viên')],
     ['another course', async () => { await press(/Đổi khóa học/); await follow('Khóa hai'); }],
-    ['the menu', () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu chính' })).getByRole('link', { name: 'Khóa học' }))],
+    ['the menu', () => follow('Khóa học', menu())],
+    ['"Quản lý" of the menu', () => follow('Quản lý', menu())],
+    ['"Các khóa"', () => follow('Các khóa')],
     ['Back', () => act(() => window.history.back())],
     ['logging out', () => fireEvent.click(screen.getAllByTitle('Đăng xuất')[0])],
   ];
@@ -660,7 +624,6 @@ it('deleting a course leads to the list, also with changes in its form', async (
   expect(screen.getByText('Đã xóa khóa học.')).toBeInTheDocument();
   // Only about the deletion.
   expect(confirm).toHaveBeenCalledTimes(1);
-  expect(localStorage.getItem(REMEMBERED)).toBeNull();
   await waitFor(() => expect(screen.queryByRole('link', { name: 'Khóa một' })).not.toBeInTheDocument());
 });
 
@@ -789,8 +752,8 @@ describe('Changes that work', () => {
     fireEvent.change(screen.getByLabelText('Tên khóa học'), { target: { value: 'Khóa một' } });
     fireEvent.change(screen.getByLabelText('Ngôn ngữ'), { target: { value: 'zh' } });
     fireEvent.click(button('Lưu khóa học'));
+    await waitFor(() => expect(where()).toBe(COURSE));
     expect(await screen.findByRole('heading', { name: 'Khóa một' })).toBeInTheDocument();
-    expect(where()).toBe(COURSE);
     expect(screen.getByText(/^Đã lưu thông tin khóa học/)).toBeInTheDocument();
     expect(sent('POST /api/manage/courses').map((c) => c.body)).toMatchObject([{ title: 'Khóa một', languageCode: 'zh', visibility: 'Public' }]);
     expect(confirm).not.toHaveBeenCalled();

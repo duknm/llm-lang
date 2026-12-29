@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: mỗi khóa một thẻ (CourseCards); tìm không cần gõ dấu; ô tìm rộng hết hàng trên điện thoại
 // 2026-12-29: mỗi khóa một dòng (CourseRows) thay cho thẻ; ô tìm và ô lọc cao 44px trên điện thoại
 // 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
@@ -13,13 +14,13 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound, Search } from 'lucide-react';
 import { apiClient } from '@/api/client';
-import { CourseRows } from '@/components/CourseRows';
+import { CourseCards } from '@/components/CourseCards';
 import { LEVEL_LABELS } from '@/components/CourseLabels';
 import { EmptyCard } from '@/components/EmptyCard';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Input, Select, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
-import { cn } from '@/lib/utils';
+import { cn, searchText } from '@/lib/utils';
 
 export function CoursesPage() {
   const [search, setSearch] = useState('');
@@ -29,14 +30,10 @@ export function CoursesPage() {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ['courses'], queryFn: () => apiClient.getCourses() });
 
-  const filtered = shownData(query)?.filter((c) => {
-    if (level && c.level !== level) return false;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      return c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const wanted = searchText(search.trim());
+  const filtered = shownData(query)?.filter(
+    (c) => (!level || c.level === level) && searchText(`${c.title}\n${c.description}`).includes(wanted)
+  );
 
   return (
     // As wide as the home page next to the side menu, or as the header above it for a guest.
@@ -50,7 +47,7 @@ export function CoursesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64 max-w-full">
+          <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               aria-label="Tìm khóa học"
@@ -77,7 +74,7 @@ export function CoursesPage() {
       {filtered && (filtered.length === 0 ? (
         <EmptyCard pose="confused">Không tìm thấy khóa học đã xuất bản nào phù hợp với bộ lọc.</EmptyCard>
       ) : (
-        <CourseRows courses={filtered} />
+        <CourseCards courses={filtered} />
       ))}
     </div>
   );
