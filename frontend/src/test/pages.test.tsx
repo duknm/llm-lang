@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: gõ slug tự do, làm sạch khi rời ô và khi lưu
 // 2026-12-28: nộp quiz ở trang làm quiz riêng
 // 2026-12-24: câu nhắc thẻ ôn có điều kiện, và chỉ khi có bài học
 // 2026-12-24: test câu hỏi trước khi xóa có nói mất thẻ ôn
@@ -278,6 +279,60 @@ describe('Dialogs of the manage page', () => {
 
     expect(await box.findByRole('option', { name: 'Tiếng Trung' })).toBeInTheDocument();
     await waitFor(() => expect(box.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+describe('The slug of a course', () => {
+  async function openForm(slug: string) {
+    // A title of its own: the list of the test before is still shown at first.
+    const edited = { ...course, slug, title: `Khóa ${slug}` };
+    const { calls } = openApp('/manage', {
+      'GET /api/manage/courses': () => [edited],
+      'PUT /api/manage/courses/c-1': () => edited,
+    });
+    await screen.findByRole('heading', { name: edited.title });
+    fireEvent.click(button('Sửa'));
+    const field = screen.getByLabelText<HTMLInputElement>('Đường dẫn (Slug)');
+    const slugs = () => calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { slug: string }).slug);
+    return { field, slugs };
+  }
+  const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+
+  it('can be typed with a dash, and is cleaned when the field is left', async () => {
+    const { field } = await openForm('khoa');
+    type(field, 'hsk-');
+    expect(field).toHaveValue('hsk-');
+    type(field, 'HSK cấp 1-');
+    fireEvent.blur(field);
+    expect(field).toHaveValue('hsk-cap-1');
+  });
+
+  it('is cleaned when saving with Enter, while the field still has the focus', async () => {
+    const { field, slugs } = await openForm('khoa');
+    type(field, '-Khóa Mới-');
+    fireEvent.submit(field.form!);
+    await waitFor(() => expect(slugs()).toEqual(['khoa-moi']));
+  });
+
+  it('stays as it was when it is not changed, also with capital letters', async () => {
+    const { field, slugs } = await openForm('HSK-1');
+    fireEvent.blur(field);
+    expect(field).toHaveValue('HSK-1');
+    type(field, 'HSK-2');
+    type(field, 'HSK-1');
+    fireEvent.submit(field.form!);
+    await waitFor(() => expect(slugs()).toEqual(['HSK-1']));
+  });
+
+  it.each(['--', '中文', '  '])('is not sent when nothing is left of it: "%s"', async (typed) => {
+    const { field, slugs } = await openForm('khoa');
+    type(field, typed);
+    fireEvent.submit(field.form!);
+    expect(await screen.findByText('Đường dẫn cần có ít nhất một chữ cái không dấu hoặc chữ số.')).toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription(/ít nhất một chữ cái/);
+    expect(slugs()).toEqual([]);
+    type(field, 'moi');
+    expect(field).not.toHaveAccessibleDescription();
   });
 });
 

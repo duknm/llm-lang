@@ -62,6 +62,11 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409, người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
 - Trình soạn gửi lại `version` đã tải (`null` khi tạo mới). Quiz đã được sửa, tạo hoặc xóa ở nơi khác thì `PUT` trả 409, bản đang soạn vẫn còn trên màn hình. Hai thao tác lưu/xóa khóa chéo nhau (deadlock) thì backend tự lưu lại một lần rồi mới trả 409. Bài học bị xóa đúng lúc đang lưu hoặc xóa quiz thì trả 404 (`SaveLessonPartAsync`).
 - `QuizQuestion.WordText` là từ mà câu hỏi kiểm tra; `QuizAttemptAnswer.WordText` là bản chụp lúc nộp, để trang gia sư biết người học sai từ nào.
+- **Nhập từ Word, Excel** (10W): nút "Nhập từ Word, Excel" trong trình soạn quiz, file `.docx` hoặc `.xlsx` tối đa 10 MB. Cách trình bày file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md#soạn-quiz-bằng-word-hoặc-excel).
+  - Đọc ngay trong trình duyệt, không gửi file lên server. Phần đọc (`lib/examFile.ts`) chỉ tải khi chọn file. Các tầng: `docxFile.ts` (Word → đoạn), `examText.ts` (đoạn → câu), `xlsxFile.ts` + `examSheet.ts` (Excel → câu); kết quả chung là `ImportedExam`.
+  - **Không đoán đáp án:** hai nguồn trái nhau, nhiều lựa chọn được đánh dấu, hoặc số câu bị lặp thì để trống và báo.
+  - Câu và bài đọc **thêm vào cuối bản nháp**, không ghi đè câu đang có; bấm "Lưu quiz" mới ghi vào DB. Còn file chưa đưa vào bản nháp thì không cho lưu.
+  - Danh sách "Câu cần xem lại" đi theo câu khi sắp xếp hay xóa. Câu chọn một đáp án phải được đánh dấu đáp án mới lưu được, kể cả câu soạn tay.
 - Xóa quiz thì xóa luôn các lần làm; tiến độ đã có thì giữ. Author và Admin cũng làm được quiz và lần làm được lưu, nhưng trang gia sư chỉ tính người đã ghi danh, trừ chủ khóa.
 
 **Nợ**
@@ -69,6 +74,13 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Author xóa câu đúng lúc người học nộp bài có thể gây deadlock và trả 500. Người học nộp lại được.
 - Quiz bị xóa rồi tạo lại đếm `version` lại từ 1. Tab còn mở bản cũ có thể trùng số: có câu cũ thì nhận 400, chỉ toàn câu mới thì lưu đè được.
 - Bị 409 khi lưu quiz (hoặc lưu từ của bài) thì bản nháp còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp hay tải lại giữ nháp.
+- **Nhập từ Word, Excel, các hạn chế đã biết:**
+  - Chưa thử với đề thật của người dạy, chỉ với file tự tạo.
+  - Danh sách đánh số lại 1, 2 bên trong bài đọc bị đọc thành câu hỏi (có báo).
+  - Nhiều phần cùng đếm từ câu 1 mà bảng đáp án không ghi tên phần thì không ghép đáp án (có báo).
+  - Bảng đáp án ba cột `Câu | Đáp án | Vì sao` chưa đọc được.
+  - Ảnh và công thức không đọc được (có báo ở câu đó).
+  - Đóng cửa sổ hoặc rời trang trước khi lưu thì mất bản nháp, không hỏi lại. Dự kiến làm ở 10L.
 - Bảng từ nằm trong trang bài học, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.
 
 ## 4. Bài đọc và hai dấu trong quiz
@@ -110,8 +122,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 7. Từ của bài
 
-- Author soạn ở trang Quản lý, nút "Từ vựng" của từng bài: tối đa 200 từ, sửa trên bảng, nhập từ file CSV (UTF-8, tối đa 1 MB) hoặc dán từ Excel / Google Sheets.
-- Nhập chỉ đổ vào bảng, bấm "Lưu từ vựng" mới ghi vào DB. Đọc CSV ở frontend (`lib/wordCsv.ts`). Dấu phân cách và dòng tiêu đề được tự nhận, Author chỉnh lại được và xem trước ngay. Khung "Nhập nhanh" còn nội dung thì không cho lưu, để không mất từ chưa đưa vào bảng.
+- Author soạn ở trang Quản lý, nút "Từ vựng" của từng bài: tối đa 200 từ, sửa trên bảng, nhập từ file CSV (UTF-8, tối đa 1 MB), file Excel (`.xlsx`, tối đa 5 MB, chọn được trang tính) hoặc dán từ Excel / Google Sheets.
+- Nhập chỉ đổ vào bảng, bấm "Lưu từ vựng" mới ghi vào DB. Đọc ở frontend: `lib/wordCsv.ts` cho CSV, `lib/wordSheet.ts` cho Excel; cả hai kiểm tra từng dòng bằng `readWordRows`. Dấu phân cách và dòng tiêu đề được tự nhận, Author chỉnh lại được và xem trước ngay. Khung "Nhập nhanh" còn nội dung thì không cho lưu, để không mất từ chưa đưa vào bảng.
 - API: `GET /api/lessons/{id}` trả `words` và `language`; `GET / PUT /api/manage/lessons/{id}/words` đọc và thay cả danh sách. `version` là 0 khi chưa lưu lần nào; danh sách đã đổi ở nơi khác thì `PUT` trả 409. Bài học bị xóa đúng lúc đang lưu thì 404.
 - Lưu danh sách **giữ `LessonWord.Id`**: API trả và nhận `id` của từng từ. Dòng không có id (nhập CSV, tab cũ) được ghép với từ cũ, thứ tự ghép ở `CONTEXT.md`. Từ cũ không còn dòng nào nhận thì bị xóa cùng thẻ ôn; trình soạn hỏi trước khi lưu. Id lạ hoặc của bài khác: 400.
 - Giao diện cũ gặp API mới vẫn lưu từ được, id được ghép lại. **Chiều ngược lại thì mất thẻ ôn**: xem [DEPLOY.md](DEPLOY.md) mục 9, phần 8B2.
@@ -219,6 +231,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 - Cho Author (khóa của mình) và Admin (mọi khóa): khóa, chương, bài, từ của bài, quiz, nhập từ file, mã mời, thống kê. Trang Cấp quyền chỉ cho Admin.
 - Đang lưu từ, lưu quiz hay xóa quiz thì cả cửa sổ bị khóa (`Modal isBusy`): không sửa, không đóng được. Lỗi thì mở khóa và giữ bản nháp.
+- Đường dẫn (slug) của khóa học gõ tự do, tự dọn khi rời ô và khi lưu. Không sửa thì giữ nguyên slug cũ.
 - Mất phản hồi khi ghi: trang tự tải lại, các nút dễ gây trùng hoặc đảo trạng thái khóa tới khi có dữ liệu mới.
 
 **Nợ**

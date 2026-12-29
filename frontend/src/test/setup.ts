@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm File.arrayBuffer (chuyển từ words.test.tsx)
 // 2026-12-28: thêm scrollIntoView giả
 // 2026-12-28: thêm window.scrollTo giả
 // 2026-12-23: thêm ResizeObserver giả
@@ -34,6 +35,16 @@ globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
+};
+
+// Every browser has this, but jsdom does not.
+File.prototype.arrayBuffer ??= function (this: File) {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(this);
+  });
 };
 
 // jsdom only prints an error. The router calls it on every page.

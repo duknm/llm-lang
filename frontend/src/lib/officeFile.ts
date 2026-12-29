@@ -1,10 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: OfficeFileError có tên, để giao diện nhận ra mà không phải tải phần đọc file
 // 2026-12-28: tạo file
 
 import { strFromU8, unzipSync } from 'fflate';
 
 /** Why a file cannot be used, in words for the author. */
-export class OfficeFileError extends Error {}
+export class OfficeFileError extends Error {
+  name = 'OfficeFileError';
+}
 
 export const DAMAGED = 'File này bị hỏng nên không đọc được. Hãy mở file bằng Word hoặc Excel, lưu lại rồi thử lại.';
 

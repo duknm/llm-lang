@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đánh dấu đáp án đúng trước khi lưu, vì giờ là bắt buộc
 // 2026-12-28: tạo file
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -163,6 +164,7 @@ describe('Quiz editor with passages', () => {
     type('Câu hỏi', 'Added', 4);
     type('Câu 5: lựa chọn 1', 'a');
     type('Câu 5: lựa chọn 2', 'b');
+    fireEvent.click(screen.getByLabelText('Câu 5: lựa chọn 1 là đáp án đúng'));
     click('Lưu quiz');
     expect(await screen.findByText('Bài đọc 3: Quá dài.')).toBeInTheDocument();
     expect(screen.getByText('Câu 5: Trống.')).toBeInTheDocument();
@@ -198,6 +200,7 @@ describe('Quiz editor with passages', () => {
     type('Câu hỏi', 'New');
     type('Câu 1: lựa chọn 1', 'a');
     type('Câu 1: lựa chọn 2', 'b');
+    fireEvent.click(screen.getByLabelText('Câu 1: lựa chọn 1 là đáp án đúng'));
     type('Giới hạn thời gian (phút)', '60');
     click('Lưu quiz');
     expect(await screen.findByText(/bài đọc và giới hạn thời gian chưa được lưu/)).toBeInTheDocument();
