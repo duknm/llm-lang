@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: Modal nhiều khung có kiểu cao vừa nội dung (fitsContent), mép trên đứng yên
 // 2026-12-29: Modal có nút ở đầu cửa sổ (actions), kiểu nhiều khung tự cuộn (hasPanes) và nơi trả focus khi đóng (getReturnFocus)
 // 2026-12-29: lớp nền của Modal luôn phủ kín, dù trang cha có space-y
 // 2026-12-28: Modal có kiểu trượt từ dưới lên (isSheet); bẫy focus bỏ qua phần đang gập
@@ -200,6 +201,7 @@ export function Modal({
   isBusy = false,
   isSheet = false,
   hasPanes = false,
+  fitsContent = false,
   actions,
   getReturnFocus,
 }: {
@@ -214,6 +216,8 @@ export function Modal({
   isSheet?: boolean;
   /** Always as high as it may be, and the whole screen below `lg`. The children fill it and scroll on their own. */
   hasPanes?: boolean;
+  /** With `hasPanes`, from `lg` on: only as high as what is in it. Its top stays where it is without this. */
+  fitsContent?: boolean;
   /** Between the title and the close button. */
   actions?: React.ReactNode;
   /** Where the focus goes when it closes. Without it, back to what opened the dialog. */
@@ -284,7 +288,8 @@ export function Modal({
         // A `space-y-*` on the parent must not push it down.
         '!m-0 fixed inset-0 top-[var(--notice-height)] z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm',
         isSheet && 'items-end p-0 pt-12',
-        hasPanes && 'p-0 lg:p-4'
+        // From the top and not centered, so that what is in its header stays in place when the height changes.
+        hasPanes && 'p-0 lg:items-start lg:p-4 lg:pt-[max(1rem,5vh)]'
       )}
     >
       <div
@@ -298,6 +303,7 @@ export function Modal({
           isSheet && 'max-h-full rounded-b-none pb-[env(safe-area-inset-bottom)] motion-safe:animate-sheet',
           hasPanes &&
             'h-full max-h-full max-w-none rounded-none border-0 pb-[env(safe-area-inset-bottom)] lg:h-[min(90vh,100%)] lg:rounded-2xl lg:border lg:pb-0',
+          fitsContent && 'lg:h-auto lg:max-h-[min(90vh,100%)] lg:min-h-[16rem]',
           maxWidth
         )}
       >

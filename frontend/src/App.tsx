@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: trang khóa học có hai khung; link về trang chủ của trang 404 không còn chứa nút bên trong
 // 2026-12-29: trang soạn quiz có đường dẫn riêng trong khu Quản lý
 // 2026-12-29: khu Quản lý có nhiều đường dẫn (khóa, học viên, cài đặt); link /progress cũ chuyển sang /learners
 // 2026-12-28: thêm route /lessons/:id/quiz, không có khung chung
@@ -81,8 +82,8 @@ function NotFoundPage() {
       <div className="text-5xl font-extrabold text-accent-text">404</div>
       <h1 className="text-xl font-bold text-ink">Trang không tồn tại</h1>
       <p className="text-sm text-ink-muted">Đường dẫn bạn truy cập không có trong hệ thống.</p>
-      <Link to="/" className="inline-block">
-        <Button>Về trang chủ</Button>
+      <Link to="/" className={buttonClass('primary', 'lg')}>
+        Về trang chủ
       </Link>
     </div>
   );
@@ -147,7 +148,7 @@ const routes = createRoutesFromElements(
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/join" element={<JoinPage />} />
       <Route path="/courses" element={<CoursesPage />} />
-      <Route path="/courses/:slug" element={<CourseDetailPage />} />
+      <Route path="/courses/:slug" element={<CourseDetailPage />} handle={SPLIT_PAGE} />
       <Route
         path="/lessons/:id"
         element={

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nhận ra trang khóa học qua số chương và tên bài, vì tên chương nay có ở cả hai khung
 // 2026-12-29: theo các đường dẫn mới của khu Quản lý (tab Nội dung, tab Cài đặt, bảng khóa học)
 // 2026-12-29: lỗi slug mất khi tên khóa điền lại slug
 // 2026-12-29: gõ slug tự do, làm sạch khi rời ô và khi lưu
@@ -111,7 +112,7 @@ describe('A failed reload in the background', () => {
   const pages: { name: string; path: string; route: string; text: string }[] = [
     { name: 'home page', path: '/', route: 'GET /api/courses', text: 'Khóa HSK' },
     { name: 'course list', path: '/courses', route: 'GET /api/courses', text: 'Khóa HSK' },
-    { name: 'course', path: '/courses/khoa', route: 'GET /api/courses/khoa', text: 'Chương 1' },
+    { name: 'course', path: '/courses/khoa', route: 'GET /api/courses/khoa', text: '1 chương · 1 bài học' },
     { name: 'profile', path: '/profile', route: 'GET /api/users/me/profile', text: 'Khóa HSK' },
     { name: 'word lists', path: '/review', route: 'GET /api/word-lists', text: 'HSK cấp 1' },
     { name: 'managed courses', path: '/manage/courses', route: 'GET /api/manage/courses', text: 'Khóa HSK' },
@@ -157,7 +158,7 @@ describe('A failed reload in the background', () => {
 describe('The first load', () => {
   // Addresses no other test uses, so that nothing is cached for them.
   it.each([
-    ['course', '/courses/lan-dau', 'GET /api/courses/lan-dau', 'Không mở được khóa học', 'Chương 1'],
+    ['course', '/courses/lan-dau', 'GET /api/courses/lan-dau', 'Không mở được khóa học', 'Bài 1'],
     ['lesson', '/lessons/lan-dau', 'GET /api/lessons/lan-dau', 'Không thể mở bài học', 'Nội dung bài'],
   ])('can be repeated when a %s fails', async (_, path, route, title, text) => {
     const { routes } = openApp(path, { [route]: failure });
@@ -180,7 +181,7 @@ describe('The first load', () => {
     openApp('/courses/ngoai-tuyen', { 'GET /api/courses/ngoai-tuyen': () => detail() });
     expect(await screen.findByText('Đang tải thông tin khóa học...')).toBeInTheDocument();
     act(() => onlineManager.setOnline(true));
-    expect(await screen.findByText('Chương 1')).toBeInTheDocument();
+    expect(await screen.findByText('Bài 1')).toBeInTheDocument();
   });
 });
 

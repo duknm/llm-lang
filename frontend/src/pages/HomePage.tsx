@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: link trông như nút không còn chứa nút bên trong
 // 2026-12-28: người đã đăng nhập thấy LearnerHome; trang giới thiệu chỉ còn cho khách
 // 2026-12-25: thêm lối vào Nhập mã mời, nhãn Riêng tư
 // 2026-12-24: hero có mèo mun trên trăng khuyết, màu theo vai trò; câu giới thiệu nói đúng cách tính tiến độ
@@ -10,11 +11,12 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BookOpen, KeyRound } from 'lucide-react';
 import { apiClient, getStoredToken } from '@/api/client';
 import { Cat } from '@/components/Cat';
+import { LEVEL_LABELS } from '@/components/CourseLabels';
 import { EmptyCard } from '@/components/EmptyCard';
 import { LearnerHome } from '@/components/LearnerHome';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { Button, Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
+import { Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
 
 export function HomePage() {
@@ -53,11 +55,9 @@ function GuestHome() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link to="/courses">
-                <Button size="lg">
-                  Khám phá khóa học
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
+              <Link to="/courses" className={buttonClass('primary', 'lg')}>
+                Khám phá khóa học
+                <ArrowRight aria-hidden="true" className="w-4 h-4" />
               </Link>
               <Link to="/join" className={buttonClass('outline', 'lg')}>
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
@@ -92,7 +92,7 @@ function GuestHome() {
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-text">
-                        {course.level === 'Beginner' ? 'Cơ bản' : course.level === 'Intermediate' ? 'Trung cấp' : 'Nâng cao'}
+                        {LEVEL_LABELS[course.level]}
                       </span>
                       <PrivateBadge course={course} />
                     </div>
@@ -116,10 +116,8 @@ function GuestHome() {
                     </div>
                     <ProgressBar value={course.progressPercent} />
                   </div>
-                  <Link to={`/courses/${course.slug}`} className="block">
-                    <Button variant="secondary" className="h-11 w-full md:h-9">
-                      Vào học ngay
-                    </Button>
+                  <Link to={`/courses/${course.slug}`} className={buttonClass('secondary', 'md', 'h-11 w-full md:h-9')}>
+                    Vào học ngay
                   </Link>
                 </div>
               </Card>

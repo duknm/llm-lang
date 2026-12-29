@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: hỏi trước khi xóa câu đã có nội dung; đầu trang và hàng nút trên điện thoại gọn lại, năm nút một hàng
 // 2026-12-29: tạo file, trang soạn quiz: danh sách câu, ô soạn một câu, phần xem trước; giữ bản nháp trên máy (thay cửa sổ QuizEditor)
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { apiClient, itemErrors } from '@/api/client';
 import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
 import { QuizItemPreview } from '@/components/manage/QuizItemPreview';
@@ -27,6 +28,7 @@ import { useLeaveGuard } from '@/lib/leaveGuard';
 import {
   findProblems,
   hasAnswer,
+  hasText,
   isBlank,
   isSameBase,
   isSameQuiz,
@@ -335,6 +337,7 @@ function QuizForms({
             setTarget({ field: offset < 0 ? 'move-up' : 'move-down' });
           }}
           onDelete={() => {
+            if (hasText(question) && !window.confirm(`Xóa câu ${index + 1}? Nội dung đã soạn của câu này sẽ mất.`)) return;
             goToNeighbour(question.key);
             update((prev) => prev.filter((d) => d.key !== question.key));
           }}
@@ -370,10 +373,10 @@ function QuizForms({
   return (
     <>
       {/* Always in reach: saving must not need a way back to the top of a long question. */}
-      <header ref={headerRef} className="sticky top-[calc(var(--notice-height)+var(--header-height))] z-20 shrink-0 space-y-2 border-b border-line bg-page px-4 py-2 sm:px-6">
+      <header ref={headerRef} className="sticky top-[calc(var(--notice-height)+var(--header-height))] z-20 shrink-0 space-y-1 border-b border-line bg-page px-4 py-1 sm:px-6 md:space-y-2 md:py-2">
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 flex-1">
-            <span className="block text-xs text-ink-muted">{quiz ? 'Sửa quiz' : 'Tạo quiz'}</span>{' '}
+            <span className="sr-only text-xs text-ink-muted md:not-sr-only md:block">{quiz ? 'Sửa quiz' : 'Tạo quiz'}</span>{' '}
             <span className="block truncate font-bold text-ink" title={lesson.title}>{lesson.title}</span>
           </h1>
           <Button
@@ -475,7 +478,7 @@ function QuizForms({
         contentKey={String(selected)}
         isContentOpen={!isListShown}
         content={
-          <div className="space-y-4 px-4 py-3 sm:px-6">
+          <div className="space-y-2 px-4 py-2 sm:px-6 md:space-y-4 md:py-3">
             <Toolbar
               canGoBack={order.indexOf(selected) > 0}
               canGoOn={order.indexOf(selected) < order.length - 1}
@@ -572,23 +575,25 @@ function Toolbar({
   onShowList: () => void;
   onPreview: () => void;
 }) {
-  const button = 'h-11 px-3 aria-disabled:opacity-50 md:h-9';
+  // On a phone all five fit in one row, from 360px on. The two with words share what the icons leave.
+  const button = 'h-11 px-1 aria-disabled:opacity-50 md:h-9 md:px-3';
+  const icon = 'w-11 shrink-0 md:w-auto';
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="outline" className={cn(button, 'md:hidden')} onClick={onShowList}>
-        <List aria-hidden="true" className="h-4 w-4" /> Danh sách câu
+    <div className="flex gap-1 md:flex-wrap md:gap-2">
+      <Button variant="outline" aria-label="Danh sách câu" className={cn(button, 'flex-1 whitespace-nowrap md:hidden')} onClick={onShowList}>
+        Danh sách
       </Button>
-      <Button variant="outline" aria-label="Thêm câu" className={cn(button, 'md:hidden')} disabled={!canAdd} onClick={onAdd}>
-        <Plus aria-hidden="true" className="h-4 w-4" /> Câu
+      <Button variant="outline" aria-label="Thêm câu" className={cn(button, icon, 'md:hidden')} disabled={!canAdd} onClick={onAdd}>
+        <Plus aria-hidden="true" className="h-4 w-4" />
       </Button>
       {/* Not `disabled`: at the last one the keyboard would lose its place. */}
-      <Button variant="ghost" aria-label="Mục trước" aria-disabled={!canGoBack} className={cn(button, 'w-11 md:w-auto')} onClick={() => onStep(-1)}>
+      <Button variant="ghost" aria-label="Mục trước" aria-disabled={!canGoBack} className={cn(button, icon)} onClick={() => onStep(-1)}>
         <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" /> <span className="hidden md:inline">Trước</span>
       </Button>
-      <Button variant="ghost" aria-label="Mục sau" aria-disabled={!canGoOn} className={cn(button, 'w-11 md:w-auto')} onClick={() => onStep(1)}>
+      <Button variant="ghost" aria-label="Mục sau" aria-disabled={!canGoOn} className={cn(button, icon)} onClick={() => onStep(1)}>
         <span className="hidden md:inline">Sau</span> <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
       </Button>
-      <Button variant="outline" className={cn(button, 'xl:hidden')} onClick={onPreview}>
+      <Button variant="outline" className={cn(button, 'flex-1 whitespace-nowrap md:flex-none xl:hidden')} onClick={onPreview}>
         Xem trước
       </Button>
     </div>

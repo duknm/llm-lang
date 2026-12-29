@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xóa câu đã có nội dung thì đồng ý ở hộp hỏi
 // 2026-12-29: kết quả là lưới số câu, mở từng câu; trình soạn quiz là một trang, mỗi lần mở một câu
 // 2026-12-29: mở cửa sổ quiz từ tab Quiz của bài
 // 2026-12-28: theo màn làm quiz riêng: mở từ bài học, trả lời từng câu, nộp trong bảng câu hỏi
@@ -520,6 +521,7 @@ describe('Quiz editor', () => {
     openRow('Câu 2');
     await actor.click(button('Đưa câu 2 lên'));
     openRow('Câu 2');
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
     await actor.click(button('Xóa câu 2'));
     await actor.click(button('Thêm câu hỏi'));
     await actor.type(screen.getByRole('textbox', { name: 'Câu hỏi' }), 'Chọn nghĩa');

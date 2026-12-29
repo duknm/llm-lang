@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm hasText để hỏi trước khi xóa câu đã có nội dung
 // 2026-12-29: tạo file, bản nháp của trình soạn quiz: đổi qua lại với API, so sánh, kiểm tra trước khi lưu (tách từ QuizEditor)
 
 import { quizFormDraftKey, readDraft } from '@/lib/authorDraft';
@@ -119,10 +120,12 @@ export const toQuizBase = (quiz: ManageQuiz | null): QuizBase => ({
 export const isSameBase = (a: QuizBase, b: QuizBase) =>
   a.version === b.version && a.questionIds.join() === b.questionIds.join();
 
+/** Also in the fields of the type that is not chosen: they come back with it. */
+export const hasText = (d: QuestionDraft) =>
+  [d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
+
 /** A new question on its own in which nothing was typed yet. */
-export function isBlank(d: QuestionDraft): boolean {
-  return !d.id && d.passageKey === null && ![d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
-}
+export const isBlank = (d: QuestionDraft) => !d.id && d.passageKey === null && !hasText(d);
 
 export const hasAnswer = (d: QuestionDraft) =>
   d.type === 'SingleChoice' ? d.correctOption >= 0 : d.typedAnswers.trim() !== '';

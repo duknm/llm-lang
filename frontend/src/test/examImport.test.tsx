@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: xóa câu đã có nội dung thì đồng ý ở hộp hỏi
 // 2026-12-29: trình soạn quiz là một trang, mỗi lần mở một câu; lưu câu thiếu đáp án thì tự kiểm tra và mở câu đó
 // 2026-12-29: trình soạn quiz cần router vì có hỏi trước khi rời trang
 // 2026-12-29: đổi chỗ một câu có lỗi với một câu không lỗi; nút "Câu N" tới phần tử có tên; hai ghi chú giống nhau
@@ -157,6 +158,7 @@ describe('What is left to check after importing', () => {
     expect(entries()).toEqual(['3 câu chưa có đáp án:Câu 3Câu 4Câu 6', 'Đáp án ghi trong file không có trong các lựa chọn của câu.Câu 6Đã xem']);
     await editor.click('Đưa câu 6 lên');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 3Câu 4Câu 5');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     openRow('Câu 1');
     await editor.click('Xóa câu 1');
     expect(entries()[0]).toBe('3 câu chưa có đáp án:Câu 2Câu 3Câu 4');

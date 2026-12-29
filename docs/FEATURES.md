@@ -31,7 +31,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Bài có quiz: xong khi đạt quiz. Bài không có quiz: người học tự đánh dấu. `POST /api/lessons/{id}/complete` trả 409 khi bài có quiz chưa đạt.
 - Bài học chỉ chuyển được giữa các chương trong cùng khóa (khác khóa: 400). Giao diện quản lý không có chỗ đổi chương của bài.
 - Xóa khóa, chương, bài học tự lưu lại một lần khi deadlock với nơi đang lưu từ của bài.
-- **Mục lục** (`CourseOutline`) dùng chung cho trang khóa học, cột trái của bài học (từ `lg`) và tấm trượt "Mục lục" (dưới `lg`). Chương gập được, chỉ mở sẵn chương đang học; bài khóa ghi rõ lý do.
+- **Trang một khóa** (`CourseDetailPage`): đầu trang có tên, tiến độ và một nút chính (Học tiếp / Đăng ký / Đăng nhập). Bên dưới, chương bên trái (`ChapterList`), bài của chương đang chọn bên phải. Chương nằm trong địa chỉ (`?chapter=<id>`), không có thì mở chương đang học. Trên điện thoại: danh sách chương trước, bấm mới sang bài. Phần giới thiệu gập lại khi đã vào khóa, mở sẵn khi chưa.
+- **Mục lục** của trang bài học (`CourseOutline`): cột trái từ `lg`, tấm trượt "Mục lục" dưới `lg`. Chương gập được, chỉ mở sẵn chương đang học. Một dòng bài (`LessonRow`) dùng chung với trang khóa: bài khóa ghi rõ lý do.
 - Bài học có đúng một cụm nút chuyển bài: dính đáy màn hình dưới `lg`, nằm cuối bài từ `lg`. Bài chưa xong thì nút chính là "Làm quiz" hoặc "Đã học, bài sau".
 
 **Nợ**
@@ -98,7 +99,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 ## 5. Trang làm quiz
 
 - Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`, `QuizAttempt`), không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
-- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn để 10B dùng lại.
+- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn để 10B dùng lại.
 - Cuối bài học chỉ có khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
 - Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
 
@@ -249,7 +250,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Chọn mục khác (kể cả bằng link, Back hay tải lại trang) mà mục đó nằm ngoài khung thì mục lục cuộn vừa đủ để thấy. Gập, mở chương hay tự cuộn thì không bị kéo về.
 - Tìm trong mục lục bỏ qua dấu và hoa thường (`searchText`), không gọi API. Mỗi màn gọi API theo khóa hoặc theo bài đang mở, không gọi cho từng dòng.
 - **Bài giảng** soạn ngay ở khung phải, cạnh phần xem trước từ `xl`, hẹp hơn thì đổi qua lại bằng nút. Form Cài đặt và bài đang soạn không bị dữ liệu tải lại nền ghi đè.
-- **Trang soạn quiz** (`QuizEditorPage`, kiểu nháp và phần kiểm tra ở `lib/quizForm.ts`): danh sách câu bên trái, một mục ở giữa, xem trước bên phải từ `xl` (hẹp hơn thì bấm nút "Xem trước"). Mục đầu "Thông tin chung" có ngưỡng đạt, giới hạn giờ, tạo câu từ danh sách từ, nhập Word / Excel, xóa quiz. Trên điện thoại mỗi lúc một khung.
+- **Trang soạn quiz** (`QuizEditorPage`, kiểu nháp và phần kiểm tra ở `lib/quizForm.ts`): danh sách câu bên trái, một mục ở giữa, xem trước bên phải từ `xl` (hẹp hơn thì bấm nút "Xem trước"). Mục đầu "Thông tin chung" có ngưỡng đạt, giới hạn giờ, tạo câu từ danh sách từ, nhập Word / Excel, xóa quiz. Trên điện thoại mỗi lúc một khung. Xóa câu đã có nội dung thì hỏi lại, câu còn trống thì xóa luôn.
   - Form tự kiểm tra **mọi** câu khi bấm Lưu, không chỉ câu đang mở: câu lỗi có nhãn "Cần sửa" trong danh sách, trang mở câu lỗi đầu tiên và đưa con trỏ vào đúng ô. Lỗi API trả về theo số câu được gắn vào câu ngay lúc gửi, nên đổi chỗ câu sau đó vẫn bấm tới đúng.
   - Khung nhập file luôn được gắn, chỉ ẩn đi khi xem câu khác: gỡ ra là mất file đang chờ.
   - Lưu, Hủy hoặc "Để sau" thì về tab Quiz của bài, con trỏ bàn phím ở nút "Sửa quiz" (`FROM_QUIZ`).
@@ -263,7 +264,6 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Bài học không có `version`: hai người cùng sửa một bài thì người lưu sau thắng.
 - Ký tự `\0` đã bị chặn (400) ở chương, bài học, từ và quiz. Tên, slug, mô tả khóa học và tên người dùng thì chưa xem lại.
 - Trình soạn từ vựng vẫn là cửa sổ và không có nháp trên máy.
-- Trên điện thoại, đầu trang soạn quiz và hàng nút của câu chiếm khoảng 190px trước khi tới ô nhập.
 
 ## 16. Giao diện chung
 
@@ -271,11 +271,12 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
 - `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
 - **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
+- **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseRows`: mỗi khóa một dòng, cả dòng bấm được nhưng bàn phím chỉ dừng một lần.
 - **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
 
 **Nợ**
-- 6 chỗ đặt `Button` bên trong `Link`: hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Nằm ở `App.tsx`, `HomePage` (2), `CoursesPage`, `CourseDetailPage`, `ProfilePage`. Cách đúng: `<Link className={buttonClass(...)}>`.
+- `ProfilePage` còn 1 chỗ đặt `Button` bên trong `Link`: hai phần tử lồng nhau đều nhận focus, nên phải bấm Tab hai lần cho một nút. Cách đúng: `<Link className={buttonClass(...)}>`.
 - Chưa xem trên điện thoại thật: thanh đáy (vùng an toàn của iPhone), màu thanh trình duyệt (`theme-color`).
 
 ## 17. Đăng nhập và phiên

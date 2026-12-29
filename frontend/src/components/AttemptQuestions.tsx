@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: cửa sổ của câu không có bài đọc cao vừa nội dung; Trước / Sau đứng yên khi chuyển câu
 // 2026-12-29: tạo file, xem từng câu của một lần làm: bộ lọc, lưới số câu, cửa sổ một câu; dùng chung cho người học và người dạy (thay danh sách thẻ của AttemptReview, AttemptDetail)
 
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -201,6 +202,8 @@ function QuestionWindow({ items, index, filterLabel, isOwn, language, onStep, on
   const voice = useVoice(language?.ttsLocale);
   const { question, number } = items[index];
   const { passage } = question;
+  // One width for all of them, or the buttons would move from one question to the next.
+  const isWide = items.some((item) => item.question.passage);
   const verdict = question.state && VERDICTS[question.state];
   const canGoBack = index > 0;
   const canGoOn = index < items.length - 1;
@@ -231,10 +234,11 @@ function QuestionWindow({ items, index, filterLabel, isOwn, language, onStep, on
     <Modal
       open
       hasPanes
+      fitsContent={!passage}
       onClose={onClose}
       getReturnFocus={getReturnFocus}
       title={`Câu ${number}`}
-      maxWidth={passage ? 'lg:max-w-[85rem]' : 'lg:max-w-[53.75rem]'}
+      maxWidth={isWide ? 'lg:max-w-[85rem]' : 'lg:max-w-[53.75rem]'}
       actions={
         <>
           <p role="status" className="mr-auto flex items-center gap-x-3 text-sm text-ink-muted">
@@ -281,7 +285,9 @@ function QuestionWindow({ items, index, filterLabel, isOwn, language, onStep, on
       >
         {/* The key: another question starts at its top, and its voice stops. Tab stops, so that the arrow keys scroll. */}
         <section ref={questionRef} key={question.id} aria-label="Câu hỏi" tabIndex={0} className={pane}>
-          <QuestionBody question={question} isOwn={isOwn} language={language} voice={voice} />
+          <div className={cn(!passage && 'mx-auto max-w-[50.75rem]')}>
+            <QuestionBody question={question} isOwn={isOwn} language={language} voice={voice} />
+          </div>
         </section>
         {/* The key: the next question about the same passage leaves the reader where they were. */}
         {passage && (

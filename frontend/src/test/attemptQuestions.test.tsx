@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: cửa sổ không đổi bề ngang khi chuyển câu
 // 2026-12-29: tạo file, lưới số câu và cửa sổ một câu của lần làm: bộ lọc, Trước / Sau, phím, focus, bài đọc giữ chỗ, giọng đọc
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -131,6 +132,16 @@ describe('One question', () => {
     expect(text()).toHaveTextContent('Text of p-2');
     click('Sau');
     expect(screen.queryByRole('region', { name: 'Bài đọc' })).not.toBeInTheDocument();
+  });
+
+  it('is as wide without a passage as with one, so the buttons stay in place', () => {
+    show();
+    click('Câu 1, đúng');
+    const width = () => dialog().className.split(' ').filter((name) => name.includes('max-w-'));
+    const without = width();
+    click('Sau');
+    expect(screen.getByRole('region', { name: 'Bài đọc' })).toBeInTheDocument();
+    expect(width()).toEqual(without);
   });
 
   it('listens to the arrow keys, but not with a modifier or on the listening button', () => {

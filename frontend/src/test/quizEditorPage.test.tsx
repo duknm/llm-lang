@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: hỏi trước khi xóa câu đã có nội dung
 // 2026-12-29: tạo file, trang soạn quiz: kiểm tra cả quiz khi lưu, lỗi của API theo câu, bản nháp, khóa khi đang lưu, focus
 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -126,6 +127,7 @@ describe('Saving the whole quiz while one question is open', () => {
     expect(field('Câu hỏi')).toHaveValue('q-4');
     expect(screen.getByRole('heading', { name: 'Câu 2' })).toHaveFocus();
 
+    confirm.mockReturnValue(true);
     click('Xóa câu 2');
     expect(screen.queryByRole('button', { name: /Câu này sai/ })).not.toBeInTheDocument();
     expect(screen.getByText('Câu này sai.')).toBeInTheDocument();
@@ -155,8 +157,36 @@ describe('Focus and place while questions come and go', () => {
     expect(prompts()).toEqual(['q-3', 'q-2', 'q-1', 'q-4']);
 
     openRow('Câu 4');
+    confirm.mockReturnValue(true);
     click('Xóa câu 4');
     expect(screen.getByRole('heading', { name: 'Câu 3' })).toHaveFocus();
+  });
+
+  it('asks before it deletes a question with something in it, and not for an empty one', async () => {
+    await openQuizEditor(saved);
+    openRow('Câu 3');
+    click('Xóa câu 3');
+    expect(confirm.mock.calls).toEqual([['Xóa câu 3? Nội dung đã soạn của câu này sẽ mất.']]);
+    expect(prompts()).toEqual(['q-1', 'q-2', 'q-3', 'q-4']);
+    expect(openedRow()).toMatch(/^Câu 3/);
+    confirm.mockReturnValue(true);
+    click('Xóa câu 3');
+    expect(prompts()).toEqual(['q-1', 'q-2', 'q-4']);
+
+    confirm.mockClear().mockReturnValue(false);
+    openRow('Bài đọc 1');
+    click('Thêm câu vào bài đọc này');
+    click('Xóa câu 3');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(prompts()).toEqual(['q-1', 'q-2', 'q-4']);
+
+    // What was typed for the other type is still there, only not on screen.
+    click('Thêm câu hỏi');
+    type('Câu 4: lựa chọn 1', 'x');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Loại câu 4' }), { target: { value: 'TypedAnswer' } });
+    click('Xóa câu 4');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(prompts()).toHaveLength(4);
   });
 
   it.each([
