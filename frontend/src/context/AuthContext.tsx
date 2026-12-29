@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm changePassword: nhận token mới mà giữ nguyên trang và cache
 // 2026-12-26: mỗi lần kiểm tra phiên có dấu nhận dạng riêng, chỉ lần mới nhất được dùng
 // 2026-12-26: thêm updateUser để nhận lựa chọn vừa lưu mà không xóa cache
 // 2026-12-24: theo kịp khi tab khác đăng xuất, đổi tài khoản hoặc đăng nhập lại
@@ -17,7 +18,9 @@ import {
   apiClient,
   getStoredToken,
   getUserErrorMessage,
+  readUserId,
   setStoredToken,
+  withPasswordLock,
 } from '@/api/client';
 import type { User } from '@/types/api';
 
@@ -33,19 +36,11 @@ interface AuthContextValue {
   refreshMe: () => Promise<void>;
   /** Takes over a newer answer of the API about the user shown. Pages and their data stay as they are. */
   updateUser: (next: User) => void;
+  /** Other devices are signed out. This one goes on with a new token: pages and their data stay as they are. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-/** Whose token it is, or null when it cannot be read. Only a hint: `GET /api/auth/me` decides. */
-function readUserId(token: string): string | null {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof payload.sub === 'string' ? payload.sub : null;
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -164,13 +159,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const changePassword = (currentPassword: string, newPassword: string) =>
+    withPasswordLock(async () => {
+      const token = getStoredToken();
+      const res = await apiClient.changePassword(currentPassword, newPassword);
+      // By now they may have logged out, or someone else may have logged in, here or in another tab. Another token of the
+      // same person was refused together with the old one.
+      const stored = getStoredToken();
+      if (stored !== token && (!stored || readUserId(stored) !== res.user.id)) return;
+      setStoredToken(res.accessToken);
+      sessionToken.current = getStoredToken();
+      updateUser(res.user);
+    });
+
   const logout = () => {
     setStoredToken(null);
     changeSession(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, sessionError, login, register, logout, refreshMe, updateUser }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, sessionError, login, register, logout, refreshMe, updateUser, changePassword }}
+    >
       {children}
     </AuthContext.Provider>
   );

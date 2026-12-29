@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút đổi vai trò có tên người
 // 2026-12-29: thêm ca link về khóa học ở trang hồ sơ, phần giới thiệu khóa cuộn được bằng bàn phím
 // 2026-12-29: nhận ra trang khóa học qua số chương và tên bài, vì tên chương nay có ở cả hai khung
 // 2026-12-29: theo các đường dẫn mới của khu Quản lý (tab Nội dung, tab Cài đặt, bảng khóa học)
@@ -517,6 +518,6 @@ it('shows a failed role change as an error', async () => {
     'GET /api/admin/users': () => [admin, learner],
     'PUT /api/admin/users/u-2/role': problem(409, 'Tài khoản vừa được sửa ở nơi khác.'),
   });
-  fireEvent.click(await screen.findByRole('button', { name: 'Nâng lên Author' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Nâng lên Author/ }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Tài khoản vừa được sửa ở nơi khác.');
 });

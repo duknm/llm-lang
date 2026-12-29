@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm resetUserPassword, deleteUser, changePassword; 401 trong lúc đang đổi mật khẩu thì chờ token mới rồi gửi lại
 // 2026-12-29: thêm getCourseQuizzes, getCourseQuiz
 // 2026-12-29: thêm itemErrors: lỗi của từng mục kèm vị trí, để bấm tới đúng mục
 // 2026-12-29: kiểu trả về của createChapter và upsertLesson có id của mục mới, đúng như backend trả
@@ -25,6 +26,7 @@
  * and turns ProblemDetails error responses into `ApiError`.
  */
 import type {
+  AdminUser,
   AuthResponse,
   CourseDetail,
   CourseLearners,
@@ -188,6 +190,44 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+/** Whose token it is, or null when it cannot be read. Only a hint: `GET /api/auth/me` decides. */
+export function readUserId(token: string): string | null {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.sub === 'string' ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+const CHANGE_PASSWORD_PATH = '/api/users/me/password';
+/** Shared by all tabs, like the token. Missing in very old browsers, and on http pages other than localhost. */
+const PASSWORD_LOCK = 'llm_password_change';
+/** Until the other tabs surely see a token that was just stored. */
+const TOKEN_SPREAD_MS = 300;
+
+/**
+ * Runs `change`, which changes the password and stores the new token. The API refuses the old token before this browser
+ * has the new one, so a 401 to any other request has to wait for the end of it (see `requestJson`).
+ */
+export async function withPasswordLock<T>(change: () => Promise<T>): Promise<T> {
+  let running: Promise<T> | undefined;
+  await new Promise<void>((settled) => {
+    const run = async () => {
+      running = change();
+      await running;
+      settled();
+      await new Promise((resolve) => setTimeout(resolve, TOKEN_SPREAD_MS));
+    };
+    // Refused also when the browser blocks storage. Then every tab has a token of its own anyway.
+    Promise.resolve(navigator.locks?.request(PASSWORD_LOCK, run)).then(() => settled(), () => settled());
+  });
+  return running ?? change();
+}
+
+const passwordChangeEnd = () =>
+  Promise.resolve(navigator.locks?.request(PASSWORD_LOCK, { mode: 'shared' }, () => undefined)).catch(() => undefined);
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 /** Covers a sleeping API (about 1 minute to start) with room to spare. */
@@ -239,7 +279,8 @@ async function fetchText(url: string, init: RequestInit, isWrite: boolean): Prom
  * - adds `Authorization: Bearer <accessToken>` when logged in;
  * - sends JSON;
  * - turns ASP.NET Core `ProblemDetails` errors (and non-JSON proxy errors) into `ApiError`;
- * - throws `ConnectionError` when there is no complete answer. Never sends a request again by itself.
+ * - throws `ConnectionError` when there is no complete answer. Never sends a request again by itself, with one exception:
+ *   it was refused (401) because the same person has a new token by now. Then nothing was done, so it is safe.
  */
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getStoredToken();
@@ -279,15 +320,20 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     if (
       res.status === 401 &&
       token &&
-      // A late answer to a request sent with an old token must not end the session started since.
-      token === getStoredToken() &&
       !path.startsWith('/api/auth/login') &&
       !path.startsWith('/api/auth/register')
     ) {
-      setStoredToken(null);
-      if (typeof window !== 'undefined') {
+      // The change of the password itself holds the lock: it would wait for its own end.
+      if (token === getStoredToken() && path !== CHANGE_PASSWORD_PATH) await passwordChangeEnd();
+
+      const current = getStoredToken();
+      if (current === token) {
+        setStoredToken(null);
         window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+      } else if (current && readUserId(token) !== null && readUserId(current) === readUserId(token)) {
+        return requestJson<T>(path, init);
       }
+      // Otherwise it is a late answer to an old token, which must not end the session started since.
     }
 
     const title = typeof problem?.title === 'string' ? problem.title : `Lỗi HTTP ${res.status}`;
@@ -407,6 +453,18 @@ export const apiClient = {
     return requestJson<User>(`/api/users/me/word-forms/${encodeURIComponent(languageCode)}`, {
       method: 'PUT',
       body: JSON.stringify({ form }),
+    });
+  },
+
+  /**
+   * Signs out everywhere: from now on only the token in the answer works, so call it through `changePassword` of
+   * `useAuth`. 400 for a wrong current password, 409 when the password was changed elsewhere at the same time, 429 after
+   * too many tries (per account).
+   */
+  changePassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
+    return requestJson<AuthResponse>(CHANGE_PASSWORD_PATH, {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
     });
   },
 
@@ -637,9 +695,9 @@ export const apiClient = {
     return requestJson<ManageDashboardStats>('/api/manage/stats');
   },
 
-  // Admin role management
-  getAdminUsers(): Promise<User[]> {
-    return requestJson<User[]>('/api/admin/users');
+  // Accounts, for the Admin. None of the changes works on the account of an Admin (403).
+  getAdminUsers(): Promise<AdminUser[]> {
+    return requestJson<AdminUser[]>('/api/admin/users');
   },
 
   updateUserRole(userId: string, role: UserRole): Promise<User> {
@@ -647,5 +705,18 @@ export const apiClient = {
       method: 'PUT',
       body: JSON.stringify({ role }),
     });
+  },
+
+  /** Signs the person out everywhere. Sending the same password again is safe. */
+  resetUserPassword(userId: string, password: string): Promise<void> {
+    return requestJson<void>(`/api/admin/users/${encodeURIComponent(userId)}/password`, {
+      method: 'PUT',
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  /** Deletes everything the person did; their courses go to the calling Admin. 404 also from an API older than this route. */
+  deleteUser(userId: string): Promise<void> {
+    return requestJson<void>(`/api/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
   },
 };

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm khung Đổi mật khẩu
 // 2026-12-29: link "Về khóa học" không còn bọc một nút bên trong
 // 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-26: thêm khung Dạng chữ
@@ -11,6 +12,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, User as UserIcon } from 'lucide-react';
 import { apiClient, getUserErrorMessage, isEndpointUnavailableError } from '@/api/client';
+import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { EmptyCard } from '@/components/EmptyCard';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
@@ -94,6 +96,8 @@ export function ProfilePage() {
       </Card>
 
       <WordFormSettings />
+
+      <ChangePasswordForm />
 
       {/* Enrolled Courses */}
       <div className="space-y-4">

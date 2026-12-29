@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm giới hạn tự đổi mật khẩu theo tài khoản
 // 2026-12-25: thêm giới hạn nhập mã mời theo tài khoản
 // 2026-12-23: dừng khởi động khi Proxy:ForwardLimit không phải số nguyên >= 1
 // 2026-12-23: tạo file, giới hạn đăng nhập / đăng ký theo IP và lấy IP thật sau proxy
@@ -13,7 +14,8 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace Llm.Api.RateLimiting;
 
 /// <summary>
-/// Limits for login and register per IP, and for joining a course per account, so that nobody can guess invite codes.
+/// Limits for login and register per IP. Per account: joining a course, so that nobody can guess invite codes, and changing
+/// one's password, so that nobody can guess it on a device that was left open.
 /// Counters live in memory, so they are per instance.
 /// </summary>
 public static class AuthRateLimiting
@@ -21,9 +23,11 @@ public static class AuthRateLimiting
     public const string LoginPolicy = "auth-login";
     public const string RegisterPolicy = "auth-register";
     public const string JoinPolicy = "course-join";
+    public const string ChangePasswordPolicy = "auth-change-password";
     public const int LoginLimit = 10;
     public const int RegisterLimit = 5;
     public const int JoinLimit = 10;
+    public const int ChangePasswordLimit = 10;
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services, IConfiguration config)
     {
@@ -49,6 +53,7 @@ public static class AuthRateLimiting
             options.AddPolicy(LoginPolicy, context => PerClient(context, LoginLimit, TimeSpan.FromMinutes(1)));
             options.AddPolicy(RegisterPolicy, context => PerClient(context, RegisterLimit, TimeSpan.FromHours(1)));
             options.AddPolicy(JoinPolicy, context => PerAccount(context, JoinLimit, TimeSpan.FromMinutes(10)));
+            options.AddPolicy(ChangePasswordPolicy, context => PerAccount(context, ChangePasswordLimit, TimeSpan.FromMinutes(10)));
         });
     }
 

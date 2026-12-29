@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm AdminUser; ghi chú lỗi 429 của đổi mật khẩu
 // 2026-12-29: thêm type kết quả của lớp theo từng bài quiz
 // 2026-12-29: xem một lần làm của người học có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
 // 2026-12-28: thêm type nhập chương từ file
@@ -19,8 +20,8 @@
  * API contract (DTOs) between the React frontend and the ASP.NET Core backend.
  * - Roles: Learner / Author / Admin
  * - Errors: ProblemDetails (RFC 7807)
- * - 429: login (10/minute) and register (5/hour) are limited per IP, joining with an invite code (10/10 minutes) per
- *   account; `detail` is a Vietnamese message
+ * - 429: login (10/minute) and register (5/hour) are limited per IP, joining with an invite code and changing one's
+ *   password (10/10 minutes each) per account; `detail` is a Vietnamese message
  */
 export type UserRole = 'Learner' | 'Author' | 'Admin';
 
@@ -38,9 +39,15 @@ export interface User {
   createdAt: string;
   /**
    * The user's own choices by language code; a language that is not in it shows both forms.
-   * Missing from an API older than this field, null in the answers of `/api/admin/*`.
+   * Missing from an API older than this field, null or missing in the answers of `/api/admin/*`.
    */
   wordForms?: Record<string, WordForm> | null;
+}
+
+/** One account in the list of the Admin. */
+export interface AdminUser extends User {
+  /** Courses this user owns, whatever the role is now. Missing from an API older than this field. */
+  courseCount?: number;
 }
 
 export interface AuthResponse {
