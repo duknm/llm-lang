@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm officeErrorMessage
 // 2026-12-24: languageTextProps nhận cả từ của thẻ ôn
 // 2026-12-23: thêm languageTextProps
 // 2026-12-23: thêm localDay
@@ -31,6 +32,10 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+/** For an error of `lib/officeFile.ts`, known by its name: that module comes with libraries only authors download. */
+export const officeErrorMessage = (error: unknown) =>
+  error instanceof Error && error.name === 'OfficeFileError' ? error.message : 'Không đọc được file này.';
 
 export function getYoutubeEmbedUrl(url?: string | null): string | null {
   if (!url) return null;

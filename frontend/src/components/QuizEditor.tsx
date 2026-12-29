@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: nút "Câu N" đưa tiêu điểm tới khung câu hỏi có tên
+// 2026-12-29: nhập đề từ Word, Excel; danh sách câu cần xem lại; câu chọn đáp án bắt buộc đánh dấu đáp án đúng
 // 2026-12-28: chuyển MAX_QUESTIONS, MAX_PASSAGES sang lib/quizPassages
 // 2026-12-28: soạn bài đọc dùng chung, giới hạn thời gian, xem trước chữ gạch chân và in đậm
 // 2026-12-24: nhiều lỗi khi lưu là một danh sách ul
@@ -13,12 +15,15 @@ import { Fragment, useRef, useState } from 'react';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage, itemErrorMessages } from '@/api/client';
+import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
 import { MarkPreview } from '@/components/MarkPreview';
 import { QuizGeneratorPanel } from '@/components/QuizGeneratorPanel';
 import { QuizPassageEditor } from '@/components/QuizPassageEditor';
 import type { PassageDraft } from '@/components/QuizPassageEditor';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Modal, Select, Textarea } from '@/components/ui/primitives';
+import { NO_ANSWER } from '@/lib/importedExam';
+import type { ImportedExam } from '@/lib/importedExam';
 import {
   assignPassage,
   gatherPassages,
@@ -98,6 +103,9 @@ function isBlank(d: QuestionDraft): boolean {
   return !d.id && d.passageKey === null && ![d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
 }
 
+const hasAnswer = (d: QuestionDraft) =>
+  d.type === 'SingleChoice' ? d.correctOption >= 0 : d.typedAnswers.trim() !== '';
+
 /** `passageKeys`: the passages in the order they are sent, or null for an API that does not know them. */
 function toQuestions(drafts: QuestionDraft[], passageKeys: number[] | null): UpsertQuizInput['questions'] {
   return drafts.map((d) => {
@@ -147,7 +155,7 @@ function QuestionEditor({
   const textProps = languageTextProps(language);
 
   return (
-    <fieldset className="min-w-0 rounded-xl border border-line p-4 space-y-3">
+    <fieldset id={`question-${draft.key}`} tabIndex={-1} className="min-w-0 rounded-xl border border-line p-4 space-y-3">
       <legend className="px-1 text-sm font-semibold">Câu {number}</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Select
@@ -244,6 +252,7 @@ function QuestionEditor({
               <div className="flex items-center gap-2">
                 <input
                   type="radio"
+                  required
                   name={`correct-${draft.key}`}
                   aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
                   checked={draft.correctOption === index}
@@ -360,6 +369,11 @@ function QuizEditorForm({
   /** For questions and passages. */
   const nextKey = useRef(Math.max(drafts.length, passages.length));
 
+  const [hasPendingImport, setHasPendingImport] = useState(false);
+  const [isImportForgotten, setIsImportForgotten] = useState(false);
+  /** After importing an exam. `issues` name their question by its draft key, so that they follow it around. */
+  const [review, setReview] = useState<{ id: number; addedCount: number; issues: { key: number; reason: string }[] } | null>(null);
+
   const groups = groupByPassage(drafts, (d) => passages.find((p) => p.key === d.passageKey) ?? null);
   const usedPassages = groups.flatMap(({ passage }) => passage ?? []);
   const shownPassages = [...usedPassages, ...passages.filter((p) => !usedPassages.includes(p))];
@@ -399,6 +413,26 @@ function QuizEditorForm({
 
   const written = drafts.filter((d) => !isBlank(d));
 
+  const importExam = (exam: ImportedExam) => {
+    const passageKeys = exam.passages.map(() => nextKey.current++);
+    const added = exam.questions.map((q) =>
+      toDraft({ ...q, audioText: null, wordText: null }, nextKey.current++, q.passage === null ? null : passageKeys[q.passage])
+    );
+    setPassages((prev) => [
+      ...prev,
+      ...exam.passages.map(({ title, content, source }, index) => ({ key: passageKeys[index], title, content, source })),
+    ]);
+    update((prev) => [...prev.filter((d) => !isBlank(d)), ...added]);
+    const issues = added.flatMap(({ key }, index) => exam.questions[index].issues.map((reason) => ({ key, reason })));
+    setReview((prev) => ({ id: nextKey.current++, addedCount: added.length, issues: [...(prev?.issues ?? []), ...issues] }));
+  };
+
+  const reviewItems = drafts.flatMap((d, index) =>
+    (review?.issues ?? []).flatMap(({ key, reason }) =>
+      key !== d.key || (reason === NO_ANSWER && hasAnswer(d)) ? [] : [{ key, number: index + 1, reason }]
+    )
+  );
+
   const passageCard = (passage: PassageDraft, range: string | null) => (
     <QuizPassageEditor
       key={`passage-${passage.key}`}
@@ -434,21 +468,45 @@ function QuizEditorForm({
 
   return (
     <div className="space-y-4">
-      {/* Outside the form: Enter in this panel must not save the quiz. */}
-      <QuizGeneratorPanel
-        lessonId={lessonId}
-        existing={toQuestions(written, null)}
-        room={MAX_QUESTIONS - written.length}
-        onGenerate={(questions) => {
-          const added = questions.map((q) => toDraft(q, nextKey.current++));
-          update((prev) => [...prev.filter((d) => !isBlank(d)), ...added]);
-        }}
-      />
+      {/* Outside the form: Enter in these panels must not save the quiz. Closed, they are two buttons side by side. */}
+      <div className="flex flex-wrap gap-3 [&>section]:w-full">
+        <QuizGeneratorPanel
+          lessonId={lessonId}
+          existing={toQuestions(written, null)}
+          room={MAX_QUESTIONS - written.length}
+          onGenerate={(questions) => {
+            const added = questions.map((q) => toDraft(q, nextKey.current++));
+            update((prev) => [...prev.filter((d) => !isBlank(d)), ...added]);
+          }}
+        />
+        <ExamImportPanel
+          language={language}
+          questionRoom={MAX_QUESTIONS - written.length}
+          passageRoom={MAX_PASSAGES - passages.length}
+          knowsPassages={knowsPassages}
+          onPendingChange={setHasPendingImport}
+          onImport={importExam}
+        />
+      </div>
+      {review && (
+        <ExamReview
+          key={review.id}
+          addedCount={review.addedCount}
+          items={reviewItems}
+          onOpen={(key) => {
+            const card = document.getElementById(`question-${key}`);
+            card?.focus({ preventScroll: true });
+            card?.scrollIntoView({ block: 'start' });
+          }}
+          onDismiss={(reason) => setReview({ ...review, issues: review.issues.filter((issue) => issue.reason !== reason) })}
+        />
+      )}
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (isPending) return;
+          setIsImportForgotten(hasPendingImport);
+          if (hasPendingImport || isPending) return;
           remove.reset();
           save.mutate();
         }}
@@ -495,7 +553,10 @@ function QuizEditorForm({
         {groups.flatMap(({ passage, start, items }) => [
           passage && passageCard(passage, questionRange(start, items.length)),
           ...items.map((draft, index) => (
-            <div key={`question-${draft.key}`} className={passage ? 'border-l-4 border-accent-text pl-3' : undefined}>
+            <div
+              key={`question-${draft.key}`}
+              className={passage ? 'border-l-4 border-accent-text pl-3' : undefined}
+            >
               <QuestionEditor
                 draft={draft}
                 number={start + index + 1}
@@ -550,6 +611,12 @@ function QuizEditorForm({
           )}
         </div>
 
+        {isImportForgotten && hasPendingImport && (
+          <StatusText tone="danger" role="alert">
+            Chưa lưu: khung "Nhập từ Word, Excel" còn file chưa đưa vào bản nháp. Hãy đưa các câu vào bản nháp, hoặc bấm "Bỏ
+            file này".
+          </StatusText>
+        )}
         {isIncomplete && (
           <StatusText tone="danger" role="alert">
             Đã lưu câu hỏi, nhưng bài đọc và giới hạn thời gian chưa được lưu vì máy chủ còn chạy bản cũ. Hãy giữ cửa sổ

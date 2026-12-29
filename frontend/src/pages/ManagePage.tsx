@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lỗi slug mất khi tên khóa điền lại slug hợp lệ
+// 2026-12-29: gõ slug tự do, chỉ làm sạch khi rời ô và khi lưu
 // 2026-12-28: nhớ khóa đang nhập từ file, để cửa sổ nhập không tự bật ở khóa khác
 // 2026-12-28: thêm nút "Nhập từ file" cho từng khóa
 // 2026-12-28: gợi ý nhãn kỳ thi có "Thi vào 10"
@@ -130,6 +132,8 @@ export function ManagePage() {
   });
   /** A save that changed the visibility got no answer: from then on the form always says which one it wants. */
   const [isVisibilityUnsure, setIsVisibilityUnsure] = useState(false);
+  /** Nothing was left of the slug that was typed. */
+  const [isSlugEmpty, setIsSlugEmpty] = useState(false);
 
   // Chapter Form State
   const [newChapterTitle, setNewChapterTitle] = useState('');
@@ -207,14 +211,27 @@ export function ManagePage() {
     ? editingCourse.visibility !== undefined
     : !courses?.length || courses.some((c) => c.visibility !== undefined);
 
+  /**
+   * Cleans what was typed as the slug and returns it, empty when nothing is left. One that was not changed stays as it
+   * is: older courses may have capital letters in it, and a new slug breaks their links.
+   */
+  const cleanSlug = () => {
+    const slug = courseForm.slug === editingCourse?.slug ? courseForm.slug : slugify(courseForm.slug);
+    setCourseForm((prev) => ({ ...prev, slug }));
+    setIsSlugEmpty(courseForm.slug !== '' && slug === '');
+    return slug;
+  };
+
   const saveCourse = () => {
+    const slug = cleanSlug();
+    if (!slug) return;
     // A new course always says what was chosen, also when the choice went away meanwhile: describeSave checks the answer.
     // Otherwise sent only when it was changed here: a page opened long ago must not make a course public that is private
     // by now.
     const isSent =
       !editingCourse ||
       (canChooseVisibility && (isVisibilityUnsure || courseForm.visibility !== editingCourse.visibility));
-    const input = { ...courseForm, visibility: isSent ? courseForm.visibility : undefined };
+    const input = { ...courseForm, slug, visibility: isSent ? courseForm.visibility : undefined };
     // Also when the form was opened with a public course: a save without an answer may have made it private. So the
     // question does not say what the course is now.
     if (
@@ -317,6 +334,7 @@ export function ManagePage() {
       visibility: 'Public',
     });
     setIsVisibilityUnsure(false);
+    setIsSlugEmpty(false);
     setCourseModalOpen(true);
   };
 
@@ -335,6 +353,7 @@ export function ManagePage() {
       visibility: c.visibility,
     });
     setIsVisibilityUnsure(false);
+    setIsSlugEmpty(false);
     setCourseModalOpen(true);
   };
 
@@ -781,11 +800,9 @@ export function ManagePage() {
               value={courseForm.title}
               onChange={(e) => {
                 const title = e.target.value;
-                setCourseForm((prev) => ({
-                  ...prev,
-                  title,
-                  slug: editingCourse ? prev.slug : slugify(title),
-                }));
+                const slug = editingCourse ? null : slugify(title);
+                if (slug) setIsSlugEmpty(false);
+                setCourseForm((prev) => ({ ...prev, title, slug: slug ?? prev.slug }));
               }}
               placeholder="VD: Tiếng Trung cho người mới bắt đầu"
             />
@@ -793,12 +810,24 @@ export function ManagePage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1">Đường dẫn (Slug)</label>
+              <label htmlFor="course-slug" className="block text-xs font-semibold mb-1">Đường dẫn (Slug)</label>
               <Input
+                id="course-slug"
                 required
+                aria-describedby={isSlugEmpty ? 'course-slug-error' : undefined}
                 value={courseForm.slug}
-                onChange={(e) => setCourseForm((prev) => ({ ...prev, slug: slugify(e.target.value) }))}
+                onChange={(e) => {
+                  const slug = e.target.value;
+                  setIsSlugEmpty(false);
+                  setCourseForm((prev) => ({ ...prev, slug }));
+                }}
+                onBlur={cleanSlug}
               />
+              {isSlugEmpty && (
+                <StatusText id="course-slug-error" tone="danger" role="alert" className="mt-1">
+                  Đường dẫn cần có ít nhất một chữ cái không dấu hoặc chữ số.
+                </StatusText>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Cấp độ</label>

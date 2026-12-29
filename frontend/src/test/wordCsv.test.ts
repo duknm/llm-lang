@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: readWordRows nhận thẳng các ô
 // 2026-12-26: thêm ca tiêu đề chép theo nhãn cột có tên dạng chữ
 // 2026-12-23: thêm ca chọn cách đọc, ngoặc kép không bọc cả ô, tên cột mới, ký tự ẩn
 // 2026-12-23: tạo file
 
 import { describe, expect, it } from 'vitest';
-import { decodeCsv, parseWords, SAMPLE_CSV, skipRepeated } from '@/lib/wordCsv';
+import { decodeCsv, parseWords, readWordRows, SAMPLE_CSV, skipRepeated } from '@/lib/wordCsv';
 import type { LessonWord } from '@/types/api';
 
 const word = (text: string, reading: string | null, meaningVi: string, example: string | null = null, textAlt: string | null = null): LessonWord => ({
@@ -169,6 +170,17 @@ describe('decodeCsv', () => {
     expect(decodeCsv(new Uint8Array([0xff, 0xfe, 0x61, 0, 0x2c, 0, 0x62, 0]))).toBeNull();
     expect(decodeCsv(new Uint8Array([0x61, 0, 0x2c, 0, 0x62, 0]))).toBeNull();
     expect(decodeCsv(utf8('a\uFFFD,b'))).toBeNull();
+  });
+});
+
+describe('readWordRows', () => {
+  it('takes cells as they are, with quotes and delimiters in them', () => {
+    const { rows, errors, hasHeader } = readWordRows([
+      { line: 3, cells: ['Nghĩa', 'Từ'] },
+      { line: 7, cells: ['xin chào, "bạn"; 5" nail', ' hi '] },
+    ]);
+    expect([errors, hasHeader]).toEqual([[], true]);
+    expect(rows).toEqual([{ line: 7, word: word('hi', null, 'xin chào, "bạn"; 5" nail') }]);
   });
 });
 

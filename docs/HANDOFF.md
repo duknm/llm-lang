@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 28/12/2026. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
+Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
 
 1. [Mục tiêu](#1-mục-tiêu) · 2. [Tình trạng](#2-tình-trạng) · 3. [File liên quan](#3-file-liên-quan) · 4. [Đã thay đổi](#4-đã-thay-đổi) · 5. [Đã hỏng và lý do](#5-đã-hỏng-và-lý-do) · 6. [Bước tiếp theo](#6-bước-tiếp-theo) · 7. [Đã chốt và chưa chốt](#7-đã-chốt-và-chưa-chốt) · 8. [Quy tắc và quy trình](#8-quy-tắc-và-quy-trình) · 9. [Nợ](#9-nợ)
 
@@ -13,10 +13,10 @@ Cập nhật: 28/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10A (giao diện dễ dùng hơn), xong code cả hai đợt trên nhánh `feat/easier-ui`, **chưa merge**. Chỉ sửa frontend, không đổi API, không có migration.
-- **`main`:** tới hết giai đoạn 9B (PR #17). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10W (nhập câu hỏi từ Word, Excel; từ vựng từ Excel), xong code cả hai đợt và hai lượt sửa trên nhánh `feat/import-word-excel`, **chưa merge**. Chỉ sửa frontend, không đổi API, không có migration.
+- **`main`:** tới hết giai đoạn 10A (PR #18, merge 28/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
-- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
+- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ. Chi tiết: [FEATURES.md](FEATURES.md).
 
 **Kết quả kiểm tra mới nhất** (Windows):
 
@@ -25,9 +25,9 @@ Cập nhật: 28/12/2026. Đọc file này trước khi bắt đầu một phiê
 | `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 9B |
 | `dotnet test backend/App.sln` | 478 passed, 0 failed | 9B |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10A |
-| `npm test` (frontend) | 21 file, 621 passed, 0 failed | 10A |
-| `npm run build` (frontend) | Thành công | 10A |
+| `npm run lint` (frontend) | Không lỗi | 10W |
+| `npm test` (frontend) | 25 file, 937 passed, 0 failed | 10W |
+| `npm run build` (frontend) | Thành công | 10W |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -61,7 +61,7 @@ Backend và `scripts/` không đổi từ 9B nên không chạy lại.
 | [CONVENTIONS.md](CONVENTIONS.md) | Trước khi viết code. Cấu trúc, đặt tên, API, lỗi, màu, test |
 | [FEATURES.md](FEATURES.md) | Trước khi sửa một tính năng: chỉ đọc mục của tính năng đó |
 | [DEPLOY.md](DEPLOY.md) | Khi deploy, đổi biến môi trường, sao lưu, quay lại bản trước, web thật có sự cố |
-| [CONTENT-FORMAT.md](CONTENT-FORMAT.md) | Khi soạn file chương để nhập, hoặc sửa phần nhập từ file |
+| [CONTENT-FORMAT.md](CONTENT-FORMAT.md) | Khi soạn file để nhập (chương JSON, đề Word / Excel, từ vựng), hoặc sửa phần nhập từ file |
 | [README.md](../README.md) | Khi cần chạy local |
 
 | Thư mục, file | Là gì |
@@ -95,7 +95,8 @@ Backend và `scripts/` không đổi từ 9B nên không chạy lại.
 | 8D | Chọn giản thể / phồn thể | #15 |
 | 9A | Bài đọc dùng chung, gạch chân và in đậm, thi tính giờ | #16 |
 | 9B | Nhập chương từ file JSON | #17 |
-| 10A | Mục lục, trang chủ, menu; trang làm quiz riêng; nút hiện mật khẩu | chưa merge |
+| 10A | Mục lục, trang chủ, menu; trang làm quiz riêng; nút hiện mật khẩu | #18 |
+| 10W | Nhập câu hỏi từ Word / Excel, từ vựng từ Excel | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -110,25 +111,26 @@ Backend và `scripts/` không đổi từ 9B nên không chạy lại.
 - **Chèn nhiều dòng với `Id` ngẫu nhiên khi có request đồng thời** → deadlock, vì EF chèn theo thứ tự `Id` → `Guid.CreateVersion7` theo một thứ tự cố định (`CONVENTIONS.md` mục 3.9).
 - **Khóa `llm_theme` trong `localStorage`** → bản cũ tự ghi `light` cho mọi người nên không biết ai thật sự chọn nền sáng → khóa mới `llm_theme_choice`, chỉ ghi khi người dùng bấm nút.
 - **Dùng `<a href="#...">` trong trang** → bấm chú thích trong bài không cuộn, vì router trả trang về chỗ cũ → dùng `<Link>` của router.
+- **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng duyệt và merge 10A (`feat/easier-ui`), rồi xem thử trên điện thoại thật.
+**Ngay bây giờ:** người dùng duyệt và merge 10W (`feat/import-word-excel`), rồi thử với vài đề Word thật của người dạy.
 
-Thứ tự làm, chốt ngày 28/12/2026:
+Thứ tự làm, chốt ngày 29/12/2026. Việc 7 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **10A** Giao diện dễ dùng hơn | Xong code, chưa merge |
-| 2 | **Nhập từ Word / Excel** | Câu hỏi và từ vựng |
+| 1 | **10W** Nhập từ Word / Excel | Xong code, chưa merge |
+| 2 | **10L** Bố cục trang Quản lý và phần soạn quiz | Kèm giữ bản nháp và cảnh báo khi rời trang |
 | 3 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
 | 4 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, thống kê từng câu; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã |
-| 5 | **10D** Admin quản lý tài khoản | |
-| 6 | **10C** Sổ câu sai | |
-| 7 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
-| 8 | **10E** Bài tập có hạn nộp | |
-| 9 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
+| 5 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
+| 6 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào |
+| 7 | **10D** Admin quản lý tài khoản | |
+| 8 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
+| 9 | **10E** Bài tập có hạn nộp | |
 | 10 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
 | 11 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
 

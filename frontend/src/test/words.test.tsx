@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: không đổi được trang tính khi đang đọc file khác
+// 2026-12-29: nhập từ Excel
 // 2026-12-24: từ không có phiên âm đổi nghĩa qua CSV thì hỏi trước; id trùng hoặc null
 // 2026-12-24: thêm test giữ id của từ khi lưu, dùng chung bộ ca ghép từ với backend; hỏi trước khi xóa từ có thẻ ôn
 // 2026-12-24: xóa lại quiz đã xóa thì nhận 404 như API thật
@@ -17,6 +19,7 @@ import { setStoredToken } from '@/api/client';
 import { LessonWordTable } from '@/components/LessonWordTable';
 import { matchSavedWords } from '@/lib/lessonWords';
 import { fakeApi } from '@/test/fakeApi';
+import { raw, xlsx } from '@/test/xlsx';
 import type { CourseDetail, LessonWord, ManageLessonWord, ManageLessonWords, UpsertQuizInput } from '@/types/api';
 
 const chinese = { code: 'zh', name: 'Tiếng Trung', nativeName: '中文', direction: 'ltr', fontFamily: 'Noto Sans SC', ttsLocale: 'zh-CN' };
@@ -88,16 +91,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-
-// Every browser has this, but jsdom does not.
-File.prototype.arrayBuffer ??= function (this: File) {
-  return new Promise<ArrayBuffer>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(this);
-  });
-};
 
 describe('Lesson words editor', () => {
   const saved: ManageLessonWords = { version: 4, words: [word('你好', 'nǐ hǎo', 'xin chào')] };
@@ -388,6 +381,126 @@ describe('Quick import of words', () => {
     await waitFor(() => expect(pasted(dialog)).toHaveValue('new,,mới'));
     await act(async () => finishSlow(new TextEncoder().encode('old,,cũ').buffer as ArrayBuffer));
     expect(pasted(dialog)).toHaveValue('new,,mới');
+  });
+});
+
+describe('Words from an Excel file', () => {
+  const saved: ManageLessonWords = { version: 0, words: [] };
+  const open = (routes: Record<string, unknown> = {}) =>
+    openEditor('Từ vựng của bài Bài 1', 'Từ vựng: Bài 1', { 'GET /api/manage/lessons/l-1/words': saved, ...routes });
+  type Dialog = Awaited<ReturnType<typeof open>>['dialog'];
+  const input = (dialog: Dialog) => dialog.findByLabelText(/hoặc Excel/);
+  const pasteBox = (dialog: Dialog) => dialog.queryByLabelText(/Hoặc dán từ Excel/);
+  const firstCells = (dialog: Dialog) =>
+    within(dialog.getByRole('table', { name: /từ/i })).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent);
+  const book = (...rows: Parameters<typeof xlsx>[0][number]['rows']) =>
+    new File([xlsx([{ name: 'Sheet1', rows }])], 'tu.xlsx');
+
+  it('reads the sample, one sheet at a time', async () => {
+    const { actor, calls, dialog } = await open({ 'PUT /api/manage/lessons/l-1/words': { version: 1, words: [] } });
+    expect(await dialog.findByRole('link', { name: 'Tải file Excel mẫu' })).toHaveAttribute('href', '/tu-vung-mau.xlsx');
+    await actor.upload(await input(dialog), new File([readFileSync('public/tu-vung-mau.xlsx')], 'tu-vung-mau.xlsx'));
+
+    expect(await dialog.findByText('File: tu-vung-mau.xlsx')).toBeInTheDocument();
+    expect(dialog.getByText('4 dòng hợp lệ · 0 dòng lỗi · 0 dòng trùng bị bỏ qua')).toBeInTheDocument();
+    expect(pasteBox(dialog)).not.toBeInTheDocument();
+    expect(dialog.queryByRole('combobox', { name: 'Dấu phân cách' })).not.toBeInTheDocument();
+    const sheet = dialog.getByRole('combobox', { name: 'Trang tính' });
+    expect(sheet).toHaveValue('Tiếng Trung');
+    await actor.selectOptions(sheet, 'Tiếng Anh');
+    expect(firstCells(dialog)).toEqual(['garden', 'share', 'neighbour']);
+
+    await actor.click(dialog.getByRole('button', { name: 'Nhập 3 từ vào bảng' }));
+    expect(pasteBox(dialog)).toHaveValue('');
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    await waitFor(() => expect(putBodies(calls)).toHaveLength(1));
+    expect((putBodies(calls)[0] as ManageLessonWords).words[0]).toMatchObject({
+      text: 'garden', reading: '/ˈɡɑːdn/', meaningVi: 'khu vườn', example: 'She has a small garden.', textAlt: null,
+    });
+  });
+
+  it('names the rows as Excel does, and refuses cells that Excel changed, but only in columns that are read', async () => {
+    const { actor, dialog } = await open();
+    const date = raw('n', '<v>45000</v>', 1);
+    await actor.upload(
+      await input(dialog),
+      book(['từ', 'nghĩa', 'ngày học'], ['một', '1', date], null, ['hai'], [date, 'ba'], ['bốn', raw('e', '<v>#N/A</v>')], ['năm', raw('n', '<v>0.5</v>', 2)])
+    );
+    expect(await dialog.findByText('1 dòng hợp lệ · 4 dòng lỗi · 0 dòng trùng bị bỏ qua')).toBeInTheDocument();
+    expect(dialog.getByText('Dòng 4: Thiếu nghĩa.')).toBeInTheDocument();
+    expect(dialog.getByText('Dòng 5: Excel đã đổi ô này thành ngày giờ, không còn chữ gốc.')).toBeInTheDocument();
+    expect(dialog.getByText('Dòng 6: Ô bị lỗi #N/A trong Excel.')).toBeInTheDocument();
+    expect(dialog.getByText(/^Dòng 7: Ô số có định dạng riêng/)).toBeInTheDocument();
+    expect(firstCells(dialog)).toEqual(['một']);
+  });
+
+  it('lets the author say that the first row is no header, and skips empty sheets', async () => {
+    const { actor, dialog } = await open();
+    const file = xlsx([{ name: 'Trống', rows: [] }, { name: 'Từ', rows: [['term', '/tɜːm/', 'nghĩa'], ['book', '/bʊk/', 'sách']] }]);
+    await actor.upload(await input(dialog), new File([file], 'tu.xlsx'));
+    const header = await dialog.findByRole('checkbox', { name: 'Dòng đầu là tiêu đề' });
+    expect(dialog.queryByRole('combobox', { name: 'Trang tính' })).not.toBeInTheDocument();
+    expect(header).toBeChecked();
+    await actor.click(header);
+    expect(firstCells(dialog)).toEqual(['term', 'book']);
+  });
+
+  it('is not saved over, and can be dropped', async () => {
+    const { actor, calls, dialog } = await open({ 'PUT /api/manage/lessons/l-1/words': { version: 1, words: [] } });
+    await actor.upload(await input(dialog), book(['một', '', '1']));
+    await dialog.findByText('File: tu.xlsx');
+    await actor.click(dialog.getByRole('button', { name: 'Lưu từ vựng' }));
+    expect(dialog.getByText(/còn từ chưa đưa vào bảng/)).toBeInTheDocument();
+    expect(putBodies(calls)).toEqual([]);
+    await actor.click(dialog.getByRole('button', { name: 'Xóa nội dung' }));
+    expect(pasteBox(dialog)).toHaveValue('');
+    expect(dialog.queryByText('File: tu.xlsx')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['old or with a password', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]), /có đặt mật khẩu/],
+    ['damaged', new Uint8Array([0x50, 0x4b, 3, 4, 1]), /bị hỏng/],
+    ['without data', xlsx([{ name: 'Trống', rows: [] }, { name: 'Ẩn', rows: [['a']], isHidden: true }]), 'File này không có dữ liệu. Trang tính đang ẩn không được đọc: Ẩn.'],
+    ['a Word file', new Uint8Array(readFileSync('public/de-mau.docx')), 'Đây không phải file Excel (.xlsx).'],
+    ['too large', new Uint8Array(5 * 1024 * 1024 + 1), /Excel tối đa 5 MB/],
+  ])('says why a file is refused, and keeps the pasted text: %s', async (_, bytes, message) => {
+    const { actor, dialog } = await open();
+    fireEvent.change((await dialog.findByLabelText(/Hoặc dán từ Excel/)), { target: { value: '好,,tốt' } });
+    await actor.upload(await input(dialog), new File([bytes], 'tu.xlsx'));
+    expect(await dialog.findByText(message)).toBeInTheDocument();
+    expect(pasteBox(dialog)).toHaveValue('好,,tốt');
+  });
+
+  it('keeps the sheet as it is while another file is being read', async () => {
+    const { actor, dialog } = await open();
+    await actor.upload(await input(dialog), new File([readFileSync('public/tu-vung-mau.xlsx')], 'a.xlsx'));
+    const sheet = await dialog.findByRole('combobox', { name: 'Trang tính' });
+    expect(sheet).toBeEnabled();
+    const slow = new File([], 'slow.xlsx');
+    slow.arrayBuffer = () => new Promise(() => {});
+    await actor.upload(await input(dialog), slow);
+    expect(sheet).toBeDisabled();
+  });
+
+  it('uses the file chosen last, and keeps the text when the reader cannot be downloaded', async () => {
+    const { actor, dialog } = await open();
+    const slow = new File([], 'slow.xlsx');
+    let finishSlow = (_: ArrayBuffer) => {};
+    slow.arrayBuffer = () => new Promise((resolve) => (finishSlow = resolve));
+    await actor.upload(await input(dialog), slow);
+    await actor.upload(await input(dialog), new File(['new,,mới'], 'fast.csv'));
+    await waitFor(() => expect(pasteBox(dialog)).toHaveValue('new,,mới'));
+    const old = xlsx([{ name: 'S', rows: [['cũ', '', 'old']] }]);
+    await act(async () => finishSlow(old.slice().buffer as ArrayBuffer));
+    expect(pasteBox(dialog)).toHaveValue('new,,mới');
+
+    vi.doMock('@/lib/wordSheet', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    await actor.upload(await input(dialog), new File([old], 'tu.xlsx'));
+    expect(await dialog.findByText(/Không tải được phần đọc file Excel/)).toBeInTheDocument();
+    expect(pasteBox(dialog)).toHaveValue('new,,mới');
+    vi.doUnmock('@/lib/wordSheet');
   });
 });
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tách readWordRows nhận thẳng các ô, dùng chung cho CSV và Excel
 // 2026-12-26: nhận tên cột "Từ (Giản thể)"
 // 2026-12-23: chọn được dấu phân cách và dòng tiêu đề; giữ ngoặc kép không bọc cả ô; thêm tên cột
 // 2026-12-23: tạo file
@@ -10,6 +11,7 @@ import type { LessonWord } from '@/types/api';
 type Column = keyof LessonWord;
 
 export const MAX_CSV_BYTES = 1024 * 1024;
+export const MAX_WORD_SHEET_BYTES = 5 * 1024 * 1024;
 
 /** Column order of a file without a header row. */
 const COLUMNS: Column[] = ['text', 'reading', 'meaningVi', 'example', 'textAlt'];
@@ -55,10 +57,14 @@ export interface ParsedWords extends Required<ReadOptions> {
   errors: CsvError[];
 }
 
-interface CsvRecord {
+/** A row that holds something, before it is known which column is which. */
+export interface WordRecord {
   line: number;
   cells: string[];
-  isUnclosed: boolean;
+  /** Why the row cannot be used at all. */
+  problem?: string;
+  /** For each cell, why it cannot be used. Only matters in a column that is read. */
+  cellProblems?: (string | null)[];
 }
 
 /** The text of a CSV file without its BOM, or null when it is not UTF-8. */
@@ -90,8 +96,8 @@ function endAfterQuote(text: string, closing: number, delimiter: string): number
 }
 
 /** Splits delimited text into records. Quotes only wrap a whole cell: `5" nail` and `"hi" (polite)` stay as they are. */
-function splitRecords(text: string, delimiter: string): CsvRecord[] {
-  const records: CsvRecord[] = [];
+function splitRecords(text: string, delimiter: string): WordRecord[] {
+  const records: WordRecord[] = [];
   let cells: string[] = [];
   let cell = '';
   let line = 1;
@@ -99,7 +105,7 @@ function splitRecords(text: string, delimiter: string): CsvRecord[] {
 
   const endRecord = () => {
     cells.push(cell);
-    if (cells.some((c) => c.trim())) records.push({ line: startLine, cells, isUnclosed: false });
+    if (cells.some((c) => c.trim())) records.push({ line: startLine, cells });
     cells = [];
     cell = '';
   };
@@ -109,7 +115,7 @@ function splitRecords(text: string, delimiter: string): CsvRecord[] {
     if (char === '"' && !cell.trim()) {
       const closing = findClosingQuote(text, i);
       if (closing === null) {
-        records.push({ line, cells, isUnclosed: true });
+        records.push({ line, cells, problem: 'Dấu ngoặc kép mở ở dòng này không được đóng.' });
         return records;
       }
       const end = endAfterQuote(text, closing, delimiter);
@@ -177,15 +183,19 @@ function checkWord(word: LessonWord): string | null {
 export function parseWords(input: string, options: ReadOptions = {}): ParsedWords {
   const source = input.replace(/^\uFEFF/, '');
   const delimiter = options.delimiter ?? detectDelimiter(source);
-  const records = splitRecords(source, delimiter);
+  return { ...readWordRows(splitRecords(source, delimiter), options.hasHeader), delimiter };
+}
+
+/** Finds the columns and checks every row. `isHeader`: whether the first row is one, detected when left out. */
+export function readWordRows(records: WordRecord[], isHeader?: boolean): Omit<ParsedWords, 'delimiter'> {
   const first = records[0]?.cells ?? [];
-  const hasHeader = options.hasHeader ?? looksLikeHeader(first);
-  const result: ParsedWords = { rows: [], errors: [], delimiter, hasHeader };
+  const hasHeader = isHeader ?? looksLikeHeader(first);
+  const result: Omit<ParsedWords, 'delimiter'> = { rows: [], errors: [], hasHeader };
   if (records.length === 0) return result;
 
   // The author may say so for a header with unknown names: the row is then only left out.
   const { columns: named, found } = readHeader(first);
-  const header = hasHeader && (options.hasHeader === undefined || found >= 2) ? named : null;
+  const header = hasHeader && (isHeader === undefined || found >= 2) ? named : null;
   if (header) {
     const missing = (['text', 'meaningVi'] as const).filter((column) => !header.includes(column));
     if (missing.length > 0) {
@@ -207,7 +217,8 @@ export function parseWords(input: string, options: ReadOptions = {}): ParsedWord
       meaningVi: cellOf('meaningVi'),
       example: cellOf('example') || null,
     };
-    const message = record.isUnclosed ? 'Dấu ngoặc kép mở ở dòng này không được đóng.' : checkWord(word);
+    const cellProblem = COLUMNS.map((column) => record.cellProblems?.[columns.indexOf(column)]).find(Boolean);
+    const message = record.problem ?? cellProblem ?? checkWord(word);
     if (message) result.errors.push({ line: record.line, message });
     else result.rows.push({ line: record.line, word });
   }
