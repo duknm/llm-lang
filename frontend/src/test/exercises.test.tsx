@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: rời trang trước khi xóa cache, để dữ liệu của test này không lọt sang test sau
 // 2026-12-29: bấm lại tab khi đang lọc, xóa bộ lọc, câu đang mở bị xóa ở nơi khác, bài không có quiz
 // 2026-12-29: tạo file, tab Bài tập: danh sách bài, kết quả một bài, qua lại với bài làm của người học, tỉ lệ đúng theo chương
 
@@ -152,7 +153,12 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
 });
 afterEach(() => {
-  // App keeps one query cache for the whole file; signing out empties it.
+  // App keeps one query cache for the whole file: signing out empties it, on a page that loads nothing. Otherwise the
+  // page of this test loads its data again at once, and the next test may see it.
+  act(() => {
+    window.history.pushState({}, '', '/join');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
   act(() => void window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT)));
   vi.restoreAllMocks();
 });

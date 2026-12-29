@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: tạo khóa rồi mở: chờ được lúc trang danh sách nhường chỗ cho trang khóa
 // 2026-12-29: /manage luôn là danh sách khóa: bỏ bốn ca về khóa nhớ, thêm ca rời màn đang soạn bằng "Quản lý" và "Các khóa"
 // 2026-12-29: thêm ca đóng cửa sổ tạo khóa, hủy hoặc lưu ngay sau khi soạn tiếp
 // 2026-12-29: soạn quiz là một trang: rời thì hỏi, bản nháp được giữ
@@ -753,8 +754,9 @@ describe('Changes that work', () => {
     fireEvent.change(screen.getByLabelText('Ngôn ngữ'), { target: { value: 'zh' } });
     fireEvent.click(button('Lưu khóa học'));
     await waitFor(() => expect(where()).toBe(COURSE));
-    expect(await screen.findByRole('heading', { name: 'Khóa một' })).toBeInTheDocument();
-    expect(screen.getByText(/^Đã lưu thông tin khóa học/)).toBeInTheDocument();
+    // The list, which has a heading of the same name, can still be shown for a moment.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Khóa một' })).toBeInTheDocument());
+    expect(await screen.findByText(/^Đã lưu thông tin khóa học/)).toBeInTheDocument();
     expect(sent('POST /api/manage/courses').map((c) => c.body)).toMatchObject([{ title: 'Khóa một', languageCode: 'zh', visibility: 'Public' }]);
     expect(confirm).not.toHaveBeenCalled();
   });

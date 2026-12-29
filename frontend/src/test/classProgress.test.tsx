@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: rời trang trước khi xóa cache, để dữ liệu của test này không lọt sang test sau
 // 2026-12-29: trang lớp gọi thêm kết quả các quiz, và tải lại chúng sau khi sửa khóa
 // 2026-12-29: thêm ca xem câu có bài đọc, lựa chọn, giải thích
 // 2026-12-29: vào lớp từ thẻ khóa học
@@ -155,7 +156,11 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
 });
 afterEach(() => {
-  // App keeps one query cache for the whole file; signing out empties it.
+  // App keeps one query cache for the whole file: signing out empties it, on a page that loads nothing.
+  act(() => {
+    window.history.pushState({}, '', '/join');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
   act(() => void window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT)));
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -451,14 +456,14 @@ describe('An attempt of a learner', () => {
 
     closeAttempt();
     await attemptClosed();
-    expect(screen.getByRole('link', LIST_LINK)).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('link', LIST_LINK)).toHaveFocus());
 
     // The same attempt from the map: back to that link, not to the one in the list.
     await actor.click(screen.getByRole('link', MAP_LINK));
     await attemptShown();
     closeAttempt();
     await attemptClosed();
-    expect(screen.getByRole('link', MAP_LINK)).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('link', MAP_LINK)).toHaveFocus());
 
     act(() => window.history.back());
     await waitFor(() => expect(window.location.pathname).toBe(CLASS_URL));
