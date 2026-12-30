@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm test bỏ qua lỗi lưu chỉ khi tiến độ đã có
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ các ca bài học có bài tập; thêm ca tự đánh dấu xong mở khóa bài kế tiếp
 
@@ -124,5 +125,27 @@ public class LessonServiceTests
         Assert.True(first.Completed);
         Assert.True(second.Completed);
         Assert.Single(await db.LessonProgress.Where(p => p.LessonId == theory.Id).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Complete_IgnoresAFailedSave_OnlyWhenTheProgressIsThere(bool wasFaster)
+    {
+        var options = await TestDb.SeededOptionsAsync();
+        await using var other = new AppDbContext(options.Options, TimeProvider.System);
+        await EnrollAsync(other, SeedIds.Learner, SeedIds.CppCourse);
+        await using var db = new AppDbContext(options.AddInterceptors(new BeforeFirstSave(async () =>
+        {
+            if (wasFaster)
+                await TestDb.AddProgressAsync(other, SeedIds.Learner, SeedIds.CppLesson1);
+            throw new DbUpdateException("save failed");
+        })).Options, TimeProvider.System);
+        var service = new LessonService(db, FakeCurrentUser.Learner);
+
+        if (wasFaster)
+            Assert.True((await service.CompleteAsync(SeedIds.CppLesson1, CancellationToken.None)).Completed);
+        else
+            await Assert.ThrowsAsync<DbUpdateException>(() => service.CompleteAsync(SeedIds.CppLesson1, CancellationToken.None));
     }
 }

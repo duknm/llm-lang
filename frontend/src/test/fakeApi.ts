@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ghi lại cả header authorization
 // 2026-12-23: request bị hủy thì báo lỗi như fetch thật
 // 2026-12-23: route có thể trả Promise
 // 2026-12-18: tạo file, fetch giả theo bảng "METHOD /path" cho test UI
@@ -9,6 +10,8 @@ export interface FakeRequest {
   method: string;
   path: string;
   body: unknown;
+  /** The `Authorization` header; null when it was not sent. */
+  authorization: string | null;
 }
 
 /** A route answers with JSON data, a ready-made Response, or a function of the request. */
@@ -33,7 +36,8 @@ export function fakeApi(routes: Record<string, FakeRoute>): FakeRequest[] {
     const path = new URL(url, 'http://localhost').pathname;
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-    const req = { method, path, body };
+    const authorization = new Headers(init?.headers).get('Authorization');
+    const req = { method, path, body, authorization };
     calls.push(req);
 
     const key = `${method} ${path}`;

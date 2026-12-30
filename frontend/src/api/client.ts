@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: thêm API bài tập về nhà, ApiError.code; submitQuiz nhận clientId
 // 2026-12-29: thêm resetUserPassword, deleteUser, changePassword; 401 trong lúc đang đổi mật khẩu thì chờ token mới rồi gửi lại
 // 2026-12-29: thêm getCourseQuizzes, getCourseQuiz
 // 2026-12-29: thêm itemErrors: lỗi của từng mục kèm vị trí, để bấm tới đúng mục
@@ -27,6 +28,9 @@
  */
 import type {
   AdminUser,
+  Assignment,
+  AssignmentResults,
+  AssignmentSummary,
   AuthResponse,
   CourseDetail,
   CourseLearners,
@@ -45,6 +49,8 @@ import type {
   ManageDashboardStats,
   ManageLessonWords,
   ManageQuiz,
+  MyAssignment,
+  MyAssignmentResult,
   Quiz,
   QuizAttemptResult,
   ReviewCard,
@@ -52,6 +58,7 @@ import type {
   StartWordListResult,
   SubmitQuizAnswer,
   SubmitReviewInput,
+  UpsertAssignmentInput,
   UpsertChapterInput,
   UpsertCourseInput,
   UpsertLessonInput,
@@ -67,13 +74,16 @@ export class ApiError extends Error {
   status: number;
   detail?: string;
   errors?: Record<string, string[]>;
+  /** Tells errors of the same status apart, see `QuizErrorCode`. */
+  code?: string;
 
-  constructor(status: number, title: string, detail?: string, errors?: Record<string, string[]>) {
+  constructor(status: number, title: string, detail?: string, errors?: Record<string, string[]>, code?: string) {
     super(detail || title);
     this.name = 'ApiError';
     this.status = status;
     this.detail = detail;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -362,7 +372,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       plainFallback ||
       title;
 
-    throw new ApiError(res.status, title, detail, errors);
+    throw new ApiError(res.status, title, detail, errors, typeof problem?.code === 'string' ? problem.code : undefined);
   }
 
   if (!text) return undefined as T;
@@ -419,12 +429,43 @@ export const apiClient = {
     return requestJson<Quiz>(`/api/lessons/${encodeURIComponent(lessonId)}/quiz`);
   },
 
-  /** 409 when the author changed the quiz after it was loaded. */
-  submitQuiz(lessonId: string, answers: SubmitQuizAnswer[]): Promise<QuizAttemptResult> {
+  /**
+   * 409 when the author changed the quiz after it was loaded.
+   * @param clientId a UUID made for this try: sending it again gives the first result back instead of a second attempt
+   */
+  submitQuiz(lessonId: string, answers: SubmitQuizAnswer[], clientId?: string): Promise<QuizAttemptResult> {
     return requestJson<QuizAttemptResult>(`/api/lessons/${encodeURIComponent(lessonId)}/quiz/attempts`, {
       method: 'POST',
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify({ answers, clientId }),
     });
+  },
+
+  // Homework of the learner. 404 for one that is not theirs or was withdrawn.
+  /** In all courses, by due time, also those that are done. */
+  getMyAssignments(): Promise<MyAssignment[]> {
+    return requestJson<MyAssignment[]>('/api/assignments');
+  },
+
+  getMyAssignment(id: string): Promise<MyAssignment> {
+    return requestJson<MyAssignment>(`/api/assignments/${encodeURIComponent(id)}`);
+  },
+
+  /** 409 with a `QuizErrorCode` when nothing can be submitted any more. */
+  getMyAssignmentQuiz(id: string): Promise<Quiz> {
+    return requestJson<Quiz>(`/api/assignments/${encodeURIComponent(id)}/quiz`);
+  },
+
+  /** 409 with a `QuizErrorCode`. `clientId` as for `submitQuiz`: it also gives the result back after the due time. */
+  submitMyAssignment(id: string, answers: SubmitQuizAnswer[], clientId: string): Promise<QuizAttemptResult> {
+    return requestJson<QuizAttemptResult>(`/api/assignments/${encodeURIComponent(id)}/quiz/attempts`, {
+      method: 'POST',
+      body: JSON.stringify({ answers, clientId }),
+    });
+  },
+
+  /** 404 before the first attempt. */
+  getMyAssignmentResult(id: string): Promise<MyAssignmentResult> {
+    return requestJson<MyAssignmentResult>(`/api/assignments/${encodeURIComponent(id)}/result`);
   },
 
   enrollCourse(slug: string): Promise<{ enrolled: boolean }> {
@@ -689,6 +730,68 @@ export const apiClient = {
     return requestJson<LearnerAttemptDetail>(
       `/api/manage/courses/${encodeURIComponent(courseId)}/learners/${encodeURIComponent(userId)}/attempts/${encodeURIComponent(attemptId)}`
     );
+  },
+
+  // Homework, for the course owner and Admin.
+  getAssignments(courseId: string): Promise<AssignmentSummary[]> {
+    return requestJson<AssignmentSummary[]>(`/api/manage/courses/${encodeURIComponent(courseId)}/assignments`);
+  },
+
+  createAssignment(courseId: string, input: UpsertAssignmentInput): Promise<Assignment> {
+    return requestJson<Assignment>(`/api/manage/courses/${encodeURIComponent(courseId)}/assignments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  getAssignment(id: string): Promise<Assignment> {
+    return requestJson<Assignment>(`/api/manage/assignments/${encodeURIComponent(id)}`);
+  },
+
+  /** 409 when it was changed by someone else after it was loaded. */
+  updateAssignment(id: string, input: UpsertAssignmentInput): Promise<Assignment> {
+    return requestJson<Assignment>(`/api/manage/assignments/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  /** Also deletes its questions and everything that was submitted. */
+  deleteAssignment(id: string): Promise<void> {
+    return requestJson<void>(`/api/manage/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  /** Gives a draft to its learners. Sending it again is safe. 400 without questions, or when the due time has passed. */
+  assignAssignment(id: string): Promise<Assignment> {
+    return requestJson<Assignment>(`/api/manage/assignments/${encodeURIComponent(id)}/assign`, { method: 'POST' });
+  },
+
+  /** null takes the due time of this one learner back. Sending it again is safe. */
+  setAssignmentDue(id: string, userId: string, dueAt: string | null): Promise<void> {
+    const path = `/api/manage/assignments/${encodeURIComponent(id)}/learners/${encodeURIComponent(userId)}/due`;
+    return requestJson<void>(path, dueAt === null ? { method: 'DELETE' } : { method: 'PUT', body: JSON.stringify({ dueAt }) });
+  },
+
+  getAssignmentResults(id: string): Promise<AssignmentResults> {
+    return requestJson<AssignmentResults>(`/api/manage/assignments/${encodeURIComponent(id)}/results`);
+  },
+
+  /** null for a draft without questions (the API answers 404). */
+  async getAssignmentQuiz(id: string): Promise<ManageQuiz | null> {
+    try {
+      return await requestJson<ManageQuiz>(`/api/manage/assignments/${encodeURIComponent(id)}/quiz`);
+    } catch (error) {
+      if (isEndpointUnavailableError(error)) return null;
+      throw error;
+    }
+  },
+
+  /** 409 as for `saveQuiz`. */
+  saveAssignmentQuiz(id: string, input: UpsertQuizInput): Promise<ManageQuiz> {
+    return requestJson<ManageQuiz>(`/api/manage/assignments/${encodeURIComponent(id)}/quiz`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
   },
 
   getManageStats(): Promise<ManageDashboardStats> {

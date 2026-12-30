@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: lời gọi được ghi lại có thêm authorization
 // 2026-12-18: gỡ các ca chạy trên Mock và ca bài tập / lịch sử nộp; giữ ca utils và HTTP client, thêm ca hợp đồng completeLesson / upsertLesson
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -126,9 +127,9 @@ describe('API HTTP client (ProblemDetails, non-JSON proxy errors, payloads)', ()
 
     await expect(apiClient.completeLesson('l-1')).resolves.toEqual({ completed: true });
 
-    expect(calls).toEqual([{ method: 'POST', path: '/api/lessons/l-1/complete', body: undefined }]);
-    const headers = vi.mocked(globalThis.fetch).mock.calls[0][1]?.headers as Headers;
-    expect(headers.get('Authorization')).toBe('Bearer jwt-abc');
+    expect(calls).toEqual([
+      { method: 'POST', path: '/api/lessons/l-1/complete', body: undefined, authorization: 'Bearer jwt-abc' },
+    ]);
   });
 
   it('creates a lesson with POST and updates it with PUT, sending only lesson fields', async () => {

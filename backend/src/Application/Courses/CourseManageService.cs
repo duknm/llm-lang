@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: theo QuizManageService.Apply mới
 // 2026-12-28: nhập chương, bài, từ và quiz từ file (ImportChaptersAsync)
 // 2026-12-25: xuất bản khóa vừa bị xóa thì trả 404
 // 2026-12-25: lưu Visibility, xem và đổi mã mời, xóa người học khỏi khóa; khóa bị xóa lúc đang lưu thì trả 404
@@ -188,7 +189,7 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
                 }
                 if (input.Quiz is { } quiz)
                 {
-                    QuizManageService.Apply(db, lesson.Id, null, [], quiz);
+                    QuizManageService.Apply(db, db.Quizzes.Add(new Quiz { LessonId = lesson.Id }).Entity, [], quiz);
                     questionCount += quiz.Questions.Count;
                 }
             }

@@ -23,6 +23,118 @@ namespace Llm.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Llm.Domain.Entities.Assignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowLate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_late");
+
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("course_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<bool>("IsForWholeClass")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_for_whole_class");
+
+                    b.Property<int?>("MaxAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("ShowAnswersAfterDue")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_answers_after_due");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assignments");
+
+                    b.HasIndex("CourseId")
+                        .HasDatabaseName("ix_assignments_course_id");
+
+                    b.ToTable("assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.AssignmentLearner", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<bool>("IsAssigned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_assigned");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assignment_learners");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_assignment_learners_user_id");
+
+                    b.HasIndex("AssignmentId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_assignment_learners_assignment_id_user_id");
+
+                    b.ToTable("assignment_learners", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Chapter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -473,11 +585,15 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("LessonId")
+                    b.Property<Guid?>("LessonId")
                         .HasColumnType("uuid")
                         .HasColumnName("lesson_id");
 
@@ -501,11 +617,18 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_quizzes");
 
+                    b.HasIndex("AssignmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quizzes_assignment_id");
+
                     b.HasIndex("LessonId")
                         .IsUnique()
                         .HasDatabaseName("ix_quizzes_lesson_id");
 
-                    b.ToTable("quizzes", (string)null);
+                    b.ToTable("quizzes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_quizzes_one_owner", "num_nonnulls(lesson_id, assignment_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.QuizAttempt", b =>
@@ -515,6 +638,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
                     b.Property<int>("CorrectCount")
                         .HasColumnType("integer")
                         .HasColumnName("correct_count");
@@ -522,6 +649,10 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<int?>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
 
                     b.Property<bool>("Passed")
                         .HasColumnType("boolean")
@@ -549,8 +680,13 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.HasIndex("QuizId")
                         .HasDatabaseName("ix_quiz_attempts_quiz_id");
 
-                    b.HasIndex("UserId", "QuizId")
-                        .HasDatabaseName("ix_quiz_attempts_user_id_quiz_id");
+                    b.HasIndex("UserId", "QuizId", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_attempts_user_id_quiz_id_client_id");
+
+                    b.HasIndex("UserId", "QuizId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_attempts_user_id_quiz_id_number");
 
                     b.ToTable("quiz_attempts", (string)null);
                 });
@@ -1165,6 +1301,39 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("word_list_entries", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.Assignment", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignments_courses_course_id");
+
+                    b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.AssignmentLearner", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.Assignment", "Assignment")
+                        .WithMany("Learners")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignment_learners_assignments_assignment_id");
+
+                    b.HasOne("Llm.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignment_learners_users_user_id");
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Chapter", b =>
                 {
                     b.HasOne("Llm.Domain.Entities.Course", "Course")
@@ -1277,12 +1446,19 @@ namespace Llm.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>
                 {
+                    b.HasOne("Llm.Domain.Entities.Assignment", "Assignment")
+                        .WithOne("Quiz")
+                        .HasForeignKey("Llm.Domain.Entities.Quiz", "AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_quizzes_assignments_assignment_id");
+
                     b.HasOne("Llm.Domain.Entities.Lesson", "Lesson")
                         .WithOne("Quiz")
                         .HasForeignKey("Llm.Domain.Entities.Quiz", "LessonId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_quizzes_lessons_lesson_id");
+
+                    b.Navigation("Assignment");
 
                     b.Navigation("Lesson");
                 });
@@ -1464,6 +1640,13 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.Navigation("Word");
 
                     b.Navigation("WordList");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.Assignment", b =>
+                {
+                    b.Navigation("Learners");
+
+                    b.Navigation("Quiz");
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Chapter", b =>

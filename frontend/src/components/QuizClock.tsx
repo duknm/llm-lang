@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hiện được hạn nộp thay cho giờ còn lại khi còn xa
 // 2026-12-28: thành nhãn nhỏ trên thanh đầu của trang làm quiz và trong khung quiz của bài học
 // 2026-12-28: tạo file
 
@@ -18,16 +19,20 @@ const secondsLeft = (deadline: number) => Math.max(0, Math.ceil((deadline - Date
 export function QuizClock({
   deadline,
   isResumed,
+  farText,
   onExpire,
 }: {
   deadline: number;
   /** The attempt was started before this page was opened. */
   isResumed: boolean;
+  /** Instead of the countdown, as long as more than an hour is left. */
+  farText?: string;
   onExpire: () => void;
 }) {
   const [left, setLeft] = useState(() => secondsLeft(deadline));
   const [announcement, setAnnouncement] = useState('');
   const lastLeft = useRef(left);
+  const isFar = farText !== undefined && left > 3600;
 
   useEffect(() => {
     const update = () => setLeft(secondsLeft(deadline));
@@ -40,7 +45,7 @@ export function QuizClock({
   }, [deadline]);
 
   useEffect(() => {
-    if (isResumed) setAnnouncement(`Đang làm tiếp bài dở, còn khoảng ${Math.ceil(secondsLeft(deadline) / 60)} phút.`);
+    if (isResumed && !isFar) setAnnouncement(`Đang làm tiếp bài dở, còn khoảng ${Math.ceil(secondsLeft(deadline) / 60)} phút.`);
   }, [isResumed, deadline]);
 
   useEffect(() => {
@@ -60,12 +65,16 @@ export function QuizClock({
       )}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span role="timer">
-        Còn lại{' '}
-        <span className="tabular-nums">
-          {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+      {isFar ? (
+        <span>{farText}</span>
+      ) : (
+        <span role="timer">
+          Còn lại{' '}
+          <span className="tabular-nums">
+            {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+          </span>
         </span>
-      </span>
+      )}
       <span role="status" className="sr-only">
         {announcement}
       </span>

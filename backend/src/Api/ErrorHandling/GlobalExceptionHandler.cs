@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: lỗi 409 trả thêm code
 // 2026-12-29: lưu bị hỏng vì tài khoản đang gọi vừa bị xóa thì trả 401 thay vì 500
 // 2026-12-28: body quá lớn trả 413 thay vì 500
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -49,12 +50,16 @@ public class GlobalExceptionHandler(
             detail = status == StatusCodes.Status413PayloadTooLarge ? ErrorMessages.RequestTooLarge : exception.Message;
         }
 
+        var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+        if (exception is ConflictException { Code: { } code })
+            problem.Extensions["code"] = code;
+
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = detail },
+            ProblemDetails = problem,
         });
     }
 

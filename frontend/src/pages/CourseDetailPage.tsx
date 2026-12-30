@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm lối vào Bài tập của khóa
 // 2026-12-29: phần giới thiệu dài cuộn được bằng bàn phím
 // 2026-12-29: chương bên trái, bài của chương đang chọn bên phải (?chapter=); đầu trang gọn, phần giới thiệu gập được
 // 2026-12-28: mục lục gập theo chương (CourseOutline); nút học tiếp kèm tên bài nằm ngay dưới tên khóa
@@ -15,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ChevronRight,
+  ClipboardList,
   EyeOff,
   Lock,
   PlayCircle,
@@ -32,6 +34,7 @@ import { SplitView } from '@/components/SplitView';
 import { StatusText } from '@/components/StatusText';
 import { Button, ProgressBar, buttonClass } from '@/components/ui/primitives';
 import { refreshCourseData } from '@/lib/courseCache';
+import { isToDo, useMyAssignments } from '@/lib/assignments';
 import { canOpenLessons, findNextLesson, isFinished } from '@/lib/courseProgress';
 import { cn } from '@/lib/utils';
 
@@ -55,6 +58,11 @@ export function CourseDetailPage() {
     mutationFn: () => apiClient.enrollCourse(slug),
     onSuccess: () => void refreshCourseData(queryClient),
   });
+
+  // Whatever happens to it, the course stays as it is.
+  const assignmentsQuery = useMyAssignments(Boolean(user && course?.isEnrolled));
+  const assignments = shownData(assignmentsQuery)?.filter(({ courseId }) => courseId === course?.id) ?? [];
+  const toDoCount = assignments.filter(isToDo).length;
 
   if (query.isPending) {
     return <div className="py-16 text-center text-sm text-ink-muted">Đang tải thông tin khóa học...</div>;
@@ -126,6 +134,15 @@ export function CourseDetailPage() {
               <span className="text-xs text-ink-muted">Tác giả: {course.ownerName}</span>
             </div>
             <h1 className="break-words text-2xl font-extrabold text-ink">{course.title}</h1>
+            {course.isEnrolled && assignments.length > 0 && (
+              <Link to={`/courses/${course.slug}/assignments`} className={buttonClass('outline', 'md', 'h-auto min-h-11 py-1.5 md:min-h-9')}>
+                <ClipboardList aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>
+                  Bài tập ({assignments.length})
+                  {toDoCount > 0 && <strong className="text-warning"> · {toDoCount} cần nộp</strong>}
+                </span>
+              </Link>
+            )}
           </div>
 
           <div className="grid gap-3 md:w-72 lg:w-auto lg:grid-cols-[13rem_18rem] lg:items-center lg:gap-6">

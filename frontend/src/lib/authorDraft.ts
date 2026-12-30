@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: phần dọn nháp cũ dùng chung với nháp bài làm của người học
 // 2026-12-29: xóa được đúng bản nháp vừa nhận lại, kể cả khi tab này chưa ghi lần nào
 // 2026-12-29: tách phần chung (readDraft, useAuthorDraft) để nháp quiz dùng lại
 // 2026-12-29: soạn tiếp nháp cũ thì vẫn giữ bản gốc của nó
@@ -92,17 +93,17 @@ function removeOwnDraft(key: string, start: DraftStart<unknown>): void {
   }
 }
 
-/** A full localStorage would also break staying logged in, so forgotten drafts go after 30 days. */
-export function removeOldDrafts(): void {
+/** A full localStorage would also break staying logged in, so forgotten drafts go after 30 days. `exceptKey` stays. */
+export function removeOldDrafts(prefix = PREFIX, exceptKey?: string): void {
   try {
     const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
     for (const key of keys) {
-      if (!key?.startsWith(PREFIX)) continue;
+      if (!key?.startsWith(prefix) || key === exceptKey) continue;
       try {
         const { savedAt } = JSON.parse(localStorage.getItem(key)!) as { savedAt: number };
         if (savedAt < Date.now() - MAX_AGE_MS) localStorage.removeItem(key);
       } catch {
-        // Not readable: leave it, the next draft of that lesson replaces it.
+        // Not readable: leave it, the next draft of the same thing replaces it.
       }
     }
   } catch {

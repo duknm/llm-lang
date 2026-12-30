@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: theo LessonEditing mới
 // 2026-12-28: tách Apply để nhập chương từ file dùng chung
 // 2026-12-24: từ không có phiên âm không còn được ghép chỉ theo chữ
 // 2026-12-24: giữ Id của từ giữa các lần lưu, vì thẻ ôn trỏ tới nó
@@ -39,17 +40,19 @@ public class LessonWordManageService(IAppDbContext db, ICurrentUser user)
     public async Task<ManageLessonWordsResponse> SaveAsync(Guid lessonId, UpsertLessonWordsRequest request, CancellationToken ct)
     {
         await db.EnsureCanEditLessonAsync(user, lessonId, ct);
+        var lesson = db.Lessons.Where(l => l.Id == lessonId);
         // Words before the version: when the version still matches, nobody saved in between, so the words match it too.
         var existing = await db.LessonWords.Where(w => w.LessonId == lessonId).OrderBy(w => w.OrderIndex).ToListAsync(ct);
         var stored = await db.LessonWordSets.SingleOrDefaultAsync(s => s.LessonId == lessonId, ct);
         if ((stored?.Version ?? 0) != request.Version)
-            throw await db.ConflictUnlessDeletedAsync(lessonId, ErrorMessages.LessonWordsEditConflict, ct);
+            throw await LessonEditing.ConflictUnlessDeletedAsync(
+                lesson, ErrorMessages.LessonNotFound, ErrorMessages.LessonWordsEditConflict, ct);
 
         var (set, words) = Apply(db, lessonId, stored, existing, request.Words);
 
         try
         {
-            await db.SaveLessonPartAsync(lessonId, ErrorMessages.LessonWordsEditConflict, ct);
+            await db.SavePartAsync(lesson, ErrorMessages.LessonNotFound, ErrorMessages.LessonWordsEditConflict, ct);
         }
         catch (DbUpdateException)
         {

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu hỏi khi xóa khóa nói thêm về bài về nhà; nộp quiz lỗi mạng thì mời nộp lại
 // 2026-12-29: nút đổi vai trò có tên người
 // 2026-12-29: thêm ca link về khóa học ở trang hồ sơ, phần giới thiệu khóa cuộn được bằng bàn phím
 // 2026-12-29: nhận ra trang khóa học qua số chương và tên bài, vì tên chương nay có ở cả hai khung
@@ -214,7 +215,7 @@ describe('Offline', () => {
     };
     fireEvent.click(submit());
 
-    expect(await screen.findByText(new RegExp(UNSURE))).toBeInTheDocument();
+    expect(await screen.findByText('Không nhận được phản hồi từ máy chủ. Hãy thử nộp lại.')).toBeInTheDocument();
     expect(answer).toHaveValue('你好');
     expect(answer).toBeEnabled();
     expect(submit()).toBeEnabled();
@@ -435,7 +436,7 @@ describe('A change on the manage page that got no answer', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa khóa học' }));
 
-    expect(confirm.mock.calls).toEqual([['Xóa "Chương 1"?'], ['Xóa khóa học "Khóa HSK"?']]);
+    expect(confirm.mock.calls).toEqual([['Xóa "Chương 1"?'], ['Xóa khóa học "Khóa HSK"? Bài về nhà đã giao và bài học viên đã nộp cũng mất.']]);
   });
 
   it('deleting: a course that is gone disappears', async () => {

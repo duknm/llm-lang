@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: đăng ký AssignmentService, AssignmentManageService
 // 2026-12-23: đăng ký CourseProgressService
 // 2026-12-23: đăng ký LessonWordManageService
 // 2026-12-23: đăng ký QuizService, QuizManageService
@@ -7,6 +8,7 @@
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
 // 2026-12-18: bỏ đăng ký service bài tập, bình luận, chấm code, nộp bài, bảng xếp hạng
 
+using Llm.Application.Assignments;
 using Llm.Application.Auth;
 using Llm.Application.Courses;
 using Llm.Application.Dashboard;
@@ -46,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<LessonWordManageService>();
         services.AddScoped<QuizService>();
         services.AddScoped<QuizManageService>();
+        services.AddScoped<AssignmentService>();
+        services.AddScoped<AssignmentManageService>();
         services.AddScoped<ManageStatsService>();
         services.AddScoped<UserProfileService>();
         services.AddScoped<VocabularyService>();

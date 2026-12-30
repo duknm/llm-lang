@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-29: theo hàm khởi tạo mới của QuizService
 // 2026-12-23: thêm ca bài học bị xóa trong lúc tạo, sửa, xóa quiz
 // 2026-12-23: thêm WordText và bản chụp của nó; chuyển SeededOptionsAsync, BeforeFirstSave sang TestSupport
 // 2026-12-23: thêm ca hai nơi cùng sửa hoặc xóa quiz
@@ -29,7 +30,7 @@ public class QuizManageServiceTests
     {
         var quiz = await new QuizManageService(db, FakeCurrentUser.Author)
             .SaveAsync(SeedIds.CppLesson1, new([Typed("A"), Typed("B")]), Ct);
-        await new QuizService(db, new LessonService(db, FakeCurrentUser.Author)).SubmitAsync(
+        await new QuizService(db, new LessonService(db, FakeCurrentUser.Author), TimeProvider.System).SubmitAsync(
             SeedIds.CppLesson1, new(quiz.Questions.Select(q => new SubmitQuizAnswer(q.Id, "yes")).ToList()), Ct);
         return quiz;
     }

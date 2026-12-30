@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: gõ mật khẩu khác thì lỗi cũ mất
 // 2026-12-29: tạo file, trang Tài khoản: đặt lại mật khẩu và xóa tài khoản
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,6 +218,15 @@ describe('Resetting a password', () => {
     await act(async () => reset.answer());
     expect(await box.findByText(/Đã đổi mật khẩu/)).toBeInTheDocument();
     expect(sent(RESET)).toHaveLength(1);
+  });
+
+  it('forgets what was wrong with a password as soon as another one is typed', async () => {
+    await open({ [RESET]: () => new Response(JSON.stringify({ detail: 'Mật khẩu quá phổ biến.' }), { status: 400 }) });
+    const { box, field, save } = openReset();
+    fireEvent.click(save());
+    expect(await box.findByText('Mật khẩu quá phổ biến.')).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: 'another-one-9' } });
+    await waitFor(() => expect(box.queryByText('Mật khẩu quá phổ biến.')).not.toBeInTheDocument());
   });
 
   it('keeps the password when the answer is lost, to send the same one again', async () => {

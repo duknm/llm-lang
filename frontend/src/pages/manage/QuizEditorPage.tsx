@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: màn hỏi khôi phục nháp của bài về nhà viết "Đề"
+// 2026-12-30: soạn được đề của bài về nhà
 // 2026-12-29: không mở trang soạn cho bài đã bị xóa, mất quyền thì bỏ dữ liệu cũ; khóa "Xóa quiz" ở nháp cũ; đọc tên mục khi bấm Trước / Sau
 // 2026-12-29: hỏi trước khi xóa câu đã có nội dung; đầu trang và hàng nút trên điện thoại gọn lại, năm nút một hàng
 // 2026-12-29: tạo file, trang soạn quiz: danh sách câu, ô soạn một câu, phần xem trước; giữ bản nháp trên máy (thay cửa sổ QuizEditor)
@@ -20,8 +22,10 @@ import { SplitView } from '@/components/SplitView';
 import { StatusText } from '@/components/StatusText';
 import { Button, buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
+import { assignmentQuizId } from '@/lib/assignments';
 import { quizFormDraftKey, removeDraft, useAuthorDraft } from '@/lib/authorDraft';
 import type { DraftStart } from '@/lib/authorDraft';
+import { homeworkLink } from '@/lib/exercises';
 import { useHeightVariable } from '@/lib/heightVariable';
 import { NO_ANSWER } from '@/lib/importedExam';
 import type { ImportedExam } from '@/lib/importedExam';
@@ -64,9 +68,13 @@ const changeKey = (lessonId: string) => ['change-quiz', lessonId];
 const DELETE_QUESTION =
   'Xóa quiz của bài này? Toàn bộ kết quả làm quiz của người học cũng bị xóa. Bài đã hoàn thành vẫn giữ nguyên.';
 
-interface QuizLesson {
+/** What the quiz belongs to: a lesson, or homework. */
+interface QuizOwner {
+  /** Of its drafts and changes: the id of the lesson, or `hw_<id>`. */
   id: string;
   title: string;
+  isHomework: boolean;
+  save: (input: UpsertQuizInput) => Promise<ManageQuiz>;
 }
 
 /** What was sent, with the keys of its items: they are what the errors are about, also after moving things around. */
@@ -85,18 +93,18 @@ interface Obstacle {
 const isSameProblem = (a: QuizProblem, b: QuizProblem) => a.item === b.item && a.field === b.field && a.message === b.message;
 
 function QuizForms({
-  lesson,
-  lessonLink,
+  owner,
+  ownerLink,
   quiz,
   language,
   draftKey,
   start,
   isOutdated,
 }: {
-  lesson: QuizLesson;
-  /** The quiz tab of the lesson. */
-  lessonLink: string;
-  /** Null for a lesson without a quiz. */
+  owner: QuizOwner;
+  /** The quiz tab of the lesson, or the page of the homework. */
+  ownerLink: string;
+  /** Null for a lesson without a quiz, or homework without questions. */
   quiz: ManageQuiz | null;
   language: Language | undefined;
   draftKey: string;
@@ -174,7 +182,7 @@ function QuizForms({
   /** After the quiz was saved or deleted. Not called when this page is gone by then. */
   const leave = () => {
     release();
-    navigate(lessonLink, { replace: true, state: { ...KEEP_FEEDBACK, ...FROM_QUIZ } });
+    navigate(ownerLink, { replace: true, state: { ...KEEP_FEEDBACK, ...FROM_QUIZ } });
   };
   const finish = (message: string) => {
     draft.remove();
@@ -184,10 +192,10 @@ function QuizForms({
   const isWholeSaved = (saved: ManageQuiz) =>
     saved.passages !== undefined || (form.passages.length === 0 && form.timeLimit === null);
   const save = useMutation({
-    mutationKey: changeKey(lesson.id),
-    mutationFn: ({ input }: SentQuiz) => apiClient.saveQuiz(lesson.id, input),
+    mutationKey: changeKey(owner.id),
+    mutationFn: ({ input }: SentQuiz) => owner.save(input),
     onSuccess: (saved) => {
-      if (isWholeSaved(saved)) return finish('Đã lưu quiz.');
+      if (isWholeSaved(saved)) return finish(owner.isHomework ? 'Đã lưu đề.' : 'Đã lưu quiz.');
       // An older API has left out the passages and the limit. Leaving now would lose them.
       void refreshAll();
       setServer(toQuizForm(saved));
@@ -197,8 +205,9 @@ function QuizForms({
   });
   const isIncomplete = save.isSuccess;
   const remove = useMutation({
-    mutationKey: changeKey(lesson.id),
-    mutationFn: () => apiClient.deleteQuiz(lesson.id),
+    mutationKey: changeKey(owner.id),
+    // Only offered for a lesson.
+    mutationFn: () => apiClient.deleteQuiz(owner.id),
     onSuccess: () => finish('Đã xóa quiz.'),
   });
   const isPending = save.isPending || remove.isPending;
@@ -382,8 +391,8 @@ function QuizForms({
       <header ref={headerRef} className="sticky top-[calc(var(--notice-height)+var(--header-height))] z-20 shrink-0 space-y-1 border-b border-line bg-page px-4 py-1 sm:px-6 md:space-y-2 md:py-2">
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 flex-1">
-            <span className="sr-only text-xs text-ink-muted md:not-sr-only md:block">{quiz ? 'Sửa quiz' : 'Tạo quiz'}</span>{' '}
-            <span className="block truncate font-bold text-ink" title={lesson.title}>{lesson.title}</span>
+            <span className="sr-only text-xs text-ink-muted md:not-sr-only md:block">{owner.isHomework ? 'Đề bài về nhà' : quiz ? 'Sửa quiz' : 'Tạo quiz'}</span>{' '}
+            <span className="block truncate font-bold text-ink" title={owner.title}>{owner.title}</span>
           </h1>
           <Button
             variant="outline"
@@ -394,13 +403,13 @@ function QuizForms({
               if (isLosing && !window.confirm('Bỏ phần vừa soạn? Bản nháp trên máy cũng bị xóa.')) return;
               draft.remove();
               release();
-              navigate(lessonLink, { replace: true, state: FROM_QUIZ });
+              navigate(ownerLink, { replace: true, state: FROM_QUIZ });
             }}
           >
             Hủy
           </Button>
           <Button ref={saveRef} className="h-11 md:h-9" disabled={isPending || isOutdated} onClick={submit}>
-            {save.isPending ? 'Đang lưu...' : 'Lưu quiz'}
+            {save.isPending ? 'Đang lưu...' : owner.isHomework ? 'Lưu đề' : 'Lưu quiz'}
           </Button>
         </div>
         <div className="max-h-[30dvh] space-y-2 overflow-y-auto empty:hidden">
@@ -504,7 +513,7 @@ function QuizForms({
                   knowsPassages={knowsPassages}
                   onChange={(changes) => setForm((prev) => ({ ...prev, ...changes }))}
                   onDelete={
-                    quiz
+                    quiz && !owner.isHomework
                       ? () => {
                           if (!window.confirm(DELETE_QUESTION)) return;
                           save.reset();
@@ -516,12 +525,15 @@ function QuizForms({
                 >
                   {/* Closed, they are two buttons side by side. */}
                   <div data-field="import" tabIndex={-1} className="flex flex-wrap gap-3 rounded-xl [&>section]:w-full">
-                    <QuizGeneratorPanel
-                      lessonId={lesson.id}
-                      existing={toQuestionInputs(written, null)}
-                      room={MAX_QUESTIONS - written.length}
-                      onGenerate={(questions) => addMany(questions.map((q) => toQuestionDraft(q, nextKey.current++)))}
-                    />
+                    {/* It works from the words of the lesson. */}
+                    {!owner.isHomework && (
+                      <QuizGeneratorPanel
+                        lessonId={owner.id}
+                        existing={toQuestionInputs(written, null)}
+                        room={MAX_QUESTIONS - written.length}
+                        onGenerate={(questions) => addMany(questions.map((q) => toQuestionDraft(q, nextKey.current++)))}
+                      />
+                    )}
                     <ExamImportPanel
                       language={language}
                       questionRoom={MAX_QUESTIONS - written.length}
@@ -609,9 +621,9 @@ function Toolbar({
 }
 
 /** Once the quiz is loaded: asks first when there is a draft from before. */
-function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
-  lesson: QuizLesson;
-  lessonLink: string;
+function QuizEditor({ owner, ownerLink, quiz, language, draftKey, userId }: {
+  owner: QuizOwner;
+  ownerLink: string;
   quiz: ManageQuiz | null;
   language: Language | undefined;
   draftKey: string;
@@ -621,7 +633,7 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
   const [server] = useState<DraftStart<QuizForm, QuizBase>>(() => ({ base: toQuizBase(quiz), content: toQuizForm(quiz) }));
   const [start, setStart] = useState(server);
   const [found, setFound] = useState(() => {
-    const draft = readQuizFormDraft(userId, lesson.id);
+    const draft = readQuizFormDraft(userId, owner.id);
     if (!draft || !isSameQuiz(draft.content, server.content)) return draft;
     // It was saved after all, only the answer got lost.
     removeDraft(draftKey);
@@ -631,8 +643,8 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
   if (!found) {
     return (
       <QuizForms
-        lesson={lesson}
-        lessonLink={lessonLink}
+        owner={owner}
+        ownerLink={ownerLink}
         quiz={quiz}
         language={language}
         draftKey={draftKey}
@@ -643,17 +655,20 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
   }
 
   const isOutdated = !isSameBase(found.base, server.base);
+  const name = owner.isHomework ? 'Đề' : 'Quiz';
   return (
     <div className="p-4 sm:p-6">
       <section aria-label="Bản nháp chưa lưu" className="max-w-xl space-y-3 rounded-xl border border-line bg-surface p-4">
-        <h1 className="break-words font-bold text-ink">Quiz: {lesson.title}</h1>
+        <h1 className="break-words font-bold text-ink">
+          {name}: {owner.title}
+        </h1>
         <p className="text-sm text-ink">
-          Quiz này có bản nháp chưa lưu trên máy này, soạn lúc {formatDateTime(new Date(found.savedAt).toISOString())}, gồm{' '}
+          {name} này có bản nháp chưa lưu trên máy này, soạn lúc {formatDateTime(new Date(found.savedAt).toISOString())}, gồm{' '}
           {found.content.questions.length} câu.
         </p>
         {isOutdated && (
           <StatusText tone="warning">
-            {quiz ? 'Quiz đã được sửa ở nơi khác' : 'Quiz đã bị xóa ở nơi khác'} sau khi bạn soạn nháp. Bạn mở bản nháp ra để
+            {name} {quiz ? 'đã được sửa ở nơi khác' : 'đã bị xóa ở nơi khác'} sau khi bạn soạn nháp. Bạn mở bản nháp ra để
             chép lại được, nhưng không lưu đè lên được.
           </StatusText>
         )}
@@ -678,7 +693,7 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
           >
             Bỏ
           </Button>
-          <Button variant="ghost" className="h-11 md:h-9" onClick={() => navigate(lessonLink, { replace: true, state: FROM_QUIZ })}>
+          <Button variant="ghost" className="h-11 md:h-9" onClick={() => navigate(ownerLink, { replace: true, state: FROM_QUIZ })}>
             Để sau
           </Button>
         </div>
@@ -687,7 +702,14 @@ function QuizEditor({ lesson, lessonLink, quiz, language, draftKey, userId }: {
   );
 }
 
-function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string }) {
+/** With `lessonId`, the quiz of that lesson; with `assignmentId`, the questions of that homework. */
+function QuizLoader({ courseId, ownerId, lessonId, assignmentId }: {
+  courseId: string;
+  /** See `QuizOwner.id`. */
+  ownerId: string;
+  lessonId?: string;
+  assignmentId?: string;
+}) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { languages } = useManage();
@@ -699,18 +721,27 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
     queryFn: () => apiClient.getManageCourseDetail(courseId),
   };
   const courseQuery = useQuery(courseOptions);
+  const assignmentOptions = {
+    queryKey: ['manage-assignment', assignmentId],
+    queryFn: () => apiClient.getAssignment(assignmentId!),
+  };
+  const assignmentQuery = useQuery({ ...assignmentOptions, enabled: assignmentId !== undefined });
 
   // A save that goes on from before this page was left. Its version is the one to start from.
-  const isSaving = useIsMutating({ mutationKey: changeKey(lessonId) }) > 0;
+  const isSaving = useIsMutating({ mutationKey: changeKey(ownerId) }) > 0;
   const [isReady, setIsReady] = useState(!isSaving);
   if (!isReady && !isSaving) setIsReady(true);
   // Loaded once per opening: a background reload must not replace what is being typed.
   const quizQuery = useQuery({
-    queryKey: ['manage-quiz', lessonId],
+    queryKey: ['manage-quiz', ownerId],
     queryFn: async () => {
-      const quiz = await apiClient.getManageQuiz(lessonId);
-      // The API says the same when the lesson is gone, and what is known of the course may be from before that.
-      if (!quiz) await queryClient.fetchQuery({ ...courseOptions, staleTime: 0, retry: false });
+      const quiz = await (assignmentId ? apiClient.getAssignmentQuiz(assignmentId) : apiClient.getManageQuiz(lessonId!));
+      // The API says the same when the lesson or the homework is gone, and what is known of it may be from before that.
+      if (!quiz) {
+        const fresh = { staleTime: 0, retry: false };
+        if (assignmentId) await queryClient.fetchQuery({ ...assignmentOptions, ...fresh });
+        else await queryClient.fetchQuery({ ...courseOptions, ...fresh });
+      }
       return quiz;
     },
     enabled: isReady,
@@ -718,23 +749,35 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
     gcTime: 0,
   });
 
-  const isLost = isAccessLost(courseQuery.error) || isAccessLost(quizQuery.error);
-  const lesson = isLost
-    ? undefined
+  const isLost = [courseQuery, assignmentQuery, quizQuery].some(({ error }) => isAccessLost(error));
+  const found = assignmentId
+    ? assignmentQuery.data
     : courseQuery.data?.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId);
+  // The course says which language it is.
+  const owner: QuizOwner | undefined =
+    isLost || !found || !courseQuery.data
+      ? undefined
+      : {
+          id: ownerId,
+          title: found.title,
+          isHomework: assignmentId !== undefined,
+          save: (input) => (assignmentId ? apiClient.saveAssignmentQuiz(assignmentId, input) : apiClient.saveQuiz(ownerId, input)),
+        };
   // From then on the editor stays, whatever happens to the course: what was typed must not vanish with it.
-  const [opened, setOpened] = useState<{ lesson: QuizLesson; quiz: ManageQuiz | null } | null>(null);
-  if (!opened && lesson && quizQuery.data !== undefined) setOpened({ lesson, quiz: quizQuery.data });
+  const [opened, setOpened] = useState<{ owner: QuizOwner; quiz: ManageQuiz | null } | null>(null);
+  if (!opened && owner && quizQuery.data !== undefined) setOpened({ owner, quiz: quizQuery.data });
 
-  const lessonLink = `/manage/courses/${courseId}?lesson=${lessonId}&tab=quiz`;
+  const ownerLink = assignmentId
+    ? homeworkLink(courseId, assignmentId)
+    : `/manage/courses/${courseId}?lesson=${lessonId}&tab=quiz`;
   if (opened) {
     return (
       <QuizEditor
-        lesson={opened.lesson}
-        lessonLink={lessonLink}
+        owner={opened.owner}
+        ownerLink={ownerLink}
         quiz={opened.quiz}
         language={languages.find((l) => l.code === courseQuery.data?.languageCode)}
-        draftKey={quizFormDraftKey(userId, lessonId)}
+        draftKey={quizFormDraftKey(userId, ownerId)}
         userId={userId}
       />
     );
@@ -742,15 +785,15 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
 
   const [backLink, backLabel] = isLost
     ? ['/manage/courses', 'Tất cả khóa học']
-    : lesson
-      ? [lessonLink, 'Về bài học']
+    : owner
+      ? [ownerLink, assignmentId ? 'Về trang của bài' : 'Về bài học']
       : [`/manage/courses/${courseId}`, 'Về khóa học'];
   return (
     <div className="space-y-3 p-4 sm:p-6">
       <Link to={backLink} replace className={buttonClass('ghost', 'lg', '-ml-3 px-3')}>
         <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {backLabel}
       </Link>
-      <h1 className="break-words text-xl font-bold text-ink">{lesson ? `Quiz: ${lesson.title}` : 'Quiz'}</h1>
+      <h1 className="break-words text-xl font-bold text-ink">{owner ? `Quiz: ${owner.title}` : 'Quiz'}</h1>
       {!isReady ? (
         <p role="status" className="text-sm text-ink-muted">Đang đợi lần lưu trước xong...</p>
       ) : !shownData(courseQuery) ? (
@@ -760,7 +803,14 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
           fallback="Không tải được khóa học."
           notFound="Không tìm thấy khóa học."
         />
-      ) : lesson || isLost || quizQuery.isPending ? (
+      ) : assignmentId && !shownData(assignmentQuery) ? (
+        <QueryStatus
+          query={assignmentQuery}
+          loading="Đang tải bài tập..."
+          fallback="Không tải được bài tập."
+          notFound="Bài tập này không còn, có thể đã được thu hồi."
+        />
+      ) : owner || isLost || quizQuery.isPending ? (
         <QueryStatus query={quizQuery} loading="Đang tải quiz..." fallback="Không tải được quiz." />
       ) : courseQuery.isFetching ? (
         <p role="status" className="text-sm text-ink-muted">Đang tải khóa học...</p>
@@ -771,14 +821,13 @@ function QuizLoader({ courseId, lessonId }: { courseId: string; lessonId: string
   );
 }
 
-/** Edits the whole quiz of one lesson, on a page of its own. */
+/** Edits the whole quiz of one lesson, or the questions of homework, on a page of its own. */
 export function QuizEditorPage() {
-  const params = useParams();
-  const courseId = params.courseId!;
-  const lessonId = params.lessonId!;
+  const { courseId, lessonId, assignmentId } = useParams();
+  const ownerId = assignmentId ? assignmentQuizId(assignmentId) : lessonId!;
   return (
     <div className="md:flex md:min-h-0 md:flex-1 md:flex-col">
-      <QuizLoader key={lessonId} courseId={courseId} lessonId={lessonId} />
+      <QuizLoader key={ownerId} courseId={courseId!} ownerId={ownerId} lessonId={lessonId} assignmentId={assignmentId} />
     </div>
   );
 }
