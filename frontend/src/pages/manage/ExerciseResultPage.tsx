@@ -1,40 +1,28 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: các ô số và thống kê câu dùng chung với bài về nhà (ClassResults)
 // 2026-12-29: câu đang mở bị xóa ở nơi khác thì báo và đưa focus về tiêu đề; điểm thấp trước thì không ghi sort trên địa chỉ
 // 2026-12-29: tạo file, kết quả của lớp ở một bài: tóm tắt, ai đã làm, ai chưa làm, câu nào hay sai
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Pencil } from 'lucide-react';
 import { COVERS_CARD } from '@/components/CourseCard';
 import { EmptyCard } from '@/components/EmptyCard';
-import { QuizQuestionStats } from '@/components/manage/QuizQuestionStats';
+import { ResultTiles, useClassQuestions } from '@/components/manage/ClassResults';
+import type { Tile } from '@/components/manage/ClassResults';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
-import { useOpenQuestion } from '@/components/QuestionWindow';
 import { StatusText } from '@/components/StatusText';
 import { Card, ProgressBar, Select, buttonClass } from '@/components/ui/primitives';
-import { TAKER_SORTS, findHardest, resultLink, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
+import { TAKER_SORTS, resultLink, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
 import type { TakerSort } from '@/lib/exercises';
 import { cn, formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
 import type { CourseQuiz, QuizLearner } from '@/types/api';
 
-const tileClass = 'flex min-w-0 flex-col gap-0.5 p-4 text-left';
-
-function TileText({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <>
-      <span className="text-xs text-ink-muted">{label}</span>{' '}
-      <span className="text-2xl font-bold tabular-nums text-ink">{value}</span>{' '}
-      <span className="text-xs text-ink-soft">{note}</span>
-    </>
-  );
-}
-
-function Tiles({ quiz, onOpen }: { quiz: CourseQuiz; onOpen: (questionId: string) => void }) {
+function tilesOf(quiz: CourseQuiz): Tile[] {
   const { attemptedLearners: attempted, learnerCount } = quiz;
-  const hardest = findHardest(quiz.questions);
-  const tiles: { label: string; value: string; note: string }[] = [
+  return [
     {
       label: 'Đã làm',
       value: `${attempted}/${learnerCount}`,
@@ -47,36 +35,6 @@ function Tiles({ quiz, onOpen }: { quiz: CourseQuiz; onOpen: (questionId: string
     },
     { label: 'Đạt', value: attempted > 0 ? `${quiz.passedLearners}/${attempted}` : '–', note: `hiện cần ${quiz.passPercent}% để đạt` },
   ];
-  return (
-    <ul aria-label="Tóm tắt" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((tile) => (
-        <li key={tile.label} className="flex">
-          <Card className={cn(tileClass, 'flex-1')}>
-            <TileText {...tile} />
-          </Card>
-        </li>
-      ))}
-      <li className="flex">
-        {hardest ? (
-          <button
-            type="button"
-            onClick={() => onOpen(hardest.id)}
-            className={cn(tileClass, 'flex-1 rounded-xl border border-line-strong bg-surface shadow-sm hover:bg-raised')}
-          >
-            <TileText
-              label="Sai nhiều nhất"
-              value={`Câu ${quiz.questions.indexOf(hardest) + 1}`}
-              note={`${hardest.wrongLearners}/${hardest.answeredLearners} người sai`}
-            />
-          </button>
-        ) : (
-          <Card className={cn(tileClass, 'flex-1')}>
-            <TileText label="Sai nhiều nhất" value="–" note={attempted > 0 ? 'Chưa ai sai câu nào' : 'Chưa ai làm'} />
-          </Card>
-        )}
-      </li>
-    </ul>
-  );
 }
 
 function TakerRow({ taker, to }: { taker: QuizLearner; to: string }) {
@@ -172,32 +130,9 @@ export function ExerciseResultPage() {
   const base = `/manage/courses/${course.id}`;
   const query = useCourseQuiz(course.id, lessonId);
   const quiz = shownData(query);
-  const openQuestion = useOpenQuestion();
-  const { openId, close } = openQuestion;
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const questionsRef = useRef<HTMLHeadingElement>(null);
-  /** The question that was open is not in the quiz any more. */
-  const [isGone, setIsGone] = useState(false);
   const hasQuestions = Boolean(quiz && quiz.learnerCount > 0 && quiz.attemptedLearners > 0);
-  const isInQuiz = Boolean(quiz?.questions.some(({ id }) => id === openId));
-
-  // Loaded again after a change elsewhere: the window went away by itself, and the focus with it.
-  useEffect(() => {
-    if (openId === null || (hasQuestions && isInQuiz)) return;
-    // Or it would open by itself when the question is back.
-    close();
-    setIsGone(Boolean(quiz) && !isInQuiz);
-    (questionsRef.current ?? titleRef.current)?.focus();
-  });
-
-  const open = (id: string, isFromElsewhere?: boolean) => {
-    setIsGone(false);
-    openQuestion.open(id, isFromElsewhere);
-  };
-  // Always there: a screen reader only tells about what changes inside it.
-  const goneNotice = (
-    <div role="status">{isGone && <StatusText tone="warning">Câu vừa xem không còn trong quiz.</StatusText>}</div>
-  );
+  const questions = useClassQuestions(quiz, hasQuestions, titleRef);
   const title =
     quiz?.title ?? course.chapters.flatMap(({ lessons }) => lessons).find(({ id }) => id === lessonId)?.title ?? 'Kết quả bài tập';
 
@@ -207,22 +142,16 @@ export function ExerciseResultPage() {
   } else if (quiz) {
     content = (
       <>
-        {!hasQuestions && goneNotice}
-        <Tiles quiz={quiz} onOpen={(id) => open(id, true)} />
+        {questions.goneNotice}
+        <ResultTiles
+          tiles={tilesOf(quiz)}
+          questions={quiz.questions}
+          hasAttempts={hasQuestions}
+          onOpen={(id) => questions.open(id, true)}
+        />
         <div className="grid items-start gap-8 xl:grid-cols-2">
           <Takers quiz={quiz} courseId={course.id} />
-          {hasQuestions && (
-            <section aria-labelledby="questions-heading" className="min-w-0 space-y-3">
-              <h2 ref={questionsRef} tabIndex={-1} id="questions-heading" className="text-lg font-bold text-ink">
-                Câu nào lớp hay sai
-              </h2>
-              {goneNotice}
-              <p className="text-sm text-ink-soft">
-                Số dưới là phần trăm người làm sai, tính cả bỏ trống. Bấm một câu để xem đề và mọi người đã chọn gì.
-              </p>
-              <QuizQuestionStats quiz={quiz} openQuestion={{ ...openQuestion, open }} />
-            </section>
-          )}
+          {questions.section}
         </div>
       </>
     );

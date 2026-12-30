@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhận nguồn quiz (bài học hoặc bài về nhà); gửi mã lượt làm; hạn nộp cắt ngang; bài không giới hạn giờ có nháp
 // 2026-12-28: đánh dấu "đã nộp" trước mọi lần gửi, bỏ dấu khi gửi lỗi mà còn giờ; mỗi lúc một hộp thoại; bấm đúp "Thoát quiz" chỉ lùi một trang; thu lề chân trang để chữ không xuống dòng ở 360px
 // 2026-12-28: tạo file từ QuizSection: làm từng câu, đánh dấu, bảng số câu thay cho bấm nộp hai lần, hỏi trước khi rời; phần nộp, hết giờ, 409 và hai tab giữ nguyên logic
 
@@ -8,7 +9,7 @@ import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import type { BlockerFunction } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Flag, LayoutGrid, RotateCcw, TriangleAlert } from 'lucide-react';
-import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
+import { ApiError, getUserErrorMessage } from '@/api/client';
 import { AttemptReview } from '@/components/AttemptReview';
 import { Cat } from '@/components/Cat';
 import { QuestionGrid } from '@/components/QuestionGrid';
@@ -18,15 +19,15 @@ import { QuizQuestionField } from '@/components/QuizQuestionField';
 import { QuizTopBar } from '@/components/QuizTopBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Modal } from '@/components/ui/primitives';
-import { submitQuizKey } from '@/lib/lessonQuiz';
-import { useQuizDraft } from '@/lib/quizDraft';
+import { formatDue } from '@/lib/assignments';
+import { earliest, useQuizDraft } from '@/lib/quizDraft';
 import type { QuizDraft } from '@/lib/quizDraft';
 import { groupByPassage, questionRange } from '@/lib/quizPassages';
+import { quizKey, submitErrorText, submitQuizKey } from '@/lib/quizSource';
+import type { QuizSource } from '@/lib/quizSource';
 import { stopSpeaking, useVoice } from '@/lib/speech';
 import { cn } from '@/lib/utils';
-import type { LessonDetail, Quiz, QuizAttemptResult, QuizQuestion } from '@/types/api';
-
-export const quizKey = (lessonId: string) => ['lesson-quiz', lessonId];
+import type { Quiz, QuizAttemptResult, QuizErrorCode, QuizQuestion } from '@/types/api';
 
 /** A reload may have removed the option that was chosen. */
 const usableAnswer = (question: QuizQuestion, answers: Record<string, string>) => {
@@ -37,9 +38,13 @@ const isBlank = (question: QuizQuestion, answers: Record<string, string>) => !us
 const countBlank = (quiz: Quiz, answers: Record<string, string>) =>
   quiz.questions.filter((q) => isBlank(q, answers)).length;
 
+/** The questions have changed. Other conflicts of homework cannot be helped by loading them again. */
+const isQuizChanged = (error: Error | null) =>
+  error instanceof ApiError && error.status === 409 && (error.code ?? 'QuizChanged') === ('QuizChanged' satisfies QuizErrorCode);
+
 /** One attempt, from the questions to the result. Give it a new `key` for the next attempt. */
 export function QuizAttempt({
-  lesson,
+  source,
   draftKey,
   quiz,
   initialDraft,
@@ -49,12 +54,12 @@ export function QuizAttempt({
   onReload,
   onRestart,
   onLeave,
-  onLessonChanged,
+  onChanged,
 }: {
-  lesson: Pick<LessonDetail, 'id' | 'title' | 'courseSlug' | 'nextLessonId'>;
+  source: QuizSource;
   draftKey: string;
   quiz: Quiz;
-  /** Null when there is no time limit. */
+  /** Null for a new attempt without a time limit. */
   initialDraft: QuizDraft | null;
   /** The draft was found in the browser, not made just now. */
   isResumed: boolean;
@@ -65,7 +70,8 @@ export function QuizAttempt({
   /** `ranOutBlank`: the time was over without a single answer, so nothing was submitted. */
   onRestart: (options?: { ranOutBlank: boolean }) => void;
   onLeave: () => void;
-  onLessonChanged: () => void;
+  /** Graded, or the quiz turned out to be gone or closed. */
+  onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -76,6 +82,7 @@ export function QuizAttempt({
   const [isGridOpen, setIsGridOpen] = useState(false);
   const [isExitAsked, setIsExitAsked] = useState(false);
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
+  /** Of the time limit. */
   const [deadline, setDeadline] = useState<number | null>(null);
   const [isExpired, setIsExpired] = useState(false);
   /** After the deadline: the questions must be loaded again before submitting can work. */
@@ -90,7 +97,12 @@ export function QuizAttempt({
   const resultRef = useRef<HTMLParagraphElement>(null);
   const voice = useVoice(quiz.language?.ttsLocale);
 
-  const draft = useQuizDraft(draftKey, initialDraft, isResumed, (claimed) => {
+  const closesAt = source.closing?.at ?? null;
+  const end = earliest(deadline, closesAt);
+  const isEndedByDue = end !== null && end === closesAt;
+  const endText = isEndedByDue ? 'Đã đến hạn nộp' : 'Đã hết giờ';
+
+  const draft = useQuizDraft(draftKey, initialDraft, isResumed, closesAt, (claimed) => {
     setAnswers(claimed.answers);
     setFlagged(claimed.flagged);
     setCurrentId(claimed.current);
@@ -112,22 +124,22 @@ export function QuizAttempt({
   const flaggedCount = questions.filter((q) => flagged.includes(q.id)).length;
 
   const submit = useMutation({
-    mutationKey: submitQuizKey(lesson.id),
+    mutationKey: submitQuizKey(source.id),
     /** Null when the time is over and nothing was answered: such an attempt is not submitted. */
     mutationFn: async ({ reloadFirst, isLate }: { reloadFirst: boolean; isLate: boolean }) => {
       let current = quiz;
       if (isLate && Object.values(answers).every((answer) => !answer.trim())) return null;
       if (reloadFirst) {
         // Here and not with a refetch, which would wait for the network to come back.
-        await queryClient.cancelQueries({ queryKey: quizKey(lesson.id) });
-        current = await apiClient.getLessonQuiz(lesson.id);
-        queryClient.setQueryData<Quiz>(quizKey(lesson.id), (shown) => shown && current);
+        await queryClient.cancelQueries({ queryKey: quizKey(source.id) });
+        current = await source.load();
+        queryClient.setQueryData<Quiz>(quizKey(source.id), (shown) => shown && current);
         setMustReload(false);
       }
       if (isLate && countBlank(current, answers) === current.questions.length) return null;
-      return apiClient.submitQuiz(
-        lesson.id,
-        current.questions.map((q) => ({ questionId: q.id, answer: usableAnswer(q, answers) }))
+      return source.submit(
+        current.questions.map((q) => ({ questionId: q.id, answer: usableAnswer(q, answers) })),
+        draft.getCode()
       );
     },
     // These also run after the learner has left the page.
@@ -135,23 +147,23 @@ export function QuizAttempt({
       draft.finish();
       if (!saved) return;
       setResult(saved);
-      onLessonChanged();
+      onChanged();
     },
     onError: (error) => {
       // With time left the attempt goes on, so it must be submitted at the end. After that, this was the one try.
-      if (deadline !== null) draft.save({ sent: deadline <= Date.now() });
+      draft.save({ sent: end !== null && end <= Date.now() });
       if (!(error instanceof ApiError)) return;
-      if (error.status === 409) setMustReload(true);
-      if (error.status === 404) {
-        draft.finish();
-        onLessonChanged();
+      if (isQuizChanged(error)) setMustReload(true);
+      else if (error.status === 404 || error.status === 409) {
+        if (!source.keepsDraftWhenGone) draft.finish();
+        onChanged();
       }
     },
     onSettled: () => {
       isSending.current = false;
     },
   });
-  const isOutdated = submit.error instanceof ApiError && submit.error.status === 409;
+  const isOutdated = isQuizChanged(submit.error);
 
   useEffect(() => {
     if (result) resultRef.current?.focus();
@@ -160,7 +172,7 @@ export function QuizAttempt({
   const hasEnded = draft.holder === 'ended' && !result;
   useEffect(() => {
     // For the best score.
-    if (hasEnded) onLessonChanged();
+    if (hasEnded) onChanged();
   }, [hasEnded]);
 
   const isAnswering = draft.holder === 'here' && !result;
@@ -192,7 +204,7 @@ export function QuizAttempt({
   // Leaving. Only Back and "Thoát" ask: what the app does by itself (login after a 401, the next lesson) must go through.
   const isTimed = deadline !== null;
   const isLostOnExit =
-    isAnswering && (isTimed ? !draft.isKept() : questions.some((q) => !isBlank(q, answers)));
+    isAnswering && !draft.isKept() && (isTimed || questions.some((q) => !isBlank(q, answers)));
   const mustAsk = isLostOnExit || (isAnswering && isTimed && !isExpired && !submit.isPending);
   const blocker = useBlocker(
     useCallback<BlockerFunction>(({ historyAction }) => mustAsk && !mayLeave.current && historyAction === 'POP', [mustAsk])
@@ -243,6 +255,13 @@ export function QuizAttempt({
     if (!draft.wasSent()) send(isOutdated || isReloading || Boolean(reloadError), true);
   };
 
+  // Homework: the learner has got more time, or may be late now.
+  useEffect(() => {
+    if (!isExpired || (end !== null && end <= Date.now())) return;
+    setIsExpired(false);
+    if (!submit.isPending) draft.save({ sent: false });
+  }, [closesAt]);
+
   const canSubmit = !submit.isPending && !isExpired && !isReloading && !reloadError && !isOutdated;
 
   const reload = () => {
@@ -270,18 +289,22 @@ export function QuizAttempt({
   };
 
   if (result) {
-    const goToNext = () =>
-      navigate(lesson.nextLessonId ? `/lessons/${lesson.nextLessonId}` : `/courses/${lesson.courseSlug}`, { replace: true });
+    const { next } = source;
+    const own = Object.fromEntries(questions.map((q) => [q.id, usableAnswer(q, answers)]));
+    const graded = Object.fromEntries(result.results.map((r) => [r.questionId, r.givenAnswer ?? own[r.questionId] ?? '']));
+    // Without the questions there is no telling.
+    const isMaybeEdited = result.results.length === 0 || questions.some(({ id }) => (graded[id] ?? '').trim() !== own[id].trim());
     return (
       <div className="min-h-[calc(100dvh-var(--notice-height))] pb-[env(safe-area-inset-bottom)]">
-        <QuizTopBar title={lesson.title} />
+        <QuizTopBar title={source.title} />
         <main>
           <AttemptReview
             questions={questions}
             passages={quiz.passages ?? []}
-            answers={Object.fromEntries(questions.map((q) => [q.id, usableAnswer(q, answers)]))}
+            answers={result.isRepeat ? graded : own}
             results={result.results}
             language={quiz.language}
+            answersOpenAt={result.answersOpenAt}
           >
             <p
               ref={resultRef}
@@ -299,21 +322,29 @@ export function QuizAttempt({
               ) : (
                 <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
               )}
-              {submit.variables?.isLate && 'Đã hết giờ. '}
+              {submit.variables?.isLate && `${endText}. `}
               {result.passed ? 'Bạn đã đạt quiz!' : `Chưa đạt, cần ${result.passPercent}%.`} Đúng {result.correctCount}/
               {result.totalCount} câu ({result.scorePercent}%).
             </p>
+            {result.isRepeat && result.submittedAt && (
+              <StatusText tone="warning">
+                Bài này đã được nộp lúc {formatDue(result.submittedAt)}
+                {isMaybeEdited && ', phần sửa sau đó không được tính'}.
+              </StatusText>
+            )}
             <div className="flex flex-wrap gap-2">
-              {result.passed && (
-                <Button size="lg" onClick={goToNext}>
-                  {lesson.nextLessonId ? 'Bài tiếp theo' : 'Về khóa học'} <ChevronRight aria-hidden="true" className="h-4 w-4" />
+              {result.passed && next && (
+                <Button size="lg" onClick={() => navigate(next.to, { replace: true })}>
+                  {next.label} <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </Button>
               )}
-              <Button size="lg" variant={result.passed ? 'outline' : 'primary'} onClick={() => onRestart()}>
-                <RotateCcw aria-hidden="true" className="h-4 w-4" /> Làm lại
-              </Button>
-              <Button size="lg" variant="outline" onClick={onLeave}>
-                Về bài học
+              {source.canRestart && (
+                <Button size="lg" variant={result.passed || !next ? 'outline' : 'primary'} onClick={() => onRestart()}>
+                  <RotateCcw aria-hidden="true" className="h-4 w-4" /> Làm lại
+                </Button>
+              )}
+              <Button size="lg" variant={next ? 'outline' : 'primary'} onClick={onLeave}>
+                {source.backLabel}
               </Button>
             </div>
           </AttemptReview>
@@ -327,14 +358,20 @@ export function QuizAttempt({
   if (draft.holder !== 'here') {
     return (
       <>
-        <QuizTopBar title={lesson.title} onExit={onLeave} />
+        <QuizTopBar title={source.title} onExit={onLeave} />
         <main className="mx-auto max-w-xl space-y-3 px-4 py-10">
           <StatusText tone="warning" role="status">
-            {hasEnded ? 'Bài này đã được nộp hoặc đã hết giờ ở tab khác.' : 'Bài này đang được làm ở tab khác.'}
+            {hasEnded
+              ? initialDraft?.deadline
+                ? 'Bài này đã được nộp hoặc đã hết giờ ở tab khác.'
+                : 'Bài này đã được nộp hoặc bắt đầu lại ở tab khác.'
+              : 'Bài này đang được làm ở tab khác.'}
           </StatusText>
-          <Button size="lg" variant="outline" onClick={() => (hasEnded ? onRestart() : draft.claim())}>
-            {hasEnded ? 'Làm lại' : 'Làm tiếp ở đây'}
-          </Button>
+          {(!hasEnded || source.canRestart) && (
+            <Button size="lg" variant="outline" onClick={() => (hasEnded ? onRestart() : draft.claim())}>
+              {hasEnded ? 'Làm lại' : 'Làm tiếp ở đây'}
+            </Button>
+          )}
         </main>
       </>
     );
@@ -345,21 +382,29 @@ export function QuizAttempt({
 
   return (
     <div className="flex h-[calc(100dvh-var(--notice-height))] flex-col">
-      <QuizTopBar title={lesson.title} onExit={() => (mustAsk ? setIsExitAsked(true) : onLeave())}>
-        {deadline !== null && !isExpired && <QuizClock deadline={deadline} isResumed={isResumed} onExpire={expire} />}
+      <QuizTopBar title={source.title} onExit={() => (mustAsk ? setIsExitAsked(true) : onLeave())}>
+        {end !== null && !isExpired && (
+          <QuizClock
+            deadline={end}
+            isResumed={isResumed}
+            farText={isEndedByDue ? source.closing?.text : undefined}
+            onExpire={expire}
+          />
+        )}
       </QuizTopBar>
 
       {/* About the whole attempt, so it stays in sight at every question. */}
       <div className="max-h-[40%] shrink-0 space-y-2 overflow-y-auto border-b border-line bg-raised px-4 py-3 empty:hidden sm:px-6">
         {isExpired ? (
           <StatusText tone="warning" role="status">
+            {endText}.{' '}
             {submit.isPending
-              ? 'Đã hết giờ. Đang nộp bài...'
+              ? 'Đang nộp bài...'
               : isOutdated
-                ? 'Đã hết giờ. Đề vừa được sửa. Câu mới sẽ tính là bỏ trống.'
+                ? 'Đề vừa được sửa. Câu mới sẽ tính là bỏ trống.'
                 : submit.error
-                  ? 'Đã hết giờ. Bài chưa được nộp, câu trả lời của bạn vẫn được giữ.'
-                  : 'Đã hết giờ. Lần nộp trước chưa có kết quả, hãy bấm nút dưới đây để nộp lại.'}
+                  ? 'Bài chưa được nộp, câu trả lời của bạn vẫn được giữ.'
+                  : 'Lần nộp trước chưa có kết quả, hãy bấm nút dưới đây để nộp lại.'}
           </StatusText>
         ) : (
           submit.isPending && (
@@ -370,7 +415,7 @@ export function QuizAttempt({
         )}
         {submit.error && !(isExpired && isOutdated) && (
           <StatusText tone="danger" role="alert">
-            {getUserErrorMessage(submit.error, 'Không nộp được bài. Vui lòng thử lại.')}
+            {submitErrorText(submit.error, 'Không nộp được bài. Vui lòng thử lại.')}
           </StatusText>
         )}
         {reloadError && !isReloading && !isExpired && (
@@ -500,9 +545,7 @@ export function QuizAttempt({
               ? 'Đồng hồ vẫn chạy, bài làm được giữ trên máy này.'
               : submit.isPending
                 ? 'Bài đang được nộp. Nếu bạn rời đi mà nộp bị lỗi thì câu trả lời sẽ mất.'
-                : isTimed
-                  ? 'Trình duyệt này không lưu được bài làm. Rời đi thì câu trả lời sẽ mất.'
-                  : 'Câu trả lời của bạn sẽ mất.'}
+                : 'Trình duyệt này không lưu được bài làm. Rời đi thì câu trả lời sẽ mất.'}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button size="lg" variant="outline" onClick={stay}>

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: bài nộp có mã lượt làm
 // 2026-12-29: xóa câu đã có nội dung thì đồng ý ở hộp hỏi
 // 2026-12-29: kết quả là lưới số câu, mở từng câu; trình soạn quiz là một trang, mỗi lần mở một câu
 // 2026-12-29: mở cửa sổ quiz từ tab Quiz của bài
@@ -184,6 +185,7 @@ describe('Lesson quiz', () => {
     const status = await screen.findByText(/Bạn đã đạt quiz! Đúng 2\/2 câu \(100%\)/);
     expect(status).toHaveFocus();
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      clientId: expect.any(String),
       answers: [
         { questionId: 'q-1', answer: '你好' },
         { questionId: 'q-2', answer: 'nǐ' },

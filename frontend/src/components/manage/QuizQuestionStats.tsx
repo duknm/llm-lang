@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhận câu hỏi của bài học hoặc bài về nhà
 // 2026-12-29: câu không có dòng nào thì không vẽ danh sách rỗng
 // 2026-12-29: tạo file, câu nào lớp hay sai: lưới số câu kèm phần trăm sai, và cửa sổ một câu với số người chọn từng lựa chọn
 
@@ -120,9 +121,12 @@ function StatsBody({ question, language }: { question: QuestionStats; language: 
   );
 }
 
+/** What is needed of a quiz, in a chapter or as homework. */
+export type ClassQuiz = Pick<CourseQuiz, 'language' | 'questions' | 'passages'>;
+
 /** Every question of a quiz with how many got it wrong. Each opens in a window. */
 export function QuizQuestionStats({ quiz, openQuestion }: {
-  quiz: CourseQuiz;
+  quiz: ClassQuiz;
   openQuestion: ReturnType<typeof useOpenQuestion>;
 }) {
   const { language } = quiz;

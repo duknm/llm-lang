@@ -1,19 +1,38 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm lessonQuizSource
 // 2026-12-28: bấm đúp nút thoát chỉ lùi một trang
 // 2026-12-28: tạo file, phần dùng chung của trang bài học và trang làm quiz
 
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { apiClient } from '@/api/client';
+import type { QuizSource } from '@/lib/quizSource';
+import type { LessonDetail } from '@/types/api';
 
-/** Of every submission, so that the lesson can follow the one that is still on its way. */
-export const submitQuizKey = (lessonId: string) => ['submit-quiz', lessonId];
+export const lessonQuizSource = (lesson: Pick<LessonDetail, 'id' | 'title' | 'courseSlug' | 'nextLessonId'>): QuizSource => ({
+  id: lesson.id,
+  title: lesson.title,
+  heading: 'Quiz cuối bài',
+  load: () => apiClient.getLessonQuiz(lesson.id),
+  submit: (answers, clientId) => apiClient.submitQuiz(lesson.id, answers, clientId),
+  closing: null,
+  keepsDraftWhenGone: false,
+  canRestart: true,
+  backLabel: 'Về bài học',
+  next: lesson.nextLessonId
+    ? { label: 'Bài tiếp theo', to: `/lessons/${lesson.nextLessonId}` }
+    : { label: 'Về khóa học', to: `/courses/${lesson.courseSlug}` },
+});
 
-/** Leads from a lesson to its quiz. Leaving the quiz then goes back to the same place in the lesson. */
-export const quizLink = (lessonId: string) => ({ to: `/lessons/${lessonId}/quiz`, state: { fromLesson: true } });
+/** State of a link to a quiz: leaving the quiz then goes back to the same place in the page before it. */
+export const FROM_QUIZ_LINK = { isFromLink: true };
 
-/** Back to the lesson, also when the quiz was opened by its address. */
-export function useLeaveQuiz(lessonId: string) {
+/** Leads from a lesson to its quiz. */
+export const quizLink = (lessonId: string) => ({ to: `/lessons/${lessonId}/quiz`, state: FROM_QUIZ_LINK });
+
+/** Back to `page`, which leads to the quiz, also when the quiz was opened by its address. */
+export function useLeaveQuiz(page: string) {
   const navigate = useNavigate();
   const location = useLocation();
   const isGoingBack = useRef(false);
@@ -21,7 +40,7 @@ export function useLeaveQuiz(lessonId: string) {
     isGoingBack.current = false;
   }, [location]);
   return () => {
-    if (!location.state?.fromLesson) return navigate(`/lessons/${lessonId}`, { replace: true });
+    if (!location.state?.isFromLink) return navigate(page, { replace: true });
     // Going back takes a moment: a second click must not go back twice.
     if (isGoingBack.current) return;
     isGoingBack.current = true;

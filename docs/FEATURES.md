@@ -24,6 +24,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 18. [Mất kết nối và máy chủ ngủ](#18-mất-kết-nối-và-máy-chủ-ngủ)
 19. [Khởi động API và database](#19-khởi-động-api-và-database)
 20. [Tài khoản và mật khẩu](#20-tài-khoản-và-mật-khẩu)
+21. [Bài về nhà có hạn nộp](#21-bài-về-nhà-có-hạn-nộp)
 
 ## 1. Khóa học, bài học và tiến độ
 
@@ -61,7 +62,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - API người học: `GET /api/lessons/{id}/quiz` (không có đáp án), `POST /api/lessons/{id}/quiz/attempts`. API quản lý: `GET / PUT / DELETE /api/manage/lessons/{id}/quiz`.
 - Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
 - Cách so đáp án của hai loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
-- Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409, người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
+- Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409 (`code: QuizChanged`), người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
+- **Nộp lại không ra hai lần làm:** mỗi lượt làm có một mã (`clientId`, trình duyệt sinh lúc bắt đầu, nằm trong bản nháp). Máy chủ gặp mã đã có của **chính người đó** thì trả lại kết quả lần đầu, kèm `isRepeat`. Giao diện cũ không gửi mã thì vẫn nộp được như trước.
 - Trình soạn gửi lại `version` đã tải (`null` khi tạo mới). Quiz đã được sửa, tạo hoặc xóa ở nơi khác thì `PUT` trả 409, bản đang soạn vẫn còn trên màn hình. Hai thao tác lưu/xóa khóa chéo nhau (deadlock) thì backend tự lưu lại một lần rồi mới trả 409. Bài học bị xóa đúng lúc đang lưu hoặc xóa quiz thì trả 404 (`SaveLessonPartAsync`).
 - `QuizQuestion.WordText` là từ mà câu hỏi kiểm tra; `QuizAttemptAnswer.WordText` là bản chụp lúc nộp, để trang gia sư biết người học sai từ nào.
 - **Nhập từ Word, Excel** (10W): nút "Nhập từ Word, Excel" ở mục "Thông tin chung" của trang soạn quiz, file `.docx` hoặc `.xlsx` tối đa 10 MB. Cách trình bày file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md#soạn-quiz-bằng-word-hoặc-excel).
@@ -72,7 +74,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Xóa quiz thì xóa luôn các lần làm; tiến độ đã có thì giữ. Author và Admin cũng làm được quiz và lần làm được lưu, nhưng trang gia sư chỉ tính người đã ghi danh, trừ chủ khóa.
 
 **Nợ**
-- **Nộp có thể ra hai lần làm:** API không nhận ra lần gửi lặp. Gặp khi bấm lại sau khi mất phản hồi, hoặc nộp quiz tính giờ rồi tải lại trang khi còn giờ (server vẫn nhận bài đầu, rồi bài làm tiếp được tự nộp). Hướng sửa: mỗi lượt làm có một mã, server nhận mã đã có thì trả lại kết quả cũ. Dự kiến làm ở 10B.
+- Mất phản hồi lúc nộp, sửa câu trả lời rồi nộp lại: máy chủ đã lưu lần đầu thì phần sửa sau đó không được tính. Trang kết quả ghi rõ điều này.
 - Author xóa câu đúng lúc người học nộp bài có thể gây deadlock và trả 500. Người học nộp lại được.
 - Quiz bị xóa rồi tạo lại đếm `version` lại từ 1. Tab còn mở bản cũ có thể trùng số: có câu cũ thì nhận 400, chỉ toàn câu mới thì lưu đè được.
 - Bị 409 khi lưu quiz (hoặc lưu từ của bài) thì bản đang soạn còn trên màn hình, nhưng Author phải tự chép ra, mở lại rồi nhập lại; chưa có gộp. Nháp quiz cũ hơn máy chủ thì chỉ mở ra xem, không lưu được.
@@ -99,13 +101,13 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 5. Trang làm quiz
 
-- Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`, `QuizAttempt`), không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
+- Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`), bài về nhà ở `/assignments/:id/quiz`. Hai trang dùng chung `QuizRunner` và `QuizAttempt`; khác nhau ở đâu thì nằm trong `QuizSource` (`lib/quizSource.ts`). Không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
 - Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn. Câu bỏ trống ghi "(bỏ trống)" phía trên các lựa chọn.
 - Cuối bài học chỉ có khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
-- Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
+- **Bài không giới hạn giờ cũng có bản nháp**, ghi từ câu trả lời đầu tiên: F5, đóng tab, thoát ra đều làm tiếp được. Khung cuối bài học ghi "Đang làm dở, đã trả lời x/y câu", có nút "Làm tiếp" và "Làm lại từ đầu" (hỏi trước). Loại này **không bao giờ tự nộp** (trừ khi hạn của bài về nhà cắt ngang). Nộp xong thì "Làm lại" luôn là đề trống. Nháp quá 30 ngày không đụng tới thì tự dọn.
+- Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất (trình duyệt không ghi được nháp) hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
 
 **Nợ**
-- Bài **không giới hạn giờ** không có bản nháp: rời trang lúc đang gửi mà nộp lỗi thì mất câu trả lời (hộp hỏi có báo trước).
 - Chưa thử trên điện thoại thật: bàn phím ảo có che ô trả lời không, vùng an toàn của iPhone.
 
 ## 6. Thi tính giờ
@@ -113,7 +115,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - `Quiz.TimeLimitMinutes` từ 1 đến 300, để trống là không giới hạn. **Đồng hồ do trình duyệt giữ**: backend không kiểm tra giờ và không từ chối bài nộp trễ.
 - Người học bấm "Bắt đầu làm bài", mốc kết thúc tính từ lúc câu hỏi tải xong. Bài đang làm lưu trong `localStorage` theo người dùng và bài học (`lib/quizDraft.ts`), nên F5 hay đóng tab vẫn làm tiếp với mốc cũ.
 - Hết giờ thì khóa câu trả lời và tự nộp đúng một lần; lỗi thì giữ câu trả lời, có nút "Nộp lại". **Chưa trả lời câu nào thì không nộp**: xóa bản nháp, báo, cho làm lại. Đề vừa bị sửa (409) thì có nút "Tải lại đề và nộp".
-- Hai tab cùng một đề: tab mở sau giữ bài, tab trước khóa lại và có nút "Làm tiếp ở đây".
+- Hai tab cùng một đề: tab mở sau giữ bài, tab trước khóa lại và có nút "Làm tiếp ở đây". Bài không giới hạn giờ thì tab nào trả lời trước giữ bài.
 - Khi nào đánh dấu và bỏ dấu "đã nộp" (`sent`): `CONTEXT.md`. Đọc trước khi sửa phần này.
 
 **Nợ**
@@ -121,7 +123,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Tab nền bị trình duyệt làm chậm hoặc cho ngủ thì đồng hồ chạy trễ (tự nộp trễ tới khoảng một phút, hoặc tới khi quay lại). Đang mở bài học đó ở tab khác thì tab ấy nộp thay sau 5 giây. Vẫn chỉ nộp một lần.
 - Mở lại **bài học** sau khi đóng tab hoặc F5 thì bài đã hết giờ phải đợi 5 giây mới tự nộp: trang không phân biệt được tab đã đóng với tab đang mở.
 - Bản nháp không mất khi đăng xuất, để làm tiếp được. Giao diện không hiện nháp của người khác, nhưng ai mở công cụ lập trình trên máy đó vẫn đọc được.
-- `localStorage` đầy giữa bài thi thì các câu trả lời sau đó không vào bản nháp, nên F5 sẽ mất chúng và bài có thể tự nộp thêm một lần. Rất hiếm vì web chỉ lưu vài KB.
+- `localStorage` đầy giữa bài thi thì các câu trả lời sau đó không vào bản nháp, nên F5 sẽ mất chúng và bài có thể tự nộp thêm một lần. Rất hiếm vì web chỉ lưu vài KB. Mã lượt làm nằm trong nháp, nên lần tự nộp thêm này vẫn mang mã cũ nếu nháp còn đọc được.
 
 ## 7. Từ của bài
 
@@ -219,6 +221,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - API, đều dưới `/api/manage/courses/{id}`: `/learners` (trả `{ total, learners }`), `/weak-words`, `/learners/{userId}`, `/learners/{userId}/attempts/{attemptId}`, `/quizzes` (mọi quiz của khóa và tỉ lệ đúng theo chương), `/quizzes/{lessonId}` (một quiz: ai đã làm, ai chưa, từng câu). Phần đọc nằm trong `CourseProgressService`. Author khác nhận 403, kể cả với khóa Nháp (giống các API `/api/manage` khác); người ngoài lớp, lần làm của khóa hay người khác nhận 404.
 - Giới hạn: 500 người học, 50 mục của lớp, 100 mục của một người, 20 lần làm gần đây. `total` luôn là số thật. Lần gần nhất của mỗi bài luôn mở được, dù nằm ngoài 20 lần.
 - Số truy vấn mỗi API cố định, không tăng theo số người hay số bài: 8 / 4 / 13 / 6 / 5 / 9 (chưa tính lần kiểm tra vai trò chung của mọi API). Thêm tính năng thì giữ như vậy.
+- Mọi số ở mục này chỉ tính quiz trong chương. Ngoại lệ duy nhất: **"Lần học gần nhất" tính cả bài về nhà**, nếu không thì người tuần nào cũng nộp bài về nhà vẫn hiện "nghỉ hơn 7 ngày".
 - Đáp án khi xem lại một lần làm lấy từ câu hỏi hiện tại: câu không đổi thì hiện "Đáp án đúng"; có lưu lại sau lần làm nhưng đề còn giống bản chụp, hoặc chấm lại bằng đáp án hiện tại ra kết quả khác lúc nộp, thì hiện "Đáp án hiện tại" kèm cảnh báo; đề khác bản chụp hoặc câu đã xóa thì API không trả đáp án.
 - **Bảng người học:** tiến độ, lần học gần nhất, số mục còn yếu; dòng tóm tắt đếm người học trong 7 ngày qua, nghỉ hơn 7 ngày và chưa học. Tất cả tính từ dữ liệu đã tải; danh sách bị cắt ở 500 thì ghi rõ "trong phần đang hiện". Link mang theo `?sort=` để "Người trước / Người sau" đi đúng thứ tự của bảng. Từ `lg`, trang một người có danh sách lớp bên trái, có ô tìm.
 - **Xem một lần làm** cũng ở trang của người đó: `?attempt=<id>` là đúng lần ấy; `?lesson=<id>` là lần gần nhất của bài (lấy `latestAttemptId` trong `lessons`, không lấy từ `recentAttempts` vì danh sách đó bị cắt ở 20). "Người sau" ở đây sang cùng bài của người kế tiếp; người đó chưa làm, hoặc bài không có quiz, thì ghi rõ và vẫn đi tiếp được.
@@ -228,12 +231,12 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Câu đã đổi đề không có `passageId`, nên trong quiz có bài đọc thì lưới số câu xếp riêng vào nhóm "Câu đã sửa đề sau lần làm".
 
 - **Tab Bài tập** tính trên **cả lớp** (người đã ghi danh, trừ chủ khóa) theo **lần làm gần nhất** của mỗi người, ở máy chủ; chỉ hai danh sách tên bị cắt ở 500. Phần trăm luôn làm tròn xuống. Điểm trung bình tính từ số câu đúng của từng người rồi làm tròn một lần, không lấy trung bình của các số đã làm tròn.
-  - `ExerciseRow` là một dòng bài, chỉ nhận chữ và đường dẫn: 10E (bài về nhà có hạn nộp) thêm nhóm "Bài về nhà" vào chính trang này, phía trên các chương.
-  - Danh sách lọc bằng `?q=&state=taken|untaken`; đang lọc thì có nút "Xóa bộ lọc", bấm lại tab Bài tập cũng về danh sách đủ. Trang một bài sắp học viên bằng `?sort=high|recent|name` (không có là điểm thấp trước).
+  - `ExerciseRow` là một dòng bài, chỉ nhận chữ và đường dẫn. Nhóm "Bài về nhà" nằm phía trên các chương, xem [mục 21](#21-bài-về-nhà-có-hạn-nộp). Bốn ô số và phần "Câu nào lớp hay sai" dùng chung (`ClassResults`).
+  - Danh sách lọc bằng `?q=&state=homework|waiting|lessons|taken|untaken`; đang lọc thì có nút "Xóa bộ lọc", bấm lại tab Bài tập cũng về danh sách đủ. Trang một bài sắp học viên bằng `?sort=high|recent|name` (không có là điểm thấp trước).
   - **Thống kê từng câu** chỉ đếm câu trả lời cho đúng đề hiện tại: câu đổi đề thì đếm lại từ đầu. Đúng / sai lấy theo lúc nộp. Bỏ trống tính là sai. Câu tự gõ gom theo cách so của lúc chấm (`QuizGrading.NormalizeTyped`), hiện nhiều nhất 5 câu trả lời sai. Câu lưu lại sau khi có người làm thì có cảnh báo và ghi "Đáp án hiện tại".
   - Câu đang mở mà bị xóa ở nơi khác (dữ liệu tự tải lại): cửa sổ đóng hẳn, focus về tiêu đề "Câu nào lớp hay sai" (không còn phần đó thì về tên bài), có lời báo. Xử lý ở `ExerciseResultPage`, vì cả phần thống kê cũng có thể mất theo.
   - "Sai nhiều nhất" là câu có nhiều người sai nhất; bằng nhau thì câu có ít người trả lời hơn.
-  - **Mở bài làm từ đây** dùng lại trang của người học: `?lesson=<id>&from=exercises&sort=`. Có `from=exercises` thì tab Bài tập sáng, nút quay lại về đúng bài, "Người trước / Người sau" đi theo danh sách người đã làm bài ấy. Đọc và viết địa chỉ này chỉ ở `lib/exercises.ts` (`takerLink`, `readTakerLink`).
+  - **Mở bài làm từ đây** dùng lại trang của người học: `?lesson=<id>&from=exercises&sort=`. Có `from=exercises` thì tab Bài tập sáng, nút quay lại về đúng bài, "Người trước / Người sau" đi theo danh sách người đã làm bài ấy. Đọc và viết địa chỉ này chỉ ở `lib/exercises.ts` (`takerLink`, `readTakerLink`). Bài về nhà có cặp riêng ở cùng file: `?attempt=<id>&from=homework&assignment=<id>`.
   - Cửa sổ một câu và cách gom câu theo bài đọc nằm ở `QuestionWindow.tsx`, dùng chung với xem bài làm.
 
 **Nợ**
@@ -257,7 +260,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 | `/manage/courses/{id}` | Tab **Nội dung**: mục lục bên trái, chương hoặc bài đang chọn bên phải |
 | `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/exercises`, `.../exercises/lessons/{lessonId}` | Tab **Bài tập**: kết quả của lớp theo từng bài, xem [mục 14](#14-trang-gia-sư) |
-| `/manage/courses/{id}/lessons/{lessonId}/quiz` | **Trang soạn quiz**, không có đầu trang của khóa |
+| `/manage/courses/{id}/exercises/new`, `.../exercises/homework/{id}`, `.../edit` | Giao bài, theo dõi, sửa bài về nhà, xem [mục 21](#21-bài-về-nhà-có-hạn-nộp) |
+| `/manage/courses/{id}/lessons/{lessonId}/quiz`, `.../homework/{id}/quiz` | **Trang soạn quiz** của bài học, của bài về nhà; không có đầu trang của khóa |
 | `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
 
 - **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, kết quả bài tập, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
@@ -275,7 +279,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Bài chưa có quiz thì trang hỏi lại máy chủ xem bài còn trong khóa không rồi mới cho soạn, vì API trả 404 giống nhau cho "chưa có quiz" và "bài không còn". Đã mở để soạn thì không gỡ ra nữa, dù khóa tải lại bị lỗi, 403 hay 404.
   - Lưu, Hủy hoặc "Để sau" thì về tab Quiz của bài, con trỏ bàn phím ở nút "Sửa quiz" (`FROM_QUIZ`).
 - **Rời màn đang soạn dở thì được hỏi** (`useLeaveGuard`, `useLogout`): đổi mục, đổi tab, menu, Back, Forward, đăng xuất, tải lại trang. Câu hỏi nói đúng điều sẽ xảy ra: bài giảng và quiz còn nháp trên máy (trừ khi trình duyệt không ghi được); từ vựng, Cài đặt và file Word / Excel đang chờ thì mất. Hết phiên hoặc đăng xuất ở tab khác thì không hỏi.
-- **Nháp trên máy** (`lib/authorDraft.ts`) của bài giảng và quiz: khóa `llm_author_draft_<userId>_lesson_<lessonId>`, bài mới là `new-<chapterId>`; quiz là `llm_author_draft_<userId>_quiz_<lessonId>`. Chỉ ghi khi đã sửa thật, theo người mở màn soạn. Mở lại thì mời "Soạn tiếp" / "Bỏ", báo thêm nếu bài trên máy chủ đã khác bản mà nháp bắt đầu từ đó; soạn tiếp thì nháp vẫn giữ bản gốc ấy, nên lần mở sau còn báo. Riêng nháp quiz giữ `version` nó bắt đầu từ đó: quiz trên máy chủ đã khác thì nháp chỉ mở ra xem được, nút Lưu và nút Xóa quiz bị khóa. Xóa khi lưu xong, xóa quiz, sửa về y như cũ, bấm "Bỏ", hoặc bấm "Hủy" rồi đồng ý: chỉ xóa bản do tab này ghi hoặc đúng bản đã nhận lại (cùng `owner` và `savedAt`), bản tab khác ghi sau đó thì còn; quá 30 ngày thì tự dọn. Nháp còn lại sau khi đăng xuất.
+- **Nháp trên máy** (`lib/authorDraft.ts`) của bài giảng và quiz: khóa `llm_author_draft_<userId>_lesson_<lessonId>`, bài mới là `new-<chapterId>`; quiz là `llm_author_draft_<userId>_quiz_<lessonId>`, đề của bài về nhà cũng vậy với id của bài. Chỉ ghi khi đã sửa thật, theo người mở màn soạn. Mở lại thì mời "Soạn tiếp" / "Bỏ", báo thêm nếu bài trên máy chủ đã khác bản mà nháp bắt đầu từ đó; soạn tiếp thì nháp vẫn giữ bản gốc ấy, nên lần mở sau còn báo. Riêng nháp quiz giữ `version` nó bắt đầu từ đó: quiz trên máy chủ đã khác thì nháp chỉ mở ra xem được, nút Lưu và nút Xóa quiz bị khóa. Xóa khi lưu xong, xóa quiz, sửa về y như cũ, bấm "Bỏ", hoặc bấm "Hủy" rồi đồng ý: chỉ xóa bản do tab này ghi hoặc đúng bản đã nhận lại (cùng `owner` và `savedAt`), bản tab khác ghi sau đó thì còn; quá 30 ngày thì tự dọn. Nháp còn lại sau khi đăng xuất.
 - Đang lưu thì form hoặc cửa sổ bị khóa: không sửa, không đóng được. Lỗi thì mở khóa và giữ chữ đang soạn.
 - Đường dẫn (slug) của khóa học gõ tự do, tự dọn khi rời ô và khi lưu. Không sửa thì giữ nguyên slug cũ.
 
@@ -365,3 +369,44 @@ LLMoon không gửi được email nên không có "quên mật khẩu": ai quê
 - Mất phản hồi khi đổi mật khẩu thì không biết đã đổi chưa; giao diện chỉ dặn thử mật khẩu mới rồi mật khẩu cũ.
 - Không có nhật ký ai đã đặt lại hay xóa tài khoản nào. Chưa khóa được tài khoản, chưa đổi được tên và email (phần còn lại của 10D).
 - Trên điện thoại, nút × ở góc hộp thoại cao 28px (`Modal` dùng chung); các nút khác từ 44px.
+
+## 21. Bài về nhà có hạn nộp
+
+Người dạy giao một đề cho cả lớp hoặc vài người, có hạn nộp. Bài về nhà thuộc **khóa học**, không thuộc chương hay bài học nào, và **không tính vào tiến độ khóa**.
+
+**Quy tắc** (`AssignmentTerms`, chỉ máy chủ xét; giao diện dùng `refusalCode`, `closesInSeconds`, `answersOpenAt` chứ không tự tính lại):
+- Đề là **bản chép** của một quiz trong chương, hoặc đề soạn riêng. Sửa quiz trong chương sau đó thì đề đã giao không đổi.
+- Trễ tối đa 2 phút sau hạn vẫn tính là đúng hạn (mạng chậm). Sau đó: bài cho nộp trễ thì người **chưa nộp lần nào** được nộp đúng một lần, ghi "Nộp trễ"; bài không cho thì đóng.
+- Số lần làm: đếm số lần **nộp**, không giới hạn hoặc 1 đến 20 (form cho chọn 1, 2, 3, không giới hạn). Điểm tính theo lần gần nhất.
+- Đáp án mở ngay sau khi nộp, hoặc 2 phút sau hạn **của chính người đó**. Trước lúc đó API không trả đúng / sai từng câu.
+- Hạn xa nhất 366 ngày. Mỗi người có thể có hạn riêng (gia hạn, kể cả sớm hơn hạn chung).
+- Giao cho cả lớp: gồm cả người vào lớp trước hạn. Vào sau hạn thì không phải làm, trừ khi được gia hạn riêng.
+- Khóa về Nháp hoặc người học bị xóa khỏi lớp thì bài ẩn đi, dữ liệu còn.
+
+**Người học:**
+- Trang chủ có khung "Bài cần nộp" **chỉ khi còn bài nộp được**. Quá hạn mà vẫn nộp trễ được thì ở lại khung này, ghi "Quá hạn, vẫn nộp được". Đã đóng thì chỉ còn ở trang Bài tập của khóa, nhóm "Hết hạn, chưa nộp".
+- `/courses/:slug/assignments` (mọi bài của khóa), `/assignments/:id` (trước khi làm), `.../quiz` (làm bài), `.../result` (lần gần nhất).
+- **Hạn cắt ngang bài đang làm** khi bài không nhận nộp trễ, hoặc người đó đã nộp rồi: đồng hồ đếm tới hạn, đến giờ thì tự nộp. Bài tính giờ lấy mốc nào tới trước. Còn cho nộp trễ thì không cắt.
+- Trang đang mở tải lại đúng hai lần: lúc đến hạn và 2 phút sau. Không hỏi máy chủ đều đặn.
+- Bài bị thu hồi, đóng hoặc hết lượt lúc đang làm: **giữ câu trả lời** trên máy, nói rõ lý do. Được gia hạn thì làm tiếp.
+- Nháp có khóa riêng `hw_<id>`, không lẫn với quiz của bài học.
+
+**Người dạy** (tab Bài tập):
+- Nhóm "Bài về nhà": bài còn hạn theo thứ tự hạn, rồi bài nháp, rồi bài đã qua hạn. Nút "Giao bài", và "Giao bài này" ở từng quiz.
+- Form: mặc định cả lớp, 21:00 sau 3 ngày, 1 lần, cho nộp trễ, đáp án ngay sau khi nộp. Có khung "Học viên sẽ thấy". Chọn "Soạn đề riêng" thì lưu nháp rồi mở trang soạn; nháp có đề mới giao được.
+- Form cảnh báo, không chặn: cho làm lại sau khi đã xem đáp án; đáp án "Sau hạn nộp" mà đề lấy từ quiz trong chương; dời hạn khi hạn cũ đã qua.
+- Trang theo dõi: ai nộp, ai trễ, ai quá hạn; gia hạn từng người, bỏ hạn riêng; mở bài làm rồi đi "Người trước / Người sau" trong bài đó; câu lớp hay sai; người vào lớp sau hạn. Quá hạn tính sau 2 phút châm chước.
+- "Thu hồi" xóa luôn đề và bài đã nộp, câu hỏi nói rõ số người đã nộp (`learnersWithAttempts`, gồm cả người đã rời lớp).
+- Giờ hiện theo thiết bị. Sửa bài mà không đụng ô hạn thì gửi lại đúng chuỗi cũ, vì ô chỉ có tới phút.
+
+**API:** người học `GET /api/assignments`, `/{id}`, `/{id}/quiz`, `/{id}/result`, `POST /{id}/quiz/attempts`. Người dạy `GET / POST /api/manage/courses/{id}/assignments`; `GET / PUT / DELETE /api/manage/assignments/{id}`, `POST .../assign`, `GET .../results`, `PUT / DELETE .../learners/{userId}/due`, `GET / PUT .../quiz`.
+- Số truy vấn cố định, không tăng theo số người hay số bài (chưa tính lần kiểm tra vai trò): người học 1 / 1 / 2 / 5 (danh sách, chi tiết, đề, kết quả), người dạy 3 (danh sách) và 8 (`results`).
+- API cũ chưa có các đường dẫn này: khung ở trang chủ, nhóm "Bài về nhà" và nút "Giao bài" ẩn đi.
+
+**Nợ**
+- **Lộ đáp án qua quiz trong chương:** đề lấy từ quiz của chương thì người học vẫn làm quiz đó và xem đáp án ở đó, dù bài về nhà để "Sau hạn nộp". Form chỉ cảnh báo lúc giao; lúc sửa thì không, vì API không cho biết đề lấy từ đâu. Muốn giấu hẳn thì soạn đề riêng.
+- **Xem đề trước rồi thoát ra:** web chỉ đếm lần nộp, không đếm lần mở đề.
+- **Từ sai trong bài về nhà chưa tính vào "Còn yếu"** và "Tỉ lệ đúng theo chương".
+- **Có thể giao trùng** khi mất phản hồi lúc bấm "Giao bài": API không nhận ra lần gửi lặp. Form tải lại danh sách, thấy bài vừa lưu thì khóa nút và đưa link tới bài đó; chỉ giảm rủi ro.
+- Thu hồi rồi giao lại là một bài mới: câu trả lời dở của bài cũ không chuyển sang.
+- Người học chỉ xem lại được lần gần nhất.

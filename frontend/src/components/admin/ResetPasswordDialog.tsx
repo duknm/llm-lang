@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: gõ mật khẩu khác thì xóa lỗi của lần gửi trước
 // 2026-12-29: tạo file, Admin đặt lại mật khẩu cho một người
 
 import { useId, useState } from 'react';
@@ -44,6 +45,8 @@ export function ResetPasswordDialog({
   const change = (next: string) => {
     setPassword(next);
     setProblem(null);
+    // What went wrong was about the password before.
+    save.reset();
   };
   const error =
     problem ??

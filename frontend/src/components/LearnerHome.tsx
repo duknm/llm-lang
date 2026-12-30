@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm khung Bài cần nộp
 // 2026-12-29: khóa khác là các thẻ (CourseCards)
 // 2026-12-29: Học tiếp và Ôn tập cạnh nhau từ md, cao bằng nhau, dùng hết chiều ngang; khóa khác mỗi khóa một dòng
 // 2026-12-28: tạo file, trang chủ khi đã đăng nhập: Học tiếp, Ôn tập hôm nay, khóa khác
@@ -7,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, KeyRound, Layers, PlayCircle } from 'lucide-react';
 import { apiClient, isEndpointUnavailableError } from '@/api/client';
+import { AssignmentsToDo } from '@/components/AssignmentsToDo';
 import { Cat } from '@/components/Cat';
 import { CourseCards } from '@/components/CourseCards';
 import { PrivateBadge } from '@/components/PrivateBadge';
@@ -158,6 +160,8 @@ export function LearnerHome({ user }: { user: User }) {
   return (
     <div className="w-full max-w-[95rem] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <h1 className="break-words text-2xl font-bold text-ink">Chào {user.displayName}</h1>
+
+      <AssignmentsToDo />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">

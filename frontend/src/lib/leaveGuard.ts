@@ -1,9 +1,13 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: STAYS_HERE: đổi địa chỉ trong cùng trang thì không hỏi
 // 2026-12-29: tạo file, hỏi trước khi rời màn đang soạn dở ở khu Quản lý
 
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+
+/** State for a `navigate` that only writes in the address what is chosen on this screen. */
+export const STAYS_HERE = { staysHere: true };
 
 /** Asks whether to leave the screen that has unsaved changes. Null when there is no such screen. */
 let askToLeave: (() => boolean) | null = null;
@@ -37,6 +41,7 @@ export function useLeaveGuard(isDirty: boolean, getQuestion: () => string) {
   useBlocker(
     ({ currentLocation, nextLocation }) =>
       askToLeave !== null &&
+      !(currentLocation.pathname === nextLocation.pathname && nextLocation.state?.staysHere) &&
       (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search) &&
       !askToLeave()
   );

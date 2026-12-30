@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nháp có mã lượt làm và giờ lưu; hai tab và dọn nháp của bài không giới hạn giờ
 // 2026-12-29: kết quả là lưới số câu, mở từng câu
 // 2026-12-28: theo màn làm quiz riêng: tới từng câu qua bảng câu hỏi, nộp trong bảng câu hỏi
 // 2026-12-28: thêm ca nháp đã bị tab khác nộp, StrictMode khi localStorage bị chặn, quiz đã bị xóa, nộp trước hạn
@@ -9,9 +10,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QuizRunner } from '@/components/QuizRunner';
+import { lessonQuizSource } from '@/lib/lessonQuiz';
 import { quizDraftKey } from '@/lib/quizDraft';
 import type { QuizDraft } from '@/lib/quizDraft';
-import { QuizRunner } from '@/pages/QuizPage';
 import { fakeApi } from '@/test/fakeApi';
 import type { FakeRequest, FakeRoute } from '@/test/fakeApi';
 import type { Quiz, QuizAttemptResult, QuizQuestion } from '@/types/api';
@@ -67,6 +69,8 @@ const draftOf = (changes: Partial<QuizDraft> = {}): QuizDraft => ({
   flagged: [],
   owner: 'earlier page',
   sent: false,
+  code: 'code-1',
+  savedAt: START,
   ...changes,
 });
 const store = (draft: QuizDraft, key = KEY) => localStorage.setItem(key, JSON.stringify(draft));
@@ -89,11 +93,11 @@ function open({
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: 'always' } } });
   const element = (
     <QuizRunner
-      lesson={{ id: 'l-1', title: 'Bài 1', courseSlug: 'khoa', nextLessonId: null }}
+      source={lessonQuizSource({ id: 'l-1', title: 'Bài 1', courseSlug: 'khoa', nextLessonId: null })}
       userId={userId}
-      summary={{ questionCount: 2, passPercent: 80, bestScorePercent: null, ...(limit !== 'not sent' && { timeLimitMinutes: limit }) }}
+      summary={{ questionCount: 2, ...(limit !== 'not sent' && { timeLimitMinutes: limit }) }}
       onLeave={vi.fn()}
-      onLessonChanged={onLessonChanged}
+      onChanged={onLessonChanged}
     />
   );
   const view = render(
@@ -176,15 +180,22 @@ describe('Timed quiz', () => {
     expect(stored()).toBeNull();
   });
 
-  it('keeps a quiz without a limit as it was: no start, no clock, no draft', async () => {
+  it('opens a quiz without a limit right away and without a clock, and keeps a draft from the first answer on', async () => {
     const page = open({ limit: null, routes: { [GET]: quiz({ timeLimitMinutes: null }) } });
+    await box(1);
+    click('Đánh dấu xem lại');
+    click('Sau');
+    expect(localStorage.length).toBe(0);
     await answer(1, 'a');
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
-    expect(localStorage.length).toBe(0);
+    expect(stored()).toMatchObject({ deadline: null, minutes: null, answers: { 'q-1': 'a' }, flagged: ['q-1'], sent: false });
     await answer(2, 'b');
     submit();
     await screen.findByText(/Chưa đạt/);
     expect(page.submitted()).toEqual([['q-1=a', 'q-2=b']]);
+    expect(stored()).toBeNull();
+    click('Làm lại');
+    expect(await box(1)).toHaveValue('');
   });
 
   it('works with an older API, which sends neither a limit nor passages', async () => {
@@ -544,8 +555,36 @@ describe('Timed quiz', () => {
     });
   });
 
+  it('clears drafts that nobody has touched for a month, but not the one that is opened', async () => {
+    const DAY = 24 * 60 * MINUTE;
+    const untimed = { deadline: null, minutes: null };
+    const [old, recent] = [quizDraftKey('u-1', 'l-old'), quizDraftKey('u-1', 'l-recent')];
+    store(draftOf({ ...untimed, savedAt: START - 31 * DAY }), old);
+    store(draftOf({ ...untimed, savedAt: START - 29 * DAY }), recent);
+    store(draftOf({ ...untimed, savedAt: START - 31 * DAY, current: 'q-1' }));
+    open({ limit: null, routes: { [GET]: quiz({ timeLimitMinutes: null }) } });
+    expect(await box(1)).toHaveValue('saved');
+    expect(stored(old)).toBeNull();
+    expect(stored(recent)).not.toBeNull();
+  });
+
   describe('in two tabs', () => {
     const ELSEWHERE = 'Bài này đang được làm ở tab khác.';
+
+    it('without a limit: the first one to answer has it, the other one gives way without writing', async () => {
+      const page = open({ limit: null, routes: { [GET]: quiz({ timeLimitMinutes: null }) } });
+      await box(1);
+      const theirs = draftOf({ deadline: null, minutes: null, owner: 'other tab', answers: { 'q-1': 'theirs' }, current: 'q-1' });
+      // The news of it has not arrived yet.
+      store(theirs);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mine' } });
+      expect(await screen.findByText(ELSEWHERE)).toBeInTheDocument();
+      expect(stored()).toEqual(theirs);
+      click('Làm tiếp ở đây');
+      expect(await box(1)).toHaveValue('theirs');
+      await pass(24 * 60 * MINUTE);
+      expect(page.count('POST')).toBe(0);
+    });
 
     it('gives way to the tab opened later, and submits nothing when the time is over', async () => {
       const page = open();

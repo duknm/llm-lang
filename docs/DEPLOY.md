@@ -190,6 +190,16 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 10E (bài về nhà)
+
+Có migration `AddAssignments`: **sao lưu Neon trước khi merge** (mục 8). Lùi một bên hay cả hai bên đều được, không cần chuẩn bị. Đã chạy thử với API của `main` trước 10E (commit `efb50ba`) trên schema mới: làm, soạn, xóa quiz và các trang của lớp chạy bình thường, không đếm nhầm bài về nhà.
+
+- Trong lúc chạy bản cũ, bài về nhà **ẩn đi nhưng dữ liệu còn nguyên**: đề, hạn, bài đã nộp. Lên lại bản mới thì hiện lại. Hạn nộp vẫn trôi, nên có thể phải gia hạn.
+- Xóa khóa học bằng API cũ thì bài về nhà của khóa đó mất theo.
+- API cũ không nhận ra lần nộp lặp, nên nộp lại sau khi mất phản hồi có thể ra hai lần làm như trước.
+- **Không chạy Down** của migration này: Down xóa hết bài về nhà, gồm đề và bài đã nộp.
+- Giao diện mới gặp API cũ: khung "Bài cần nộp", nhóm "Bài về nhà" và nút "Giao bài" ẩn đi, quiz trong chương vẫn nộp được.
+
 ### Quay lại bản trước giai đoạn 10D1 (đặt lại, đổi mật khẩu, xóa tài khoản)
 
 Lùi một bên hay cả hai bên đều được, không cần chuẩn bị. Bản cũ đăng ký và đăng nhập được trên schema mới, kể cả bằng mật khẩu đã đổi (đã chạy thử với API của `main`). Khóa đã chuyển sang Admin vẫn là của Admin.

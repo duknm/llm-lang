@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu hỏi khi xóa khóa nói rõ bài về nhà cũng mất
 // 2026-12-29: chặn ngay lúc bấm, trước khi hỏi: hai lần bấm liền nhau chỉ gửi một lần
 // 2026-12-29: tạo file, xuất bản, đổi chế độ và xóa một khóa học, dùng chung cho thẻ khóa học và tab Cài đặt (tách từ CourseSettingsPage)
 
@@ -7,6 +8,8 @@ import { apiClient } from '@/api/client';
 import { describeSave, toForm, visibilityQuestion } from '@/components/manage/CourseForm';
 import { CARDS_LOST, type ManageContext } from '@/pages/manage/ManageArea';
 import type { CourseSummary, CourseVisibility } from '@/types/api';
+
+const HOMEWORK_LOST = ' Bài về nhà đã giao và bài học viên đã nộp cũng mất.';
 
 /**
  * What can be done to a course at once, without its form.
@@ -82,7 +85,7 @@ export function useCourseActions(
       }),
     askToRemove: () =>
       ifFree(() => {
-        if (window.confirm(`Xóa khóa học "${course.title}"?${course.lessonCount > 0 ? CARDS_LOST : ''}`)) remove.mutate();
+        if (window.confirm(`Xóa khóa học "${course.title}"?${course.lessonCount > 0 ? CARDS_LOST : ''}${HOMEWORK_LOST}`)) remove.mutate();
       }),
   };
 }

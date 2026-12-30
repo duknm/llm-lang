@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
+Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
 
 1. [Mục tiêu](#1-mục-tiêu) · 2. [Tình trạng](#2-tình-trạng) · 3. [File liên quan](#3-file-liên-quan) · 4. [Đã thay đổi](#4-đã-thay-đổi) · 5. [Đã hỏng và lý do](#5-đã-hỏng-và-lý-do) · 6. [Bước tiếp theo](#6-bước-tiếp-theo) · 7. [Đã chốt và chưa chốt](#7-đã-chốt-và-chưa-chốt) · 8. [Quy tắc và quy trình](#8-quy-tắc-và-quy-trình) · 9. [Nợ](#9-nợ)
 
@@ -13,21 +13,21 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10D1 (Admin đặt lại mật khẩu và xóa tài khoản, người dùng tự đổi mật khẩu), nhánh `feat/admin-accounts`. Xong code, **chưa commit**. Có một migration, `AddUserSessionVersion`: sao lưu Neon trước khi merge.
-- **`main`:** tới hết giai đoạn 10L4 (PR #21, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10E (bài về nhà có hạn nộp), nhánh `feat/homework`. Đợt 1 (database, API) đã commit; đợt 2 (giao diện, tài liệu) xong code, **chưa commit**. Có một migration, `AddAssignments`: sao lưu Neon trước khi merge.
+- **`main`:** tới hết giai đoạn 10D1 (PR #22, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
-- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản. Chi tiết: [FEATURES.md](FEATURES.md).
+- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp. Chi tiết: [FEATURES.md](FEATURES.md).
 
 **Kết quả kiểm tra mới nhất** (Windows):
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10D1 |
-| `dotnet test backend/App.sln` | 535 passed, 0 failed | 10D1 |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10E |
+| `dotnet test backend/App.sln` | 590 passed, 0 failed | 10E |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10D1 |
-| `npm test` (frontend) | 33 file, 1237 passed, 0 failed | 10D1 |
-| `npm run build` (frontend) | Thành công | 10D1 |
+| `npm run lint` (frontend) | Không lỗi | 10E |
+| `npm test` (frontend) | 35 file, 1319 passed, 0 failed | 10E |
+| `npm run build` (frontend) | Thành công | 10E |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -47,6 +47,7 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 | `AddWordForms` | `user_word_forms`; tên, `lang`, font của dạng chữ trong `languages` |
 | `AddQuizPassages` | `quiz_passages`, `quiz_questions.passage_id`, `quizzes.time_limit_minutes` |
 | `AddUserSessionVersion` | `users.session_version` |
+| `AddAssignments` | `assignments`, `assignment_learners`; `quizzes.assignment_id`; `quiz_attempts.client_id`, `quiz_attempts.number` |
 
 **Deploy, việc cần nhớ** (chi tiết: [DEPLOY.md](DEPLOY.md)):
 - PR có migration thì **sao lưu Neon trước khi merge** (mục 8, 10).
@@ -104,7 +105,8 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 | 10L2 | Trang chọn khóa: `/manage` về danh sách, khóa thành thẻ, bộ lọc | #21 |
 | 10L3 | Người dạy xem câu sai có đủ bài đọc, lựa chọn, giải thích | #21 |
 | 10L4 | Tab Bài tập: kết quả theo từng bài, câu lớp hay sai, tỉ lệ đúng theo chương | #21 |
-| 10D1 | Admin đặt lại mật khẩu, xóa tài khoản; tự đổi mật khẩu; đổi mật khẩu là đăng xuất phiên cũ | chưa merge |
+| 10D1 | Admin đặt lại mật khẩu, xóa tài khoản; tự đổi mật khẩu; đổi mật khẩu là đăng xuất phiên cũ | #22 |
+| 10E | Bài về nhà có hạn nộp, hạn riêng, nộp trễ, giấu đáp án tới hạn; nộp lại không ra hai lần làm; quiz không giới hạn giờ có bản nháp | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -124,25 +126,24 @@ Cập nhật: 29/12/2026. Đọc file này trước khi bắt đầu một phiê
 - **Dùng `<a href="#...">` trong trang** → bấm chú thích trong bài không cuộn, vì router trả trang về chỗ cũ → dùng `<Link>` của router.
 - **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
+- **Đếm "còn bao lâu" bằng `dueAt` trừ giờ của máy, và dùng `now` cũ hơn lúc tải** → chữ "Còn 1 giờ 21 phút" lệch một phút, máy sai giờ thì lệch cả hạn → tính từ `closesInSeconds` của máy chủ, và không cho `now` nhỏ hơn lúc tải.
 - **Menu ⋯ nằm bên trái trên điện thoại** → danh sách của `PopupMenu` mở sang trái nên thò ra ngoài màn hình; jsdom không bắt được → nút ⋯ phải nằm sát bên phải.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10D1, commit, **sao lưu Neon** rồi merge. Sau đó làm đề thi thật (việc 1). Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem 10E, commit, **sao lưu Neon** rồi merge. Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
-Thứ tự làm, chốt ngày 29/12/2026. Việc 5 trở đi làm sau kỳ thi vào 10:
+Thứ tự làm, chốt ngày 29/12/2026. Việc 4 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **Đề thi thật** (trước đây là 9C) | Khóa ôn tiếng Anh thi vào 10, kèm đề do Sở GD&ĐT công bố, ghi nguồn. Để khóa **Riêng tư**. Không đưa đề vào repo |
-| 2 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz. Kèm chống nộp trùng: mỗi lượt làm một mã. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
-| 3 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
-| 4 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
-| 5 | **10E** Bài về nhà có hạn nộp | Nằm **trong tab "Bài tập"** của 10L4, là nhóm "Bài về nhà" phía trên các chương, **không nằm trong một chương**. Cần migration |
-| 6 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
-| 7 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
-| 8 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
-| 9 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
+| 1 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
+| 2 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz và bài về nhà. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
+| 3 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
+| 4 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
+| 5 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
+| 6 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
+| 7 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
 
 - **Soạn khóa học (giai đoạn 9)** làm xen kẽ: đủ 6 khóa, Trung (mới bắt đầu, HSK, TOCFL) và Anh (mới bắt đầu, TOEIC, IELTS). Claude soạn, Gemini soát, người dùng duyệt.
 - **Phần nghe có file âm thanh:** tạm gác, chưa xếp lịch.
@@ -210,7 +211,7 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - Điện thoại thật, Safari và Firefox. Trình đọc màn hình. Giọng đọc tiếng Trung.
 
 **Lỗi chung của API**
-- **Gửi lại sau khi mất phản hồi có thể tạo trùng** (chương, bài, lần làm quiz): API không nhận ra lần gửi lặp. Riêng nhập chương từ file thì không trùng (409). Với quiz, dự kiến sửa ở 10B.
+- **Gửi lại sau khi mất phản hồi có thể tạo trùng** (chương, bài học, bài về nhà): API không nhận ra lần gửi lặp. Nộp quiz và nhập chương từ file thì không trùng.
 
 **Test và CI**
 - **Chưa có test tự động với Postgres**; test backend dùng EF InMemory (mục 5).

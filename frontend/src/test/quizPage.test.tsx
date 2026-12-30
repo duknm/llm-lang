@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: bài không giới hạn giờ có nháp nên rời trang không mất câu trả lời
 // 2026-12-29: kết quả là lưới số câu và cửa sổ một câu; Trước, Sau đi theo bộ lọc
 // 2026-12-28: thêm ca tab khác đang nộp một bài trống
 // 2026-12-28: thêm ca nộp sát giờ rồi rời trang, hai lượt liên tiếp trên một khung quiz, báo lỗi nộp, một hộp thoại mỗi lúc, bấm đúp nút thoát
@@ -110,8 +111,14 @@ async function openQuiz(limit: number | null = null, routes?: Record<string, Fak
   return page;
 }
 
+const blockStorage = () =>
+  void vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+
 const draftOf = (changes: Partial<QuizDraft> = {}): QuizDraft => ({
-  deadline: START + 10 * MINUTE, minutes: 10, answers: { 'q-1': 'saved' }, current: null, flagged: [], owner: 'other tab', sent: false, ...changes,
+  deadline: START + 10 * MINUTE, minutes: 10, answers: { 'q-1': 'saved' }, current: null, flagged: [], owner: 'other tab', sent: false,
+  code: 'code-1', savedAt: START, ...changes,
 });
 const store = (draft: unknown) => localStorage.setItem(key(), JSON.stringify(draft));
 const stored = () => JSON.parse(localStorage.getItem(key()) ?? 'null') as QuizDraft | null;
@@ -253,11 +260,12 @@ describe('Leaving the quiz', () => {
   it.each([
     ['Back', () => back()],
     ['"Thoát"', async () => click('Thoát')],
-  ])('%s asks when answers without a time limit would be lost', async (_, leave) => {
+  ])('%s asks when answers without a time limit cannot be kept', async (_, leave) => {
     await openQuiz();
+    blockStorage();
     type('a');
     await leave();
-    expect(await leaveDialog()).toHaveTextContent('Câu trả lời của bạn sẽ mất.');
+    expect(await leaveDialog()).toHaveTextContent('Trình duyệt này không lưu được bài làm. Rời đi thì câu trả lời sẽ mất.');
     click('Ở lại');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.location.pathname).toBe(quizPath());
@@ -268,6 +276,33 @@ describe('Leaving the quiz', () => {
     click('Thoát quiz');
     expect((await findQuizBox()).getByRole('link', { name: 'Làm quiz' })).toBeInTheDocument();
     expect(window.location.pathname).toBe(lessonPath());
+  });
+
+  it.each([
+    ['Back', () => back()],
+    ['"Thoát"', async () => click('Thoát')],
+  ])('%s keeps answers without a time limit, and the lesson offers to go on or to start over', async (_, leave) => {
+    await openQuiz();
+    type('a');
+    await leave();
+    const box = await findQuizBox();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(box.getByText('Đang làm dở, đã trả lời 1/3 câu.')).toBeInTheDocument();
+    expect(box.queryByRole('timer')).not.toBeInTheDocument();
+    fireEvent.click(box.getByRole('link', { name: 'Làm tiếp' }));
+    await question(1);
+    expect(screen.getByRole('textbox')).toHaveValue('a');
+
+    await leave();
+    await findQuizBox();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    click('Làm lại từ đầu');
+    expect(stored()!.answers).toEqual({ 'q-1': 'a' });
+    confirm.mockReturnValue(true);
+    click('Làm lại từ đầu');
+    await question(1);
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(stored()).toBeNull();
   });
 
   it('does not ask when nothing was answered', async () => {
@@ -292,7 +327,7 @@ describe('Leaving the quiz', () => {
   it('asks in place of the question grid, not on top of it', async () => {
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
     const actor = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await openQuiz();
+    await openQuiz(10);
     type('a');
     const opener = button(/^Đã làm/);
     await actor.click(opener);
@@ -318,24 +353,24 @@ describe('Leaving the quiz', () => {
   });
 
   it.each([
-    ['"Thoát" with nothing to lose', async () => button('Thoát')],
-    ['"Thoát quiz" after "Thoát"', async () => {
+    ['"Thoát" with nothing to lose', null, async () => button('Thoát')],
+    ['"Thoát quiz" after "Thoát"', 10, async () => {
       type('a');
       click('Thoát');
       return button('Thoát quiz');
     }],
-    ['"Thoát quiz" after Back', async () => {
+    ['"Thoát quiz" after Back', 10, async () => {
       type('a');
       await back();
       await leaveDialog();
       return button('Thoát quiz');
     }],
-    ['"Về bài học"', async () => {
+    ['"Về bài học"', null, async () => {
       submit();
       return screen.findByRole('button', { name: 'Về bài học' });
     }],
-  ])('goes back only one page on a double click on %s', async (_, open) => {
-    await openQuiz();
+  ])('goes back only one page on a double click on %s', async (_, limit, open) => {
+    await openQuiz(limit);
     const target = await open();
     // Counted, because jsdom goes back only one page for two calls in a row.
     const go = vi.spyOn(window.history, 'go');
@@ -359,9 +394,7 @@ describe('Leaving the quiz', () => {
 
   it('tells the truth when the browser cannot keep a timed attempt', async () => {
     await openQuiz(10);
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('full', 'QuotaExceededError');
-    });
+    blockStorage();
     type('a');
     click('Thoát');
     expect(await leaveDialog()).toHaveTextContent('Trình duyệt này không lưu được bài làm. Rời đi thì câu trả lời sẽ mất.');
@@ -374,8 +407,10 @@ describe('Leaving the quiz', () => {
       return event.defaultPrevented;
     };
     await openQuiz();
-    expect(closing()).toBe(false);
     type('a');
+    expect(closing()).toBe(false);
+    blockStorage();
+    type('ab');
     expect(closing()).toBe(true);
     submit();
     await screen.findByText(/Chưa đạt/);
@@ -755,7 +790,6 @@ describe('Leaving while the attempt is being sent', () => {
     await waitFor(() => expect(page.posts()).toBe(1));
 
     click('Thoát');
-    if (limit === null) click('Thoát quiz');
     const box = await findQuizBox();
     expect(box.getByText('Đang nộp bài...')).toBeInTheDocument();
     expect(box.queryByRole('link')).not.toBeInTheDocument();
@@ -772,9 +806,31 @@ describe('Leaving while the attempt is being sent', () => {
     expect(stored()).toBeNull();
   });
 
-  it('says that it failed, and what became of the answers', async () => {
+  it('says that it failed without a limit, and goes on with the answers', async () => {
+    const sending = pending();
+    const page = await openQuiz(null, { [POST]: inTurn(() => sending.promise, () => failed) });
+    type('a');
+    submit();
+    click('Thoát');
+    await findQuizBox();
+    sending.resolve(problem(429)());
+    expect(await screen.findByText('Quá nhiều yêu cầu. Câu trả lời của bạn vẫn được giữ.')).toBeInTheDocument();
+    // Not even after a long time.
+    await pass(60 * MINUTE);
+    expect(page.posts()).toBe(1);
+    fireEvent.click(quizBox().getByRole('link', { name: 'Làm tiếp' }));
+    await question(1);
+    submit();
+    await screen.findByText(/Chưa đạt/);
+    const [first, second] = page.calls.filter((c) => c.method === 'POST').map((c) => c.body as { clientId: string });
+    // The server may have graded the first one: the same code tells it that this is the same attempt.
+    expect(second).toEqual(first);
+  });
+
+  it('says that it failed, and that the answers are gone when the browser could not keep them', async () => {
     const sending = pending();
     await openQuiz(null, { [POST]: () => sending.promise });
+    blockStorage();
     type('a');
     submit();
     click('Thoát');

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm các trang bài về nhà của người học và người dạy
 // 2026-12-29: thêm tab Bài tập và trang kết quả của một bài
 // 2026-12-29: /manage luôn đưa tới danh sách khóa
 // 2026-12-29: trang khóa học có hai khung; link về trang chủ của trang 404 không còn chứa nút bên trong
@@ -16,6 +17,7 @@
 // 2026-12-18: gỡ route bài tập, lịch sử nộp bài, bảng xếp hạng; ApiError lấy từ api/client
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   Link,
   Navigate,
@@ -46,6 +48,8 @@ import { CourseDetailPage } from '@/pages/CourseDetailPage';
 import { LessonPage } from '@/pages/LessonPage';
 import { CourseContentPage } from '@/pages/manage/CourseContentPage';
 import { CourseSettingsPage } from '@/pages/manage/CourseSettingsPage';
+import { AssignmentFormPage } from '@/pages/manage/AssignmentFormPage';
+import { AssignmentResultsPage } from '@/pages/manage/AssignmentResultsPage';
 import { ExerciseResultPage } from '@/pages/manage/ExerciseResultPage';
 import { ExercisesPage } from '@/pages/manage/ExercisesPage';
 import { ManageArea } from '@/pages/manage/ManageArea';
@@ -56,6 +60,10 @@ import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { AssignmentPage } from '@/pages/AssignmentPage';
+import { AssignmentQuizPage } from '@/pages/AssignmentQuizPage';
+import { AssignmentResultPage } from '@/pages/AssignmentResultPage';
+import { CourseAssignmentsPage } from '@/pages/CourseAssignmentsPage';
 import { QuizPage } from '@/pages/QuizPage';
 import { ReviewPage } from '@/pages/ReviewPage';
 import { Button, buttonClass } from '@/components/ui/primitives';
@@ -115,13 +123,13 @@ function CrashPage() {
 }
 
 /** Stands outside AppLayout, so it has to say itself why nothing can be shown. Never above an attempt under way. */
-function QuizRoute() {
+function QuizRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   return (
     <>
       {!user && <SessionErrorNotice />}
       <ProtectedRoute>
-        <QuizPage />
+        {children}
       </ProtectedRoute>
     </>
   );
@@ -152,6 +160,13 @@ const routes = createRoutesFromElements(
       <Route path="/join" element={<JoinPage />} />
       <Route path="/courses" element={<CoursesPage />} />
       <Route path="/courses/:slug" element={<CourseDetailPage />} handle={SPLIT_PAGE} />
+      {[
+        { path: '/courses/:slug/assignments', page: <CourseAssignmentsPage /> },
+        { path: '/assignments/:id', page: <AssignmentPage /> },
+        { path: '/assignments/:id/result', page: <AssignmentResultPage /> },
+      ].map(({ path, page }) => (
+        <Route key={path} path={path} element={<ProtectedRoute>{page}</ProtectedRoute>} />
+      ))}
       <Route
         path="/lessons/:id"
         element={
@@ -188,12 +203,16 @@ const routes = createRoutesFromElements(
         <Route path="courses" element={<ManageCoursesPage />} />
         <Route path="courses/:courseId/progress" element={<OldProgressLink />} />
         <Route path="courses/:courseId/lessons/:lessonId/quiz" element={<QuizEditorPage />} handle={EDITOR_PAGE} />
+        <Route path="courses/:courseId/homework/:assignmentId/quiz" element={<QuizEditorPage />} handle={EDITOR_PAGE} />
         <Route path="courses/:courseId" element={<ManageCourseLayout />}>
           <Route index element={<CourseContentPage />} handle={SPLIT_PAGE} />
           <Route path="learners" element={<ClassProgressPage />} />
           <Route path="learners/:userId" element={<LearnerProgressPage />} handle={SPLIT_PAGE} />
           <Route path="exercises" element={<ExercisesPage />} />
           <Route path="exercises/lessons/:lessonId" element={<ExerciseResultPage />} />
+          <Route path="exercises/new" element={<AssignmentFormPage />} />
+          <Route path="exercises/homework/:assignmentId" element={<AssignmentResultsPage />} />
+          <Route path="exercises/homework/:assignmentId/edit" element={<AssignmentFormPage />} />
           <Route path="settings" element={<CourseSettingsPage />} />
         </Route>
       </Route>
@@ -207,7 +226,8 @@ const routes = createRoutesFromElements(
       />
       <Route path="*" element={<NotFoundPage />} />
     </Route>
-    <Route path="/lessons/:id/quiz" element={<QuizRoute />} />
+    <Route path="/lessons/:id/quiz" element={<QuizRoute><QuizPage /></QuizRoute>} />
+    <Route path="/assignments/:id/quiz" element={<QuizRoute><AssignmentQuizPage /></QuizRoute>} />
   </Route>
 );
 

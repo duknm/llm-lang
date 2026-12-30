@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu hỏi khi xóa khóa nói thêm về bài về nhà
 // 2026-12-29: hai lần bấm liền nhau chỉ gửi một lần; bấm lại menu khi đang lọc
 // 2026-12-29: menu có thêm Kết quả bài tập
 // 2026-12-29: tạo file, danh sách khóa ở khu Quản lý: thẻ, thao tác trên thẻ, bộ lọc, chỗ mở của menu
@@ -233,6 +234,7 @@ describe('Changing a course from its card', () => {
     choose('Tiếng Đức', 'Xóa khóa học');
     expect(confirm.mock.lastCall?.[0]).toBe(
       'Xóa khóa học "Tiếng Đức"? Nếu người học đã thêm từ trong đó vào Ôn tập, thẻ ôn cũng mất, không lấy lại được.'
+      + ' Bài về nhà đã giao và bài học viên đã nộp cũng mất.'
     );
     expect(sent('DELETE /api/manage/courses/c-1')).toHaveLength(0);
     expect(more('Tiếng Đức')).toHaveFocus();

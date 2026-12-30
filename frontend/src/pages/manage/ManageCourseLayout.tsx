@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: tab Bài tập sáng khi mở bài làm từ bài về nhà
 // 2026-12-29: thêm tab Bài tập; bài làm mở từ đó thì tab này sáng
 // 2026-12-29: thêm link "Các khóa"; bỏ nhớ khóa mở gần nhất
 // 2026-12-29: tạo file, đầu trang và ba tab của một khóa học trong khu Quản lý
@@ -12,7 +13,7 @@ import { PopupMenu, popupItemClass } from '@/components/PopupMenu';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { buttonClass } from '@/components/ui/primitives';
-import { readTakerLink } from '@/lib/exercises';
+import { readHomeworkTakerLink, readTakerLink } from '@/lib/exercises';
 import { cn } from '@/lib/utils';
 import { useManage, type ManageContext } from '@/pages/manage/ManageArea';
 import type { CourseDetail } from '@/types/api';
@@ -43,8 +44,11 @@ export function ManageCourseLayout() {
 
   const base = `/manage/courses/${courseId}`;
   const title = course?.title ?? (courseQuery.error ? 'Không mở được khóa học' : 'Đang tải khóa học...');
-  // An attempt that was opened from the results of a lesson still belongs to them.
-  const place = pathname.startsWith(`${base}/learners/`) && readTakerLink(new URLSearchParams(search)) ? `${base}/exercises` : pathname;
+  // An attempt that was opened from the results of a lesson or of homework still belongs to them.
+  const params = new URLSearchParams(search);
+  const isFromExercises =
+    pathname.startsWith(`${base}/learners/`) && Boolean(readTakerLink(params) ?? readHomeworkTakerLink(params));
+  const place = isFromExercises ? `${base}/exercises` : pathname;
   const openTab = TABS.find(({ path }) => path && place.startsWith(base + path)) ?? TABS[0];
 
   return (

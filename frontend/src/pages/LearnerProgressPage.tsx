@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: đi từ bài về nhà: quay lại và Người trước / Người sau theo bài đó
 // 2026-12-29: bài không có quiz thì ghi rõ, không ghi là chưa làm
 // 2026-12-29: bài làm mở từ tab Bài tập thì quay về bài đó, người trước / sau đi theo danh sách người đã làm
 // 2026-12-29: danh sách lớp bên trái, người trước / sau, bản đồ bài học, còn yếu gom theo bài; xem lần làm là cả trang thay cho cửa sổ, mở được bằng ?lesson=
@@ -22,7 +23,17 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { SplitView } from '@/components/SplitView';
 import { WeakItemText } from '@/components/WeakItemText';
 import { ProgressBar, buttonClass } from '@/components/ui/primitives';
-import { readTakerLink, resultLink, sortTakers, takerLink, useCourseQuiz } from '@/lib/exercises';
+import {
+  homeworkLink,
+  homeworkTakerLink,
+  readHomeworkTakerLink,
+  readTakerLink,
+  resultLink,
+  sortTakers,
+  takerLink,
+  useAssignmentResults,
+  useCourseQuiz,
+} from '@/lib/exercises';
 import { learnerSearch, sortLearners, toLearnerSort } from '@/lib/learners';
 import { cn, formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -179,7 +190,8 @@ function LearnerDetails({ data, chapters, linkTo }: {
 /**
  * One learner of a class. `?attempt=` shows one of their attempts instead, and `?lesson=` the latest one at that lesson,
  * which is how to go through a class lesson by lesson. `?sort=` is the order of the class. Opened from the results of a
- * lesson (`takerLink`), the way back and the learners next to this one are those of that page.
+ * lesson (`takerLink`) or of homework (`homeworkTakerLink`), the way back and the learners next to this one are those of
+ * that page.
  */
 export function LearnerProgressPage() {
   const params = useParams();
@@ -195,10 +207,13 @@ export function LearnerProgressPage() {
   const takersQuery = useCourseQuiz(courseId, exercise?.lessonId);
   const takers = exercise && shownData(takersQuery)?.attempted;
 
+  const assignmentId = readHomeworkTakerLink(searchParams);
+  const submitters = shownData(useAssignmentResults(assignmentId ?? undefined))?.learners.filter((l) => l.latestAttemptId);
+
   const classQuery = useQuery({
     queryKey: ['manage-course-learners', courseId],
     queryFn: () => apiClient.getCourseLearners(courseId),
-    enabled: !exercise,
+    enabled: !exercise && !assignmentId,
   });
   const classData = shownData(classQuery);
   const learners = classData && sortLearners(classData.learners, sort);
@@ -207,7 +222,7 @@ export function LearnerProgressPage() {
     queryFn: () => apiClient.getLearnerProgress(courseId, userId),
   });
   const data = shownData(query);
-  const learner = data?.learner ?? (takers ?? learners)?.find((l) => l.userId === userId);
+  const learner = data?.learner ?? (submitters ?? takers ?? learners)?.find((l) => l.userId === userId);
 
   const wantedAttempt = searchParams.get('attempt');
   const wantedLesson = wantedAttempt ? null : searchParams.get('lesson');
@@ -259,28 +274,39 @@ export function LearnerProgressPage() {
   const steps = (extra?: Record<string, string>) => (
     <LearnerSteps learners={learners} userId={userId} onOpen={(id) => navigate(linkOf(id, extra), { replace: true })} />
   );
+  const openTaker = (to: string) =>
+    // The state stays: the way back is the same for all of them.
+    navigate(to, { replace: true, state: location.state });
+  const homeworkSteps = assignmentId && (
+    <LearnerSteps
+      learners={submitters}
+      userId={userId}
+      onOpen={(id) =>
+        openTaker(homeworkTakerLink(courseId, assignmentId, id, submitters!.find((l) => l.userId === id)!.latestAttemptId!))
+      }
+    />
+  );
   const takerSteps = exercise && (
     <LearnerSteps
       learners={takers ? sortTakers(takers, exercise.sort) : undefined}
       userId={userId}
-      // The state stays: the way back is the same for all of them.
-      onOpen={(id) => navigate(takerLink(courseId, exercise.lessonId, id, exercise.sort), { replace: true, state: location.state })}
+      onOpen={(id) => openTaker(takerLink(courseId, exercise.lessonId, id, exercise.sort))}
     />
   );
 
   if (isAttempt) {
+    const [backLink, backLabel] = assignmentId
+      ? [homeworkLink(courseId, assignmentId), 'Về kết quả của bài']
+      : exercise
+        ? [resultLink(courseId, exercise.lessonId, exercise.sort), 'Về kết quả của bài']
+        : [linkOf(userId), 'Về trang của người học'];
     return (
       <div className="relative space-y-5 px-4 py-4 sm:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <Link
-            to={exercise ? resultLink(courseId, exercise.lessonId, exercise.sort) : linkOf(userId)}
-            replace
-            onClick={closeAttempt}
-            className={backClass}
-          >
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {exercise ? 'Về kết quả của bài' : 'Về trang của người học'}
+          <Link to={backLink} replace onClick={closeAttempt} className={backClass}>
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {backLabel}
           </Link>
-          {takerSteps ?? (lessonId && steps({ lesson: lessonId }))}
+          {homeworkSteps || takerSteps || (lessonId && steps({ lesson: lessonId }))}
         </div>
         <div>
           <h2 ref={headingRef} tabIndex={-1} className="break-words rounded text-xl font-bold text-ink">
