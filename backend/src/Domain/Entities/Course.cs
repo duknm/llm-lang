@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: LanguageId null là khóa không gắn ngôn ngữ
 // 2026-12-25: thêm Visibility và InviteCode
 // 2026-12-23: thêm Language và Track (nhãn kỳ thi)
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -17,11 +18,11 @@ public class Course : Entity
     public CourseLevel Level { get; set; }
     public string? ThumbnailUrl { get; set; }
 
-    /// <summary>Null only for courses created before this field existed; required when saving a course.</summary>
+    /// <summary>Null for a course that teaches no language, such as Math, and for old courses from before this field.</summary>
     public Guid? LanguageId { get; set; }
     public Language? Language { get; set; }
 
-    /// <summary>Exam label, e.g. "HSK", "TOEIC". Free text.</summary>
+    /// <summary>Subject or exam, e.g. "Toán 6", "HSK". Free text.</summary>
     public string? Track { get; set; }
     public CourseStatus Status { get; set; } = CourseStatus.Draft;
 

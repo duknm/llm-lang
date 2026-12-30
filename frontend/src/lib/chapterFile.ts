@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhận loại câu NumberAnswer
 // 2026-12-28: danh sách quá giới hạn chỉ báo một lỗi; chặn số ngoài Int32; quiz sai kiểu thì nói tên trường
 // 2026-12-28: tạo file, đọc và kiểm tra cấu trúc file chương (docs/CONTENT-FORMAT.md)
 
@@ -93,7 +94,7 @@ const fitsInt32 = (value: unknown) => typeof value !== 'number' || (value >= -(2
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const TYPES = ['SingleChoice', 'TypedAnswer'];
+const TYPES = ['SingleChoice', 'TypedAnswer', 'NumberAnswer'];
 
 const VALUES: Record<Extract<Field['kind'], string>, { matches: (value: unknown) => boolean; expected: string }> = {
   text: { matches: (value) => typeof value === 'string', expected: 'chữ trong dấu ngoặc kép' },
@@ -102,7 +103,7 @@ const VALUES: Record<Extract<Field['kind'], string>, { matches: (value: unknown)
     matches: (value) => Array.isArray(value) && value.every((item) => typeof item === 'string'),
     expected: 'danh sách chữ, dạng ["...", "..."]',
   },
-  questionType: { matches: (value) => TYPES.includes(value as string), expected: '"SingleChoice" hoặc "TypedAnswer"' },
+  questionType: { matches: (value) => TYPES.includes(value as string), expected: '"SingleChoice", "TypedAnswer" hoặc "NumberAnswer"' },
 };
 
 /**

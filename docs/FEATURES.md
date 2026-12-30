@@ -7,7 +7,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 1. [Khóa học, bài học và tiến độ](#1-khóa-học-bài-học-và-tiến-độ)
 2. [Khóa Riêng tư và mã mời](#2-khóa-riêng-tư-và-mã-mời)
 3. [Quiz: soạn, chấm, nộp](#3-quiz-soạn-chấm-nộp)
-4. [Bài đọc và hai dấu trong quiz](#4-bài-đọc-và-hai-dấu-trong-quiz)
+4. [Bài đọc, hai dấu và công thức trong quiz](#4-bài-đọc-hai-dấu-và-công-thức-trong-quiz)
 5. [Trang làm quiz](#5-trang-làm-quiz)
 6. [Thi tính giờ](#6-thi-tính-giờ)
 7. [Từ của bài](#7-từ-của-bài)
@@ -28,8 +28,9 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 1. Khóa học, bài học và tiến độ
 
-- Khóa học → chương → bài học Markdown (có thể kèm video). Khóa có ngôn ngữ, nhãn kỳ thi, và tùy chọn khóa tuần tự (học xong bài trước mới mở bài sau).
-- Khóa cũ chưa có ngôn ngữ vẫn chạy; lần sửa kế tiếp bắt buộc chọn ngôn ngữ.
+- Khóa học → chương → bài học Markdown (có thể kèm video). Khóa có ngôn ngữ (hoặc không gắn ngôn ngữ), nhãn môn hoặc kỳ thi, và tùy chọn khóa tuần tự (học xong bài trước mới mở bài sau).
+- **Khóa không gắn ngôn ngữ** (Toán, môn khác): người soạn chọn rõ "Không gắn ngôn ngữ" trong form, gửi `languageCode: ""`. Khóa cũ chưa có ngôn ngữ mở form ra ở lựa chọn này. Khóa đã có từ vựng thì không bỏ ngôn ngữ được (409).
+  - Tab "Từ vựng", nút sinh quiz từ danh sách từ, ô "Chữ để đọc thành tiếng" và "Từ được kiểm tra" ẩn đi. Phần nào đã có dữ liệu thì vẫn hiện.
 - Bài có quiz: xong khi đạt quiz. Bài không có quiz: người học tự đánh dấu. `POST /api/lessons/{id}/complete` trả 409 khi bài có quiz chưa đạt.
 - Bài học chỉ chuyển được giữa các chương trong cùng khóa (khác khóa: 400). Giao diện quản lý không có chỗ đổi chương của bài.
 - Xóa khóa, chương, bài học tự lưu lại một lần khi deadlock với nơi đang lưu từ của bài.
@@ -58,10 +59,13 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 
 ## 3. Quiz: soạn, chấm, nộp
 
-- Mỗi bài tối đa một quiz, tối đa 100 câu. Dạng câu: chọn một đáp án, gõ đáp án; cả hai có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở khu Quản lý: mở bài, tab "Quiz" cho xem câu hỏi kèm đáp án, nút "Sửa quiz" mở trang soạn ([mục 15](#15-khu-quản-lý)).
+- Mỗi bài tối đa một quiz, tối đa 100 câu. Dạng câu: chọn một đáp án, gõ đáp án, trả lời bằng số; đều có thể kèm nút nghe (trình duyệt đọc `AudioText`). Author soạn ở khu Quản lý: mở bài, tab "Quiz" cho xem câu hỏi kèm đáp án, nút "Sửa quiz" mở trang soạn ([mục 15](#15-khu-quản-lý)).
 - API người học: `GET /api/lessons/{id}/quiz` (không có đáp án), `POST /api/lessons/{id}/quiz/attempts`. API quản lý: `GET / PUT / DELETE /api/manage/lessons/{id}/quiz`.
 - Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
-- Cách so đáp án của hai loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
+- **Câu trả lời bằng số** (`NumberAnswer`): so theo giá trị nên `0,5`, `0.5`, `1/2`, `2/4` như nhau. Nhận số âm, phân số, hỗn số (`1 1/2`), dấu nhóm nghìn, và nhiều số cách nhau bằng `;` (tối đa 6, không kể thứ tự). Không nhận đơn vị, `%`, căn, π; không có sai số.
+  - Người học được nhắc khi rời ô mà chữ không đọc được thành số, nhưng vẫn nộp được. Người soạn thì không lưu được đáp án không đọc được hoặc có hai nghĩa (`1.234`).
+  - Đổi qua lại giữa "Gõ đáp án" và "Trả lời bằng số" giữ nguyên đáp án đã nhập.
+- Cách so đáp án của ba loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
 - Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409 (`code: QuizChanged`), người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
 - **Nộp lại không ra hai lần làm:** mỗi lượt làm có một mã (`clientId`, trình duyệt sinh lúc bắt đầu, nằm trong bản nháp). Máy chủ gặp mã đã có của **chính người đó** thì trả lại kết quả lần đầu, kèm `isRepeat`. Giao diện cũ không gửi mã thì vẫn nộp được như trước.
 - Trình soạn gửi lại `version` đã tải (`null` khi tạo mới). Quiz đã được sửa, tạo hoặc xóa ở nơi khác thì `PUT` trả 409, bản đang soạn vẫn còn trên màn hình. Hai thao tác lưu/xóa khóa chéo nhau (deadlock) thì backend tự lưu lại một lần rồi mới trả 409. Bài học bị xóa đúng lúc đang lưu hoặc xóa quiz thì trả 404 (`SaveLessonPartAsync`).
@@ -85,18 +89,25 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Bảng đáp án có cột lạ (`Vì sao`), ba cột mà không có tên cột, ô gộp dọc, hoặc đọc theo hàng hay theo cột đều được: không đọc, hiện ở "Phần không dùng". Cột `Điểm` thì đọc được.
   - Nhiều đề trong một file: chỉ đọc đề đầu, không lấy đáp án phía sau (có báo).
   - Có chú thích cuối trang thì chỉ báo ở câu đó, không đọc nội dung. Đầu trang, chân trang không đọc và không báo.
-  - Ảnh và công thức không đọc được (có báo ở câu đó).
+  - Ảnh và công thức của Word không đọc được (có báo ở câu đó). Công thức gõ sẵn dạng `$...$` thì giữ nguyên.
+  - Câu không có lựa chọn luôn thành câu gõ đáp án, kể cả khi đáp án là số: phải tự đổi loại câu thành "Trả lời bằng số".
 - Bảng từ nằm trong trang bài học, nên người học thoát quiz ra (bài tính giờ vẫn làm tiếp được) hoặc mở tab khác là thấy đáp án của câu sinh từ danh sách từ.
 
-## 4. Bài đọc và hai dấu trong quiz
+## 4. Bài đọc, hai dấu và công thức trong quiz
 
 - Quiz có tối đa 20 **bài đọc** (`quiz_passages`), mỗi bài dùng cho một đoạn câu **liền nhau**. Không có cột thứ tự: bài đọc đứng ở câu đầu tiên của nó. Xóa bài đọc thì câu vẫn còn.
 - Hai dấu `[u]...[/u]` và `[b]...[/b]` dùng trong bài đọc, câu hỏi, lựa chọn và giải thích (`MarkedText`). Trang soạn hiện bản xem trước ngay dưới ô có dấu; từ `xl` thì đã có khung xem trước bên phải nên không hiện.
+- **Công thức** `$...$` (trong dòng) và `$$...$$` (đứng riêng dòng) dùng ở cùng những chỗ đó, vẽ bằng KaTeX. Quy tắc nhận ra công thức chặt để không nhầm với tiền: `CONTEXT.md`; `\$` luôn là dấu đô la. Đáp án của câu gõ và câu số hiện nguyên chữ.
+  - Công thức viết sai thì người học thấy nguyên mã; trang soạn báo ngay dưới ô, không chặn lưu. Công thức quá rộng thì cuộn trong khung riêng, trang không cuộn ngang.
+  - Lựa chọn có công thức vẫn được nộp và so bằng đúng chữ gốc.
+  - **Hàng nút chèn công thức** (`FormulaBar`, 15 mẫu) chèn vào ô được dùng gần nhất, Ctrl+Z lùi lại được. Hiện khi khóa không gắn ngôn ngữ, hoặc quiz có công thức hay câu số. Dính ở đầu phần soạn, trừ khi màn hình thấp hơn 420px.
 - API: đề và trình soạn trả thêm `timeLimitMinutes`, `passages`, `passageId` ở mỗi câu; tóm tắt quiz trong bài học có `timeLimitMinutes`. `PUT` gửi `passages` và `passageIndex` (vị trí trong danh sách). `PUT` **không có** `passages` là giao diện cũ: 409 nếu quiz đang có bài đọc hoặc giới hạn, còn lại lưu như trước.
 - Lùi về bản trước 9A: [DEPLOY.md](DEPLOY.md) mục 9.
 
 **Nợ**
 - Trang gia sư hiểu hai dấu trong câu trả lời của câu đã đổi đề hoặc đã xóa, kể cả câu gõ, vì không còn biết loại câu.
+- Ở danh sách câu bên trái của trang soạn và danh sách câu sai của lớp, công thức hiện nguyên mã `$...$`, vì đó là chữ rút gọn.
+- Công thức dài hơn một dòng thì chiếm cả khối: chữ ngay trước và sau nó (kể cả dấu chấm) nằm ở dòng khác. Nên viết công thức dài bằng `$$...$$`.
 - Trình đọc màn hình thường không đọc phần gạch chân, nên câu phát âm khó làm với người dùng nó.
 
 ## 5. Trang làm quiz

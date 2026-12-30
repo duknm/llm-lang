@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: giữ câu trả lời của mọi loại câu phải gõ
 // 2026-12-30: được gia hạn thì xóa dòng lỗi hết hạn của lần nộp trước
 // 2026-12-30: nhận nguồn quiz (bài học hoặc bài về nhà); gửi mã lượt làm; hạn nộp cắt ngang; bài không giới hạn giờ có nháp
 // 2026-12-28: đánh dấu "đã nộp" trước mọi lần gửi, bỏ dấu khi gửi lỗi mà còn giờ; mỗi lúc một hộp thoại; bấm đúp "Thoát quiz" chỉ lùi một trang; thu lề chân trang để chữ không xuống dòng ở 360px
@@ -33,7 +34,7 @@ import type { Quiz, QuizAttemptResult, QuizErrorCode, QuizQuestion } from '@/typ
 /** A reload may have removed the option that was chosen. */
 const usableAnswer = (question: QuizQuestion, answers: Record<string, string>) => {
   const answer = answers[question.id] ?? '';
-  return question.type === 'TypedAnswer' || question.options.includes(answer) ? answer : '';
+  return question.type !== 'SingleChoice' || question.options.includes(answer) ? answer : '';
 };
 const isBlank = (question: QuizQuestion, answers: Record<string, string>) => !usableAnswer(question, answers).trim();
 const countBlank = (quiz: Quiz, answers: Record<string, string>) =>
@@ -282,7 +283,7 @@ export function QuizAttempt({
   /** Enter never submits the attempt. */
   const handleEnter = (e: FormEvent) => {
     e.preventDefault();
-    isTyping.current = question.type === 'TypedAnswer';
+    isTyping.current = question.type !== 'SingleChoice';
     goOn();
   };
 

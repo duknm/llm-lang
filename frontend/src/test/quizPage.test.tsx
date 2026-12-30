@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca câu trả lời bằng số và lựa chọn có công thức
 // 2026-12-30: bài không giới hạn giờ có nháp nên rời trang không mất câu trả lời
 // 2026-12-29: kết quả là lưới số câu và cửa sổ một câu; Trước, Sau đi theo bộ lọc
 // 2026-12-28: thêm ca tab khác đang nộp một bài trống
@@ -223,6 +224,51 @@ describe('Question grid', () => {
     click('Nộp bài');
     expect(grid().getByRole('button', { name: 'Vẫn nộp bài' })).toBeInTheDocument();
     expect(page.posts()).toBe(0);
+  });
+});
+
+describe('A question answered with a number', () => {
+  const NUMBER = { 'GET /api/lessons/{l}/quiz': quizOf(null, { questions: [typed('q-1', { type: 'NumberAnswer' }), choice('q-2', { options: ['$\\frac{1}{2}$', '$2$'] })] }) };
+
+  it('takes what is typed, and keeps it over a reload in the middle', async () => {
+    const page = await openQuiz(null, NUMBER);
+    type('1/2');
+    expect(screen.getByRole('textbox')).toHaveValue('1/2');
+    // Enter is ready to go on, as in every typed answer.
+    fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+    await question(2);
+    page.unmount();
+
+    const { calls } = openApp(quizPath(), null, NUMBER);
+    await question(2);
+    fireEvent.click(screen.getByRole('radio', { name: 'A. \\frac{1}{2}' }));
+    click('Trước');
+    await question(1);
+    expect(screen.getByRole('textbox')).toHaveValue('1/2');
+    submit();
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    // The option goes back exactly as it came: the API compares the text.
+    expect((calls.find((c) => c.method === 'POST')!.body as { answers: unknown }).answers).toEqual([
+      { questionId: 'q-1', answer: '1/2' }, { questionId: 'q-2', answer: '$\\frac{1}{2}$' },
+    ]);
+  });
+
+  it('says how to write it, and warns on leaving the field only when it cannot be read', async () => {
+    await openQuiz(null, NUMBER);
+    const box = screen.getByRole('textbox');
+    const hint = 'Viết số, ví dụ 0,5 hoặc 1/2 hoặc -3. Không ghi đơn vị. Nhiều số thì cách nhau bằng dấu ;';
+    const problem = 'Chưa đọc được thành số, nộp như vậy sẽ bị tính là sai.';
+    expect(box).toHaveAccessibleDescription(hint);
+    expect(box).toHaveAttribute('inputmode', 'text');
+    type('5 cm');
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
+    fireEvent.blur(box);
+    expect(box).toHaveAccessibleDescription(`${problem} ${hint}`);
+    type('5');
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
+    type('1.234');
+    fireEvent.blur(box);
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
   });
 });
 

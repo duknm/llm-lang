@@ -1,8 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: loại câu NumberAnswer; thêm isAboutNumbers
 // 2026-12-29: thêm hasText để hỏi trước khi xóa câu đã có nội dung
 // 2026-12-29: tạo file, bản nháp của trình soạn quiz: đổi qua lại với API, so sánh, kiểm tra trước khi lưu (tách từ QuizEditor)
 
 import { quizFormDraftKey, readDraft } from '@/lib/authorDraft';
+import { hasFormulas } from '@/lib/formulas';
+import { findNumberProblem } from '@/lib/numberAnswer';
 import { gatherPassages, groupByPassage } from '@/lib/quizPassages';
 import type { ManageQuiz, QuizQuestionType, UpsertQuizInput } from '@/types/api';
 
@@ -10,6 +13,7 @@ const DEFAULT_PASS_PERCENT = 80;
 export const MAX_TIME_LIMIT = 300;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
+const TYPES: readonly unknown[] = ['SingleChoice', 'TypedAnswer', 'NumberAnswer'] satisfies QuizQuestionType[];
 
 export interface PassageDraft {
   /** Unique among passages and questions. */
@@ -20,7 +24,7 @@ export interface PassageDraft {
   source: string;
 }
 
-/** Keeps the fields of both types, so switching the type back and forth loses nothing. */
+/** Keeps the fields of all types, so switching the type back and forth loses nothing. */
 export interface QuestionDraft {
   key: number;
   id?: string;
@@ -30,7 +34,7 @@ export interface QuestionDraft {
   options: string[];
   /** Index in `options`, -1 when not chosen yet. */
   correctOption: number;
-  /** One accepted answer per line. */
+  /** One accepted answer per line, of a text or a number. */
   typedAnswers: string;
   explanation: string;
   wordText: string;
@@ -69,7 +73,7 @@ export function toQuestionDraft(q: QuestionInput, key: number, passageKey: numbe
     audioText: q.audioText ?? '',
     options: q.type === 'SingleChoice' ? q.options : ['', ''],
     correctOption: q.type === 'SingleChoice' ? q.options.indexOf(q.answers[0]) : -1,
-    typedAnswers: q.type === 'TypedAnswer' ? q.answers.join('\n') : '',
+    typedAnswers: q.type === 'SingleChoice' ? '' : q.answers.join('\n'),
     explanation: q.explanation ?? '',
     wordText: q.wordText ?? '',
     passageKey,
@@ -124,6 +128,11 @@ export const isSameBase = (a: QuizBase, b: QuizBase) =>
 export const hasText = (d: QuestionDraft) =>
   [d.prompt, d.audioText, ...d.options, d.typedAnswers, d.explanation, d.wordText].some((text) => text.trim());
 
+/** Whether the author works with formulas or numbers here. */
+export const isAboutNumbers = (form: QuizForm) =>
+  form.questions.some((d) => d.type === 'NumberAnswer' || [d.prompt, ...d.options, d.explanation].some(hasFormulas)) ||
+  form.passages.some((p) => hasFormulas(p.title) || hasFormulas(p.content));
+
 /** A new question on its own in which nothing was typed yet. */
 export const isBlank = (d: QuestionDraft) => !d.id && d.passageKey === null && !hasText(d);
 
@@ -145,6 +154,8 @@ export function itemOrder(form: QuizForm): number[] {
   return [...grouped, ...form.passages.map((p) => p.key).filter((key) => !grouped.includes(key))];
 }
 
+const answerLines = (d: QuestionDraft) => d.typedAnswers.split('\n').filter((line) => line.trim());
+
 /** `passageKeys`: the passages in the order they are sent, or null for an API that does not know them. */
 export function toQuestionInputs(questions: QuestionDraft[], passageKeys: number[] | null): UpsertQuizInput['questions'] {
   return questions.map((d) => {
@@ -157,7 +168,7 @@ export function toQuestionInputs(questions: QuestionDraft[], passageKeys: number
       options: isChoice ? d.options : [],
       answers: isChoice
         ? d.options.filter((_, index) => index === d.correctOption)
-        : d.typedAnswers.split('\n').filter((line) => line.trim()),
+        : answerLines(d),
       explanation: d.explanation || null,
       wordText: d.wordText || null,
       ...(passageKeys && { passageIndex: d.passageKey === null ? null : passageKeys.indexOf(d.passageKey) }),
@@ -206,7 +217,7 @@ function isQuizForm(value: unknown): value is QuizForm {
         isObject(d) &&
         Number.isInteger(d.key) &&
         isId(d.id) &&
-        (d.type === 'SingleChoice' || d.type === 'TypedAnswer') &&
+        TYPES.includes(d.type) &&
         areTexts(d.prompt, d.audioText, d.typedAnswers, d.explanation, d.wordText) &&
         Array.isArray(d.options) &&
         areTexts(...(d.options as unknown[])) &&
@@ -252,8 +263,12 @@ export function findProblems(form: QuizForm): QuizProblem[] {
 
   const checkQuestion = (d: QuestionDraft) => {
     if (!d.prompt.trim()) add(d.key, 'prompt', 'Chưa có câu hỏi.');
-    if (d.type === 'TypedAnswer') {
-      if (!d.typedAnswers.trim()) add(d.key, 'typedAnswers', 'Chưa có đáp án.');
+    if (d.type !== 'SingleChoice') {
+      const problem =
+        answerLines(d).length === 0
+          ? 'Chưa có đáp án.'
+          : d.type === 'NumberAnswer' && answerLines(d).map(findNumberProblem).find((found) => found !== null);
+      if (problem) add(d.key, 'typedAnswers', problem);
       return;
     }
     d.options.forEach((option, index) => {

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: sửa câu của khóa không gắn ngôn ngữ
 // 2026-12-28: nút trên điện thoại cao ít nhất 44px
 // 2026-12-24: tạo file
 
@@ -63,7 +64,7 @@ export function LessonReviewPanel({ lessonId, hasLanguage }: { lessonId: string;
             <p className="text-ink-soft">
               {hasLanguage
                 ? roomMessage(data)
-                : 'Khóa học này chưa chọn ngôn ngữ nên chưa thêm từ vào Ôn tập được. Tác giả cần chọn ngôn ngữ cho khóa học.'}
+                : 'Khóa học này không gắn ngôn ngữ nên không thêm từ vào Ôn tập được. Muốn thêm thì tác giả cần chọn ngôn ngữ cho khóa học.'}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca câu trả lời bằng số
 // 2026-12-29: thêm ca mã lần nộp rỗng
 // 2026-12-28: thêm ca quá giới hạn thì không kiểm tra từng câu, từng bài đọc; đo độ dài như lúc lưu
 // 2026-12-28: thêm ca danh sách bài đọc đã sai thì chỉ có một lỗi
@@ -59,6 +60,29 @@ public class QuizValidatorTests
     [InlineData(11, false)]
     public void LimitsTypedAnswerCount(int count, bool valid) =>
         Assert.Equal(valid, IsValid(Typed with { Answers = Repeat(count) }));
+
+    [Fact]
+    public void ChecksNumberAnswers()
+    {
+        var number = Typed with { Type = QuizQuestionType.NumberAnswer, Answers = ["1/2"] };
+        string[] Errors(UpsertQuizQuestionRequest question) => new UpsertQuizRequestValidator()
+            .Validate(new UpsertQuizRequest([question], 80)).Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}").ToArray();
+
+        Assert.Empty(Errors(number));
+        Assert.Empty(Errors(number with { Options = [], Answers = Repeat(10) }));
+        Assert.Equal(["Questions[0].Options: Câu trả lời bằng số không có lựa chọn."], Errors(number with { Options = ["1/2", "1"] }));
+        foreach (var answers in new[] { null, [], Repeat(11) })
+            Assert.Equal(["Questions[0].Answers: Câu trả lời bằng số cần 1 đến 10 đáp án."], Errors(number with { Answers = answers! }));
+        foreach (var text in new[] { null, " ", new string('9', 301) })
+            Assert.StartsWith("Questions[0].Answers: Mỗi đáp án cần có chữ", Assert.Single(Errors(number with { Answers = [text!] })));
+        // Every wrong answer is named.
+        Assert.Equal(
+            ["Questions[0].Answers: Đáp án \"1.234\" có nhiều cách hiểu. Hãy viết 1234 hoặc 1,234.",
+             "Questions[0].Answers: Đáp án \"nửa\" không đọc được thành số. Viết như 0,5 hoặc 1/2 hoặc -3, không ghi đơn vị."],
+            Errors(number with { Answers = ["1.234", "0,5", "nửa"] }));
+        // Only for this type.
+        Assert.Empty(Errors(Typed with { Answers = ["1.234", "nửa"] }));
+    }
 
     [Fact]
     public void ComparesOptionsExactly()

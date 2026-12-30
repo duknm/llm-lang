@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ngôn ngữ để rỗng là hợp lệ
 // 2026-12-24: thêm test chuyển bài giữa các chương, hai người xóa cùng lúc
 // 2026-12-23: thêm ca ngôn ngữ và Track của khóa học
 // 2026-12-18: đổi namespace sang Llm.* (đổi tên dự án thành LLM)
@@ -148,11 +149,12 @@ public class CourseManageServiceTests
     }
 
     [Theory]
-    [InlineData("", null, false)]
+    [InlineData(null, null, false)]
+    [InlineData("", null, true)] // no language
     [InlineData("zh", null, true)]
     [InlineData("zh", 50, true)]
     [InlineData("zh", 51, false)]
-    public void CourseValidator_RequiresLanguage_AndLimitsTrack(string language, int? trackLength, bool valid)
+    public void CourseValidator_RequiresAChoiceOfLanguage_AndLimitsTrack(string? language, int? trackLength, bool valid)
     {
         var track = trackLength is { } length ? new string('a', length) : null;
         var request = new UpsertCourseRequest("slug", "Title", "", CourseLevel.Beginner, null, 1, false, language, track);

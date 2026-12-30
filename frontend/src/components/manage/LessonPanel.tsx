@@ -1,11 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ẩn tab Từ vựng khi khóa không gắn ngôn ngữ và bài không có từ
 // 2026-12-29: tên dài không đẩy nút "Thao tác khác" ra ngoài màn hình điện thoại
 // 2026-12-29: sửa quiz ở trang riêng thay cho cửa sổ; xong thì vị trí bàn phím về lại nút đã mở
 // 2026-12-29: lời báo đã xóa bài đi theo khi chuyển trang
 // 2026-12-29: tạo file, một bài học ở tab Nội dung: bài giảng, từ vựng, quiz (tách từ ManagePage)
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
@@ -61,6 +62,9 @@ export function LessonPanel({
   const query = useQuery({ queryKey: ['lesson', lesson.id], queryFn: () => apiClient.getLesson(lesson.id) });
   const detail = shownData(query);
   const language = languages.find((l) => l.code === course.languageCode);
+  // A course without a language has no use for words, but none that are there may be out of reach. Until the lesson is
+  // loaded nobody knows, so an address with this tab waits.
+  const hasWordsTab = course.languageCode !== null || (detail ? detail.words.length > 0 : tab === 'words');
 
   const [editing, setEditing] = useState<{ lesson: LessonDetail; isTitleFirst: boolean } | null>(null);
   const [isOpening, setIsOpening] = useState(false);
@@ -114,6 +118,7 @@ export function LessonPanel({
     onError: (error) => showWriteError(error, 'Không thể xóa bài học.'),
   });
 
+  if (tab === 'words' && !hasWordsTab) return <Navigate to={tabLink(lesson.id, 'lecture')} replace />;
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
@@ -157,7 +162,7 @@ export function LessonPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line">
         <nav aria-label="Các phần của bài" className="-mb-px flex">
-          {TABS.map(({ tab: name, label }) => (
+          {TABS.filter(({ tab: name }) => name !== 'words' || hasWordsTab).map(({ tab: name, label }) => (
             <Link
               key={name}
               to={tabLink(lesson.id, name)}

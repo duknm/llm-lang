@@ -1,35 +1,63 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ô có dấu và công thức: kèm bản hiện thử, báo công thức viết sai
 // 2026-12-29: tạo file, lời báo ngay dưới ô cần sửa của trình soạn quiz
 
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import type { ReactNode } from 'react';
+import { MarkPreview } from '@/components/MarkPreview';
 import { StatusText } from '@/components/StatusText';
+import { findFormulaProblem } from '@/lib/formulas';
 import type { QuizProblem } from '@/lib/quizForm';
 
 /**
  * Around a field of the quiz editor: names it with `data-field`, so that saving can lead to it, and says below what is
  * wrong with it. Spread the props on the control.
+ *
+ * With `markedText`, the text of a field that may hold marks and formulas: also shows how it will look, and warns about
+ * a formula that cannot be drawn. That does not keep the quiz from being saved.
  */
 export function FieldProblem({
   field,
-  problems,
+  problems = [],
+  markedText,
   children,
 }: {
   field: string;
   /** All of the open item. */
-  problems: QuizProblem[];
-  children: (props: { 'data-field': string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode;
+  problems?: QuizProblem[];
+  markedText?: string;
+  children: (props: {
+    'data-field': string;
+    'data-takes-formula'?: true;
+    'aria-invalid'?: true;
+    'aria-describedby'?: string;
+  }) => ReactNode;
 }) {
   const id = useId();
   const message = problems.find((problem) => problem.field === field)?.message;
+  const warning = useMemo(() => (markedText === undefined ? null : findFormulaProblem(markedText)), [markedText]);
+  const warningId = `${id}-formula`;
   return (
     <>
-      {children({ 'data-field': field, ...(message && { 'aria-invalid': true, 'aria-describedby': id }) })}
+      {children({
+        'data-field': field,
+        ...(markedText !== undefined && { 'data-takes-formula': true }),
+        ...(message && { 'aria-invalid': true }),
+        ...((message || warning) && { 'aria-describedby': [message && id, warning && warningId].filter(Boolean).join(' ') }),
+      })}
       {message && (
         // Hidden as text: inside a label it would become part of the name, and be read out twice.
         <div id={id} aria-hidden="true">
           <StatusText tone="danger" className="font-normal">
             {message}
+          </StatusText>
+        </div>
+      )}
+      {markedText !== undefined && <MarkPreview text={markedText} />}
+      {warning && (
+        <div id={warningId} aria-hidden="true">
+          <StatusText tone="warning" className="font-normal">
+            {warning}
           </StatusText>
         </div>
       )}

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca câu trả lời bằng số
 // 2026-12-29: tạo file, kết quả của lớp theo từng bài quiz
 
 using Llm.Application.Common.Exceptions;
@@ -363,6 +364,32 @@ public class CourseQuizResultsTests
         Assert.Equal([("goed", 4), ("gone", 2), ("d", 1), ("e", 1), ("f", 1)], question.WrongAnswers.Select(a => (a.Text, a.Learners)));
         Assert.Equal(CourseProgressService.MaxWrongAnswers, question.WrongAnswers.Count);
         Assert.Empty(question.Options);
+        Assert.False(question.HasEditedAnswers);
+    }
+
+    [Fact]
+    public async Task NumberAnswers_PutWrongOnesTogetherByValue_AndShowTheMostCommonSpelling()
+    {
+        await using var db = await TestDb.CreateSeededAsync();
+        var quiz = await QuizAsync(db, Lesson, 1);
+        quiz.Questions[0].Type = QuizQuestionType.NumberAnswer;
+        quiz.Questions[0].Options = [];
+        quiz.Questions[0].Answers = ["2"];
+        await db.SaveChangesAsync();
+        // "1.234" has two meanings, so it is neither 1234 nor 1,234.
+        string[] given = ["1/2", "0,5", "0,5", "2/4", "0.5", "1.234", "1.234", "1.234", "1234", "1 234", "1,234", "x", "2,0"];
+        var users = given.Select((_, i) => new User { Email = $"u{i}@example.com", DisplayName = $"U{i}" }).ToList();
+        db.Users.AddRange(users);
+        await EnrollAsync(db, Course, users.Select(u => u.Id).ToArray());
+        for (var i = 0; i < given.Length; i++)
+            await AnswerAsync(db, users[i].Id, quiz, i, given[i]);
+
+        var question = (await ResultAsync(db)).Questions[0];
+
+        Assert.Equal((13, 12, 0), (question.AnsweredLearners, question.WrongLearners, question.UnmatchedLearners));
+        Assert.Equal([("0,5", 5), ("1.234", 3)], question.WrongAnswers.Take(2).Select(a => (a.Text, a.Learners)));
+        Assert.Equal([1, 1, 2], question.WrongAnswers.Skip(2).Select(a => a.Learners).Order());
+        Assert.Equal(QuizQuestionType.NumberAnswer, question.Type);
         Assert.False(question.HasEditedAnswers);
     }
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu trả lời là số thì gom theo giá trị
 // 2026-12-29: tạo file (chuyển từ CourseProgressService), dùng chung cho quiz trong chương và bài tập về nhà
 
 using System.Linq.Expressions;
@@ -130,7 +131,7 @@ internal static class QuizResults
         var wrongAnswers = isChoice
             ? []
             : written.Where(g => !g.IsCorrect)
-                .GroupBy(g => QuizGrading.NormalizeTyped(g.Text))
+                .GroupBy(g => QuizGrading.GroupKey(question.Type, g.Text))
                 // Shown as most of them wrote it.
                 .Select(g => new AnswerCountItem(
                     g.OrderByDescending(r => r.Learners).ThenBy(r => r.Text, StringComparer.Ordinal).First().Text, Count(g)))

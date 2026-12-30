@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2026-12-30: công thức trong chữ của quiz cuộn trong khung riêng; --formula-bar-height
    2026-12-29: thêm --page-bar-height cho đầu trang dính của trang soạn quiz
    2026-12-29: thêm --header-height, đo thay cho số viết cứng
    2026-12-28: ẩn con mắt có sẵn của Edge trong ô mật khẩu
@@ -20,6 +21,8 @@
     --header-height: 0px;
     /* Height of a bar of the page itself that stays below that header. */
     --page-bar-height: 0px;
+    /* Height of the FormulaBar over the fields of the quiz editor. */
+    --formula-bar-height: 0px;
     /* Height of the BottomBar on the page, if any. */
     --bottom-bar-height: 0px;
     /* Scrollbars, select lists and other parts drawn by the browser. */
@@ -64,6 +67,28 @@
       @apply outline outline-2 -outline-offset-2 outline-accent-text;
     }
   }
+}
+
+/* A formula in a quiz text. One wider than the screen scrolls in its own box, never the page. */
+.formula {
+  /* Not inline-block: with a scroll box that would stand on its lower edge and not on the line of the text. */
+  @apply inline-flex overflow-x-auto overflow-y-hidden py-0.5;
+  /* A square root reaches a little past its own box, which alone would bring up a scrollbar. */
+  @apply -mr-1 max-w-[calc(100%+0.25rem)] pr-1;
+}
+/* The parts of a formula that takes several lines: fractions above each other must not touch. */
+.formula .base {
+  @apply my-0.5;
+}
+.formula-block {
+  @apply block overflow-x-auto overflow-y-hidden py-1;
+}
+.formula-block > .katex-display {
+  @apply my-1;
+}
+/* What gets the focus stops below the bar. */
+.formula-bar ~ * :is(input, textarea, select, button) {
+  scroll-margin-top: var(--formula-bar-height);
 }
 
 /* Markdown Typography for Lessons */

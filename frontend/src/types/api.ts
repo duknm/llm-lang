@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm loại câu NumberAnswer; languageCode rỗng là khóa không gắn ngôn ngữ
 // 2026-12-30: MyAssignment và MyAssignmentResult có thêm serverNow
 // 2026-12-29: thêm type bài tập về nhà, mã lỗi QuizErrorCode; kết quả nộp quiz có submittedAt, isRepeat, answersOpenAt
 // 2026-12-29: thêm AdminUser; ghi chú lỗi 429 của đổi mật khẩu
@@ -69,10 +70,10 @@ export interface CourseSummary {
   description: string;
   level: CourseLevel;
   thumbnailUrl?: string | null;
-  /** null for courses saved before a language was required. */
+  /** null for a course that teaches no language, such as Math. */
   languageCode: string | null;
   languageName: string | null;
-  /** Exam label, e.g. "HSK", "TOEIC". */
+  /** Subject or exam, e.g. "Toán 6", "HSK". */
   track: string | null;
   status: CourseStatus;
   /** Missing when the API is older than this field. The invite code is never here: see `getInviteCode`. */
@@ -165,6 +166,7 @@ export interface UpsertCourseInput {
   thumbnailUrl?: string | null;
   orderIndex: number;
   sequentialLock?: boolean;
+  /** Empty for no language. The API refuses null, and refuses to take the language from a course that has words. */
   languageCode: string;
   track?: string | null;
   /** Left out: keeps the current value, or Public for a new course. */
@@ -261,7 +263,8 @@ export interface ManageDashboardStats {
 
 // Quizzes. A lesson with a quiz is completed only by passing it.
 
-export type QuizQuestionType = 'SingleChoice' | 'TypedAnswer';
+/** `NumberAnswer`: typed as well, but compared by value, so 0,5 and 1/2 are the same. */
+export type QuizQuestionType = 'SingleChoice' | 'TypedAnswer' | 'NumberAnswer';
 
 export interface LessonQuiz {
   questionCount: number;
@@ -272,7 +275,7 @@ export interface LessonQuiz {
   timeLimitMinutes?: number | null;
 }
 
-/** A text shared by questions that stand next to each other. Plain text with [u] and [b] marks (see `MarkedText`). */
+/** A text shared by questions that stand next to each other. Plain text with formulas, [u] and [b] marks (see `MarkedText`). */
 export interface QuizPassage {
   id: string;
   /** At most 200 characters. */
@@ -290,7 +293,7 @@ export interface QuizQuestion {
   prompt: string;
   /** Text to read aloud. */
   audioText: string | null;
-  /** Empty for TypedAnswer. */
+  /** Empty unless it is a SingleChoice. */
   options: string[];
   passageId?: string | null;
 }
@@ -468,7 +471,7 @@ export interface LearnerAnswer {
   /** The answers of the question as it is now. Empty for `PromptChanged` and `Deleted`. */
   currentAnswers: string[];
   // Also of the question as it is now, and also empty for those two. Not sent by an API older than these fields.
-  /** Also empty for TypedAnswer. */
+  /** Also empty unless it is a SingleChoice. */
   options?: string[];
   explanation?: string | null;
   audioText?: string | null;
@@ -555,11 +558,11 @@ export interface QuestionStats {
   blankLearners: number;
   /** null when nobody has answered. */
   wrongPercent: number | null;
-  /** Every option; empty for TypedAnswer. */
+  /** Every option; empty unless it is a SingleChoice. */
   options: AnswerCount[];
   /** Chose an option that is not there any more. */
   unmatchedLearners: number;
-  /** For TypedAnswer: at most 5, the most common first, without blank ones. */
+  /** Of typed answers: at most 5, the most common first, without blank ones. Numbers of the same value count as one. */
   wrongAnswers: AnswerCount[];
   /** Someone answered before the question was saved last, so it may have been graded with other answers. */
   hasEditedAnswers: boolean;

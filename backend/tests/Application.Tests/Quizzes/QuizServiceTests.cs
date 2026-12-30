@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca câu trả lời bằng số
 // 2026-12-29: theo hàm khởi tạo mới của QuizService; thêm test nộp lại cùng một mã và mã của người khác
 // 2026-12-23: GET quiz không có WordText, nộp bài chụp lại WordText
 // 2026-12-23: kết quả chấm có PassPercent
@@ -82,6 +83,30 @@ public class QuizServiceTests
         Assert.DoesNotContain("answers", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("explanation", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("wordText", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task NumberAnswer_IsGradedByValue_AndShowsItsAnswerOnlyAfterwards()
+    {
+        await using var db = await TestDb.CreateSeededAsync();
+        db.Enrollments.Add(new Enrollment { UserId = SeedIds.Learner, CourseId = SeedIds.CppCourse });
+        var question = new QuizQuestion { OrderIndex = 1, Type = QuizQuestionType.NumberAnswer, Prompt = "Half", Answers = ["271828/2"] };
+        db.Quizzes.Add(new Quiz { LessonId = SeedIds.CppLesson1, Questions = [question] });
+        await db.SaveChangesAsync();
+        var service = Service(db, FakeCurrentUser.Learner);
+
+        var quiz = await service.GetAsync(SeedIds.CppLesson1, Ct);
+        Assert.Equal(QuizQuestionType.NumberAnswer, quiz.Questions[0].Type);
+        Assert.Empty(quiz.Questions[0].Options);
+        Assert.DoesNotContain("271828", JsonSerializer.Serialize(quiz, JsonSerializerOptions.Web));
+
+        async Task<QuizAnswerResult> SubmitAsync(string? given) =>
+            (await service.SubmitAsync(SeedIds.CppLesson1, new([new(question.Id, given)]), Ct)).Results.Single();
+        var right = await SubmitAsync("135.914");
+        Assert.Equal((true, "135.914"), (right.IsCorrect, right.GivenAnswer));
+        Assert.Equal(["271828/2"], right.CorrectAnswers);
+        Assert.False((await SubmitAsync("135914 cm")).IsCorrect);
+        Assert.False((await SubmitAsync(null)).IsCorrect);
     }
 
     [Fact]

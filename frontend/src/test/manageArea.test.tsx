@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: theo tên mới của ô "Môn hoặc kỳ thi"
 // 2026-12-29: tạo khóa rồi mở: chờ được lúc trang danh sách nhường chỗ cho trang khóa
 // 2026-12-29: /manage luôn là danh sách khóa: bỏ bốn ca về khóa nhớ, thêm ca rời màn đang soạn bằng "Quản lý" và "Các khóa"
 // 2026-12-29: thêm ca đóng cửa sổ tạo khóa, hủy hoặc lưu ngay sau khi soạn tiếp
@@ -588,7 +589,7 @@ describe('What is loaded in the background', () => {
   it('the course form follows the course until something is changed in it', async () => {
     const { routes, calls } = openApp(`${COURSE}/settings`);
     const title = await screen.findByLabelText('Tên khóa học');
-    const track = screen.getByLabelText('Kỳ thi (tùy chọn)');
+    const track = screen.getByLabelText('Môn hoặc kỳ thi (tùy chọn)');
     const reload = async (next: string) => {
       routes['GET /api/manage/courses/c-1'] = () => course('c-1', { title: next });
       const later = Date.now() + 3_600_000;

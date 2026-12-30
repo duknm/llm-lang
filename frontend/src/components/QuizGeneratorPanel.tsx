@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: khóa không gắn ngôn ngữ thì chỉ hiện khi bài có từ
 // 2026-12-29: chỉ tới tab Từ vựng thay cho nút cũ
 // 2026-12-24: màu theo vai trò, cảnh báo và lỗi có icon
 // 2026-12-23: số câu tự giảm theo chỗ còn lại
@@ -119,11 +120,14 @@ function GeneratorForm({
 /** Makes quiz questions from the saved words of the lesson and hands them over as drafts. */
 export function QuizGeneratorPanel({
   lessonId,
+  isHiddenWithoutWords,
   existing,
   room,
   onGenerate,
 }: {
   lessonId: string;
+  /** For a course without a language: then most lessons will never have words. */
+  isHiddenWithoutWords: boolean;
   /** Questions already in the quiz, so that they are not made again. */
   existing: GeneratedQuestion[];
   /** How many questions still fit in the quiz. */
@@ -134,11 +138,12 @@ export function QuizGeneratorPanel({
   const saved = useQuery({
     queryKey: ['manage-lesson-words', lessonId],
     queryFn: () => apiClient.getManageLessonWords(lessonId),
-    enabled: isOpen,
+    enabled: isOpen || isHiddenWithoutWords,
     staleTime: Infinity,
     gcTime: 0,
   });
 
+  if (isHiddenWithoutWords && !isOpen && !saved.data?.words.length) return null;
   if (!isOpen) {
     return (
       <Button type="button" variant="outline" onClick={() => setIsOpen(true)}>

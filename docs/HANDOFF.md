@@ -6,28 +6,28 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 1. Mục tiêu
 
-- Web **học ngoại ngữ**, miễn phí, giao diện chủ đề **mèo mun**. Người học đầu tiên là người thân, học cả **giao tiếp** lẫn **luyện thi**.
+- Web **học ngoại ngữ**, dạy thêm **Toán**, miễn phí, giao diện chủ đề **mèo mun**. Người học đầu tiên là người thân, học cả **giao tiếp** lẫn **luyện thi**.
 - Ngôn ngữ đầu tiên: **tiếng Trung** (mới bắt đầu, HSK 3.0, TOCFL, giản thể + phồn thể) và **tiếng Anh** (mới bắt đầu, TOEIC, IELTS). Sau mở rộng 15–20 ngôn ngữ.
 - **Một người làm** cả backend lẫn frontend. **Không thu phí, không đặt mốc thời gian**, chỉ dùng hạ tầng gói miễn phí.
 - Repo chuyển từ CodeForge (web dạy code, đồ án môn học). Phần chấm code, chế độ Mock và tên cũ đã gỡ hết.
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10E (bài về nhà có hạn nộp), nhánh `feat/homework`. Cả hai đợt (database và API; giao diện và tài liệu) đã commit. Đợt sửa sau review (nhận nhầm bài vừa lưu, kẹt khi người được chọn rời lớp, máy sai giờ, vài lỗi nhỏ) xong code, **chưa commit**; API có thêm `serverNow`. Có một migration, `AddAssignments`: sao lưu Neon trước khi merge.
-- **`main`:** tới hết giai đoạn 10D1 (PR #22, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10H1 (khóa không gắn ngôn ngữ, công thức trong quiz, câu trả lời bằng số), nhánh `feat/math`. Xong code, **chưa commit**. Không có migration, không thêm package.
+- **`main`:** tới hết giai đoạn 10E (PR #23, merge 30/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
-- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp. Chi tiết: [FEATURES.md](FEATURES.md).
+- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số. Chi tiết: [FEATURES.md](FEATURES.md).
 
 **Kết quả kiểm tra mới nhất** (Windows):
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10E, đợt sửa |
-| `dotnet test backend/App.sln` | 591 passed, 0 failed | 10E, đợt sửa |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10H1 |
+| `dotnet test backend/App.sln` | 739 passed, 0 failed (chạy thành ba phần bằng `dotnet vstest`) | 10H1 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10E, đợt sửa |
-| `npm test` (frontend) | 35 file, 1355 passed, 0 failed | 10E, đợt sửa |
-| `npm run build` (frontend) | Thành công | 10E, đợt sửa |
+| `npm run lint` (frontend) | Không lỗi | 10H1 |
+| `npx vitest run --maxWorkers=10` (frontend) | 38 file, 1556 passed, 0 failed | 10H1 |
+| `npm run build` (frontend) | Thành công | 10H1 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -52,7 +52,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 **Deploy, việc cần nhớ** (chi tiết: [DEPLOY.md](DEPLOY.md)):
 - PR có migration thì **sao lưu Neon trước khi merge** (mục 8, 10).
 - Trên Render phải có `Proxy__ForwardLimit=3` (mục 6).
-- Lùi về bản cũ: đọc mục 9 trước. Lùi API về trước 8C mà không chuẩn bị là **lộ khóa Riêng tư**. Không chạy Down của migration trên web thật.
+- Lùi về bản cũ: đọc mục 9 trước. Lùi API về trước 10H1 thì quiz có câu số lỗi 500. Lùi API về trước 8C mà không chuẩn bị là **lộ khóa Riêng tư**. Không chạy Down của migration trên web thật.
 
 ## 3. File liên quan
 
@@ -106,7 +106,8 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 | 10L3 | Người dạy xem câu sai có đủ bài đọc, lựa chọn, giải thích | #21 |
 | 10L4 | Tab Bài tập: kết quả theo từng bài, câu lớp hay sai, tỉ lệ đúng theo chương | #21 |
 | 10D1 | Admin đặt lại mật khẩu, xóa tài khoản; tự đổi mật khẩu; đổi mật khẩu là đăng xuất phiên cũ | #22 |
-| 10E | Bài về nhà có hạn nộp, hạn riêng, nộp trễ, giấu đáp án tới hạn; nộp lại không ra hai lần làm; quiz không giới hạn giờ có bản nháp | chưa merge |
+| 10E | Bài về nhà có hạn nộp, hạn riêng, nộp trễ, giấu đáp án tới hạn; nộp lại không ra hai lần làm; quiz không giới hạn giờ có bản nháp | #23 |
+| 10H1 | Khóa không gắn ngôn ngữ, công thức `$...$` trong quiz và hàng nút chèn, câu trả lời bằng số chấm theo giá trị | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -127,23 +128,25 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 - **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
 - **Đếm "còn bao lâu" bằng `dueAt` trừ giờ của máy, và dùng `now` cũ hơn lúc tải** → chữ "Còn 1 giờ 21 phút" lệch một phút, máy sai giờ thì lệch cả hạn → đổi mốc của API sang giờ máy bằng `serverNow` (`deviceTime`), và không cho `now` nhỏ hơn lúc tải. Chỉ dựa vào `closesInSeconds` là chưa đủ: bài cho nộp trễ thì nó là `null`.
+- **Cho công thức trong dòng một khung cuộn vừa khít** → mọi căn bậc hai hiện một thanh cuộn thừa, vì KaTeX vẽ căn dài hơn khung khoảng 2px; chụp ảnh bằng trình duyệt không giao diện với `--hide-scrollbars` thì không thấy → `.formula` chừa thêm 4px, và khi đo phải để thanh cuộn hiện.
 - **Menu ⋯ nằm bên trái trên điện thoại** → danh sách của `PopupMenu` mở sang trái nên thò ra ngoài màn hình; jsdom không bắt được → nút ⋯ phải nằm sát bên phải.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem đợt sửa của 10E, commit, **sao lưu Neon** rồi merge. Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem 10H1, commit rồi merge (không có migration). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
-Thứ tự làm, chốt ngày 29/12/2026. Việc 4 trở đi làm sau kỳ thi vào 10:
+Thứ tự làm, chốt ngày 29/12/2026. Việc 5 trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **10H** Toán và ảnh | Khóa không gắn ngôn ngữ, công thức trong quiz, chấm đáp án số; tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
-| 2 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz và bài về nhà. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
-| 3 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
-| 4 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
-| 5 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
-| 6 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
-| 7 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
+| 1 | **10H2** Hình vẽ và ảnh | Tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
+| 2 | **10H3** Công thức từ Word | Đọc công thức của Word khi nhập đề, đổi thành `$...$` |
+| 3 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz và bài về nhà. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
+| 4 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
+| 5 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
+| 6 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
+| 7 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
+| 8 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
 
 - **Soạn khóa học (giai đoạn 9)** làm xen kẽ: đủ 6 khóa, Trung (mới bắt đầu, HSK, TOCFL) và Anh (mới bắt đầu, TOEIC, IELTS). Claude soạn, Gemini soát, người dùng duyệt.
 - **Phần nghe có file âm thanh:** tạm gác, chưa xếp lịch.
@@ -178,6 +181,8 @@ Muốn đổi điểm nào thì sửa bảng này cùng tài liệu liên quan. 
 | D22 | **Nghĩa tiếng Việt của kho `Word` soạn trong repo**, ở `scripts/hsk3-2026-1.vi.tsv`, là nguồn duy nhất: không có trang sửa, không gọi API dịch. Script gộp vào JSON, API ghi đè `MeaningVi` trong DB mỗi lần khởi động (nguồn trống thì giữ). Nghĩa tự viết với AI hỗ trợ, tham khảo CVDICT (CC BY-SA 4.0) |
 | D23 | **Một thẻ ôn trỏ tới đúng một từ: `Word` hoặc `LessonWord`.** Từ của bài vào Ôn tập khi người học tự thêm, theo từng bài, chung hạn mức 10 thẻ mới/ngày. Mất quyền xem khóa thì thẻ ẩn, không xóa. Author xóa từ, bài, chương hay khóa thì thẻ mất theo, và giao diện hỏi trước |
 | D24 | **Khóa Riêng tư chỉ vào được bằng mã mời**, không thu phí, không hết hạn, không giới hạn số người, không duyệt từng người. `Status` và `Visibility` độc lập. Người ngoài nhận 404 như khóa không tồn tại. Mỗi khóa một mã, chỉ chủ khóa và Admin xem được; muốn chặn ai thì xóa khỏi lớp **và** đổi mã. Xóa khỏi lớp chỉ xóa `Enrollment`, giữ tiến độ và thẻ ôn |
+| D25 | **Khóa học có thể không gắn ngôn ngữ** (Toán, môn khác). Không tạo `Language` giả cho môn học. Người soạn phải chọn rõ; khóa đã có từ vựng thì không bỏ ngôn ngữ được |
+| D26 | **Đáp án số so theo giá trị, chấm ở backend**, bằng phân số chính xác, không có sai số. Frontend đọc số chỉ để nhắc và báo lỗi khi soạn |
 
 **Chưa chốt:** hiện không có câu hỏi nào đang chờ. Thứ tự ở [mục 6](#6-bước-tiếp-theo) còn có thể đổi; phần nghe có file âm thanh chưa có lịch.
 
@@ -217,7 +222,7 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - **Chưa có test tự động với Postgres**; test backend dùng EF InMemory (mục 5).
 - **Test frontend dùng `fetch` giả.** Còn thiếu ca chạy đúng (mới có ca lỗi) cho: hồ sơ (trừ nhãn Riêng tư, khung Dạng chữ và khung Đổi mật khẩu).
 - **CI chỉ build + test**: frontend chưa chạy `npm run lint`, `scripts/` không có CI.
-- **Hai file dùng chung hai bên nhưng CI chỉ chạy một bên:** sửa `frontend/public/chuong-mau.json` thì CI backend không chạy; sửa `backend/tests/Application.Tests/Lessons/word-match-cases.json` thì CI frontend không chạy. Tự chạy test bên kia ở máy.
+- **Ba file dùng chung hai bên nhưng CI chỉ chạy một bên:** sửa `frontend/public/chuong-mau.json` thì CI backend không chạy; sửa `word-match-cases.json` hoặc `number-cases.json` (trong `backend/tests/Application.Tests/`) thì CI frontend không chạy. Tự chạy test bên kia ở máy.
 - **`npm test` cố ý in ra vài lỗi:** `reading 'slice'` hai lần (thẻ hỏng, `review.test.tsx`), `reading 'flatMap'` hai lần (`CrashPage`, `easierUi.test.tsx`), `is not a decodable element ID` hai lần (link mời hỏng, `privateCourses.test.tsx`; có khi chỉ hiện với `--reporter=verbose`). Lỗi khác, hay cảnh báo `not wrapped in act(...)`, là do thay đổi mới.
 - **Ca sinh quiz "for every seed"** mất khoảng 6 giây, giới hạn 15 giây. Máy bận thì có thể đỏ vì quá giờ: chạy lại một mình.
 - **`examImport.test.tsx` chạy khoảng 45 giây**, có thể đỏ vì quá giờ khi máy bận (chưa kịp đọc xong file). Chạy lại một mình thì xanh.

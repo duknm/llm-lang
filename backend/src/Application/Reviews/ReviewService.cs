@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ẩn thẻ của khóa không gắn ngôn ngữ
 // 2026-12-26: thẻ trả thêm mã và font của dạng chữ thứ hai
 // 2026-12-24: bài học bị xóa giữa chừng thì trả 404 khi xem hoặc thêm từ của bài
 // 2026-12-24: thẻ của từ trong bài học: thêm, lọc theo khóa, ẩn khi mất quyền xem khóa; từ bị xóa lúc đang chấm trả 404
@@ -36,8 +37,7 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
                 c.Word.Language.TtsLocale, c.Word.Text, c.Word.TextAlt, c.Word.Language.TextAltLang,
                 c.Word.Language.TextAltFontFamily, c.Word.Reading, c.Word.MeaningVi,
                 MeaningsOf(c.Word.Extra), null)
-            // Cards are only added to a course that has a language. It keeps one from then on, and a lesson never moves
-            // to another course.
+            // Only cards of courses with a language get here (VisibleCards).
             : new ReviewWordResponse(
                 c.LessonWord.Id, c.LessonWord.Lesson.Chapter.Course.Language!.Code,
                 c.LessonWord.Lesson.Chapter.Course.Language!.Direction, c.LessonWord.Lesson.Chapter.Course.Language!.FontFamily,
@@ -188,7 +188,9 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
 
     /// <summary>
     /// The caller's cards that they may see now. Cards of lesson words are hidden, not deleted, while the course cannot be
-    /// opened: the same rule as LessonService.RequireAccessAsync, except that a lesson locked again keeps its cards.
+    /// opened: the same rule as LessonService.RequireAccessAsync, except that a lesson locked again keeps its cards. Also
+    /// while the course has no language, whoever asks: cards are only added to a course that has one, and it is kept once
+    /// there are words, but both may be saved at the same moment.
     /// </summary>
     private IQueryable<ReviewCard> VisibleCards(Guid userId)
     {
@@ -196,10 +198,11 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
         var isAuthor = currentUser.Role == UserRole.Author;
         return db.ReviewCards.Where(c => c.UserId == userId
             && (c.LessonWordId == null
-                || isAdmin
-                || (isAuthor && c.LessonWord!.Lesson.Chapter.Course.OwnerId == userId)
-                || (c.LessonWord!.Lesson.Chapter.Course.Status == CourseStatus.Published
-                    && db.Enrollments.Any(e => e.UserId == userId && e.CourseId == c.LessonWord.Lesson.Chapter.CourseId))));
+                || (c.LessonWord!.Lesson.Chapter.Course.LanguageId != null
+                    && (isAdmin
+                        || (isAuthor && c.LessonWord.Lesson.Chapter.Course.OwnerId == userId)
+                        || (c.LessonWord.Lesson.Chapter.Course.Status == CourseStatus.Published
+                            && db.Enrollments.Any(e => e.UserId == userId && e.CourseId == c.LessonWord.Lesson.Chapter.CourseId))))));
     }
 
     /// <summary>Stores the new card state and one log row. The state before the review comes from the database.</summary>

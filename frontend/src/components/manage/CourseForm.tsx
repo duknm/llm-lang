@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm lựa chọn "Không gắn ngôn ngữ"; "Kỳ thi" thành "Môn hoặc kỳ thi"
 // 2026-12-29: cửa sổ khóa học dùng cho cả sửa khóa; tách câu hỏi khi đổi chế độ để thẻ khóa học dùng chung
 // 2026-12-29: cửa sổ tạo khóa đã nhập gì thì hỏi trước khi đóng
 // 2026-12-29: tạo file, form thông tin khóa học dùng cho cửa sổ tạo khóa và tab Cài đặt (tách từ ManagePage)
@@ -18,7 +19,13 @@ import type { CourseDetail, CourseLevel, CourseSummary, CourseVisibility, Upsert
 const SAVE_KEY = ['save-course'];
 
 /** Suggestions only: any text is allowed. */
-const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS', 'Thi vào 10'];
+const TRACK_SUGGESTIONS = ['HSK', 'TOCFL', 'TOEIC', 'IELTS', 'Thi vào 10', 'Toán 6', 'Toán 9'];
+
+/** Value of the row for a course without a language. The empty one is the row that asks to choose. */
+const NO_LANGUAGE = '-';
+
+/** `languageCode`: null until something is chosen, because empty already is a choice: no language. */
+type CourseFormState = Omit<UpsertCourseInput, 'languageCode'> & { languageCode: string | null };
 
 export const VISIBILITIES: Record<CourseVisibility, { label: string; explanation: string }> = {
   Public: { label: 'Công khai', explanation: 'Khi khóa đã xuất bản, ai cũng thấy và tự đăng ký học được.' },
@@ -75,20 +82,20 @@ export const visibilityQuestion = (course: CourseSummary, visibility: CourseVisi
     ? `Ai cũng sẽ thấy khóa này${course.status === 'Draft' ? ' khi khóa được xuất bản' : ''} và tự đăng ký học được, không cần mã mời.`
     : KEEPS_LEARNERS);
 
-const emptyForm = (orderIndex: number): UpsertCourseInput => ({
+const emptyForm = (orderIndex: number): CourseFormState => ({
   title: '',
   slug: '',
   description: '',
   level: 'Beginner',
   orderIndex,
   sequentialLock: false,
-  languageCode: '',
+  languageCode: null,
   track: '',
   visibility: 'Public',
 });
 
-const isSameForm = (a: UpsertCourseInput, b: UpsertCourseInput) =>
-  (Object.keys(b) as (keyof UpsertCourseInput)[]).every((field) => a[field] === b[field]);
+const isSameForm = (a: CourseFormState, b: CourseFormState) =>
+  (Object.keys(b) as (keyof CourseFormState)[]).every((field) => a[field] === b[field]);
 
 /**
  * Creates a course, or edits `course`. Until something is changed, the form follows the course when it is loaded again;
@@ -112,17 +119,17 @@ export function CourseForm({
 }) {
   const queryClient = useQueryClient();
   /** `course`: the one the changes started from. */
-  const [edit, setEdit] = useState<{ course?: CourseSummary; form: UpsertCourseInput } | null>(null);
+  const [edit, setEdit] = useState<{ course?: CourseSummary; form: CourseFormState } | null>(null);
   /** A save that changed the visibility got no answer: from then on the form always says which one it wants. */
   const [isVisibilityUnsure, setIsVisibilityUnsure] = useState(false);
   /** Nothing was left of the slug that was typed. */
   const [isSlugEmpty, setIsSlugEmpty] = useState(false);
 
-  const startOf = (from?: CourseSummary) => (from ? toForm(from) : emptyForm((courses?.length ?? 0) + 1));
+  const startOf = (from?: CourseSummary): CourseFormState => (from ? toForm(from) : emptyForm((courses?.length ?? 0) + 1));
   const isHeld = edit !== null && (isVisibilityUnsure || !isSameForm(edit.form, startOf(edit.course)));
   const editingCourse = isHeld ? edit.course : course;
   const form = isHeld ? edit.form : startOf(course);
-  const change = (changes: Partial<UpsertCourseInput>) =>
+  const change = (changes: Partial<CourseFormState>) =>
     setEdit({ course: editingCourse, form: { ...form, ...changes } });
   const reset = () => {
     setEdit(null);
@@ -171,13 +178,15 @@ export function CourseForm({
 
   const submit = () => {
     const slug = cleanSlug();
-    if (!slug) return;
+    const { languageCode } = form;
+    // The browser does not let a form without a choice through.
+    if (!slug || languageCode === null) return;
     // A new course always says what was chosen, also when the choice went away meanwhile: describeSave checks the answer.
     // Otherwise sent only when it was changed here: a page opened long ago must not make a course public that is private
     // by now.
     const isSent =
       !editingCourse || (canChooseVisibility && (isVisibilityUnsure || form.visibility !== editingCourse.visibility));
-    const input = { ...form, slug, visibility: isSent ? form.visibility : undefined };
+    const input = { ...form, slug, languageCode, visibility: isSent ? form.visibility : undefined };
     // Also when the form was opened with a public course: a save without an answer may have made it private.
     if (editingCourse && input.visibility === 'Public' && !window.confirm(visibilityQuestion(editingCourse, 'Public'))) return;
     save.mutate(input, {
@@ -257,10 +266,11 @@ export function CourseForm({
               id="course-language"
               required
               className="h-11 md:h-9"
-              value={form.languageCode}
-              onChange={(e) => change({ languageCode: e.target.value })}
+              value={form.languageCode === null ? '' : form.languageCode || NO_LANGUAGE}
+              onChange={(e) => change({ languageCode: e.target.value === NO_LANGUAGE ? '' : e.target.value })}
             >
-              <option value="" disabled>Chọn ngôn ngữ</option>
+              <option value="" disabled>Chọn ngôn ngữ hoặc không gắn</option>
+              <option value={NO_LANGUAGE}>Không gắn ngôn ngữ (Toán, môn khác)</option>
               {languages.map((language) => (
                 <option key={language.code} value={language.code}>{language.name}</option>
               ))}
@@ -272,13 +282,13 @@ export function CourseForm({
             )}
           </div>
           <div>
-            <label htmlFor="course-track" className="block text-xs font-semibold mb-1">Kỳ thi (tùy chọn)</label>
+            <label htmlFor="course-track" className="block text-xs font-semibold mb-1">Môn hoặc kỳ thi (tùy chọn)</label>
             <Input
               id="course-track"
               className="h-11 md:h-9"
               list="course-track-suggestions"
               maxLength={50}
-              placeholder="VD: HSK"
+              placeholder="VD: Toán 6, HSK"
               value={form.track ?? ''}
               onChange={(e) => change({ track: e.target.value })}
             />

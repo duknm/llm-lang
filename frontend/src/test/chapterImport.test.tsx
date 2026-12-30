@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhận loại câu NumberAnswer
 // 2026-12-29: mở từ tab Nội dung của khóa, đổi khóa bằng ô ở đầu trang
 // 2026-12-28: thêm ca danh sách quá dài, số quá lớn, quiz sai kiểu, cửa sổ nhập không tự bật ở khóa khác
 // 2026-12-28: tạo file, nhập chương từ file: đọc file, vị trí lỗi, cửa sổ nhập
@@ -49,6 +50,13 @@ describe('readChapterFile', () => {
       '5 câu · 1 bài đọc · 5 phút',
     ]);
     expect(input).not.toHaveProperty('format');
+  });
+
+  it('takes a question answered with a number, and its formula as it is', () => {
+    const quiz = { passPercent: 80, questions: [{ type: 'NumberAnswer', prompt: 'Tính $\\frac{1}{2}$', answers: ['0,5'] }] };
+    const { input, errors } = readChapterFile(utf8(fileOf(chapter('Một', { title: 'Bài', quiz }))));
+    expect(errors).toBeNull();
+    expect(input!.chapters[0].lessons[0].quiz!.questions).toEqual(quiz.questions);
   });
 
   it('accepts a BOM, drops nulls, and cleans words like the editor', () => {
@@ -114,7 +122,7 @@ describe('readChapterFile', () => {
       'Chương 2, bài 2, bài đọc 2: Thiếu trường "content".',
       'Chương 2, bài 2, câu 1: Trường "options" phải là danh sách chữ, dạng ["...", "..."].',
       'Chương 2, bài 2, câu 2: Không có trường "id".',
-      'Chương 2, bài 2, câu 2: Trường "type" phải là "SingleChoice" hoặc "TypedAnswer".',
+      'Chương 2, bài 2, câu 2: Trường "type" phải là "SingleChoice", "TypedAnswer" hoặc "NumberAnswer".',
       'Chương 2, bài 2, câu 2: Trường "passageIndex" phải là số nguyên, không có dấu ngoặc kép.',
       'Chương 2, bài 2, câu 3: Phải là một nhóm trường, dạng { ... }.',
       'Chương 2, bài 3: Không có trường "toString".',

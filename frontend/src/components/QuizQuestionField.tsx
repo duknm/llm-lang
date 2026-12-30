@@ -1,13 +1,16 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ô trả lời bằng số có hướng dẫn và lời nhắc; tên của lựa chọn có công thức
 // 2026-12-29: key của lựa chọn là vị trí, vì bản xem trước có thể có hai lựa chọn còn trống
 // 2026-12-28: tạo file, tách từ QuizSection; lựa chọn có nhãn A, B, C; rời câu thì dừng giọng đọc
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { Ref } from 'react';
 import { Volume2 } from 'lucide-react';
-import { MarkedText } from '@/components/MarkedText';
+import { MarkedText, formulaLabel } from '@/components/MarkedText';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input } from '@/components/ui/primitives';
+import { hasFormulas } from '@/lib/formulas';
+import { readNumbers } from '@/lib/numberAnswer';
 import { speak, stopSpeaking } from '@/lib/speech';
 import { cn, languageTextProps } from '@/lib/utils';
 import type { Language, QuizQuestion } from '@/types/api';
@@ -70,6 +73,57 @@ export function AudioPrompt({
   );
 }
 
+/** Where an answer is typed. Give it the id of the question as `key`. */
+function AnswerInput({ question, number, language, value, disabled, onChange }: {
+  question: QuizQuestion;
+  number: number;
+  language: Language | null;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const isNumber = question.type === 'NumberAnswer';
+  /** Not while the first number is still being typed. An answer from before was finished. */
+  const [isChecked, setIsChecked] = useState(value !== '');
+  const isUnreadable = isNumber && isChecked && value.trim() !== '' && !readNumbers(value);
+  return (
+    <div className="space-y-2">
+      <Input
+        {...(!isNumber && languageTextProps(language))}
+        aria-label={`Câu trả lời cho câu ${number}`}
+        aria-describedby={isNumber ? `${isUnreadable ? `${id}-problem ` : ''}${id}-hint` : undefined}
+        className="h-12 text-base"
+        maxLength={MAX_ANSWER_LENGTH}
+        // Not "decimal": that keyboard has no minus, slash or semicolon.
+        inputMode="text"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setIsChecked(value !== '')}
+      />
+      {isNumber && (
+        <>
+          <p id={`${id}-hint`} className="text-sm text-ink-muted">
+            Viết số, ví dụ 0,5 hoặc 1/2 hoặc -3. Không ghi đơn vị. Nhiều số thì cách nhau bằng dấu ;
+          </p>
+          <div role="status">
+            {isUnreadable && (
+              <StatusText id={`${id}-problem`} tone="warning">
+                Chưa đọc được thành số, nộp như vậy sẽ bị tính là sai.
+              </StatusText>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** One question to answer. */
 export function QuizQuestionField({
   question,
@@ -122,6 +176,8 @@ export function QuizQuestionField({
                 checked={isChosen(option)}
                 disabled={disabled}
                 onChange={() => onChange(option)}
+                // Instead of the text of the label, which would read a formula twice.
+                aria-label={hasFormulas(option) ? `${optionLetter(index)}. ${formulaLabel(option)}` : undefined}
                 className="h-4 w-4 shrink-0"
               />
               <span className="shrink-0 font-semibold text-ink-soft">{optionLetter(index)}.</span>{' '}
@@ -132,18 +188,14 @@ export function QuizQuestionField({
           ))}
         </div>
       ) : (
-        <Input
-          {...languageTextProps(language)}
-          aria-label={`Câu trả lời cho câu ${number}`}
-          className="h-12 text-base"
-          maxLength={MAX_ANSWER_LENGTH}
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+        <AnswerInput
+          key={question.id}
+          question={question}
+          number={number}
+          language={language}
           value={value}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
         />
       )}
     </fieldset>
