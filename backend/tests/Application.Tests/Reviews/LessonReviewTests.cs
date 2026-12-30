@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca khóa mất ngôn ngữ đúng lúc ghi lượt ôn
+// 2026-12-30: thẻ của khóa không ngôn ngữ bị ẩn, thẻ của bộ từ còn nguyên
 // 2026-12-26: thẻ có mã và font của dạng chữ thứ hai
 // 2026-12-24: thêm test bài bị xóa giữa chừng; đổi tên test bấm đúp
 // 2026-12-24: tạo file
@@ -219,6 +221,49 @@ public class LessonReviewTests
     }
 
     [Fact]
+    public async Task WithoutALanguage_OnlyTheCardsOfThatCourseAreHidden_AndTheyComeBack()
+    {
+        await using var db = await CreateDbAsync();
+        var language = await db.Languages.SingleAsync();
+        db.WordLists.Add(new WordList
+        {
+            Code = "test", Name = "Bộ thử", Language = language,
+            Entries = [new WordListEntry { OrderIndex = 1, Word = new Word { Language = language, Text = "w1" } }],
+        });
+        await db.SaveChangesAsync();
+        await TestDb.AddProgressAsync(db, SeedIds.Learner, SeedIds.CppLesson1);
+        FakeCurrentUser[] users = [FakeCurrentUser.Learner, FakeCurrentUser.Author, FakeCurrentUser.Admin];
+        var listId = (await db.WordLists.SingleAsync()).Id;
+        foreach (var user in users)
+        {
+            await StartAsync(db, user, SeedIds.CppLesson2);
+            await Reviews(db, user).StartWordListAsync(listId, new(DayStart), Ct);
+        }
+        async Task SetLanguageAsync(Guid? id)
+        {
+            (await db.Courses.SingleAsync(c => c.Id == SeedIds.CppCourse)).LanguageId = id;
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+
+        // Taken away while somebody else saved the words: the rule in SaveCourseAsync cannot see that.
+        await SetLanguageAsync(null);
+        foreach (var user in users)
+        {
+            Assert.Equal(["w1"], (await DueAsync(db, user)).Cards.Select(c => c.Word.Text));
+            Assert.Empty(await CoursesAsync(db, user));
+            Assert.Equal(0, (await DueAsync(db, user, courseId: SeedIds.CppCourse)).Total);
+        }
+
+        await SetLanguageAsync(language.Id);
+        foreach (var user in users)
+        {
+            Assert.Equal(["b01", "b02", "w1"], (await DueAsync(db, user)).Cards.Select(c => c.Word.Text).Order());
+            Assert.Equal(SeedIds.CppCourse, Assert.Single(await CoursesAsync(db, user)).CourseId);
+        }
+    }
+
+    [Fact]
     public async Task Cards_CarryTheTextsAndTheCourse()
     {
         await using var db = await CreateDbAsync();
@@ -324,6 +369,24 @@ public class LessonReviewTests
             await other.SaveChangesAsync();
             if (failForeignKey)
                 throw new DbUpdateException("save failed", new PostgresException("test", "ERROR", "ERROR", PostgresErrorCodes.ForeignKeyViolation));
+        });
+        await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Reviews(db, FakeCurrentUser.Learner).SubmitAsync(cardId, Good(), Ct));
+    }
+
+    [Fact]
+    public async Task Submit_IsNotFound_WhenTheCourseLosesItsLanguageMeanwhile()
+    {
+        var options = await TestDb.SeededOptionsAsync();
+        await using var other = new AppDbContext(options.Options, TimeProvider.System);
+        await SetUpAsync(other);
+        await StartAsync(other, FakeCurrentUser.Learner);
+        var cardId = (await DueAsync(other, FakeCurrentUser.Learner)).Cards[0].Id;
+        var race = new BeforeFirstSave(async () =>
+        {
+            (await other.Courses.SingleAsync(c => c.Id == SeedIds.CppCourse)).LanguageId = null;
+            await other.SaveChangesAsync();
         });
         await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
 

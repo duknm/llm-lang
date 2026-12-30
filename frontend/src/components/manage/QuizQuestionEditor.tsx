@@ -1,19 +1,25 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhắc khi câu số có nhiều dòng đáp án
+// 2026-12-30: loại "Trả lời bằng số"; hàng nút chèn công thức; ẩn ô chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-29: lời báo chưa có đáp án đúng nối vào nút chọn đầu tiên
 // 2026-12-29: tạo file, soạn một câu hỏi (tách từ QuizEditor), lời báo nằm ngay dưới ô cần sửa
 
-import { Fragment, useId } from 'react';
+import { useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
-import { MarkPreview } from '@/components/MarkPreview';
+import { FormulaBar } from '@/components/manage/FormulaBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Select, Textarea } from '@/components/ui/primitives';
-import { MAX_OPTIONS, MIN_OPTIONS } from '@/lib/quizForm';
+import { MAX_OPTIONS, MIN_OPTIONS, answerLines } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizProblem } from '@/lib/quizForm';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, QuizQuestionType } from '@/types/api';
 
 const ICON_BUTTON = 'h-11 w-11 shrink-0 px-0 md:h-9 md:w-9';
+
+/** Imported files come with one answer for each number, and learners could leave out all but one. */
+const LINES_REMINDER =
+  'Mỗi dòng là một đáp án đúng riêng. Nếu phải trả lời đủ các số thì viết chung một dòng: 2; -2. Phân số viết liền: 1/2.';
 
 /** One question of the quiz editor. Give it the key of the question as `key`. */
 export function QuizQuestionEditor({
@@ -26,6 +32,8 @@ export function QuizQuestionEditor({
   canMoveDown,
   canDelete,
   language,
+  hasNoLanguage,
+  hasFormulaBar,
   onChange,
   onAssign,
   onMove,
@@ -43,6 +51,9 @@ export function QuizQuestionEditor({
   canMoveDown: boolean;
   canDelete: boolean;
   language: Language | undefined;
+  /** Of the course: hides what only language courses need. `language` alone may just not be loaded yet. */
+  hasNoLanguage: boolean;
+  hasFormulaBar: boolean;
   onChange: (changes: Partial<QuestionDraft>) => void;
   onAssign: (passageKey: number | null) => void;
   onMove: (offset: 1 | -1) => void;
@@ -51,6 +62,10 @@ export function QuizQuestionEditor({
   const textProps = languageTextProps(language);
   const noAnswer = problems.find((problem) => problem.field === 'correct');
   const noAnswerId = useId();
+  // As it was when the question was opened: a field must not vanish while it is being emptied.
+  const [hasAudio] = useState(!hasNoLanguage || draft.audioText !== '');
+  const [hasWord] = useState(!hasNoLanguage || draft.wordText !== '');
+  const isNumber = draft.type === 'NumberAnswer';
 
   return (
     <section aria-labelledby={`question-${draft.key}`} className="space-y-4">
@@ -104,6 +119,7 @@ export function QuizQuestionEditor({
         >
           <option value="SingleChoice">Chọn một đáp án</option>
           <option value="TypedAnswer">Gõ đáp án</option>
+          <option value="NumberAnswer">Trả lời bằng số</option>
         </Select>
         {passages.length > 0 && (
           <label className="block min-w-0 space-y-1 text-xs font-semibold">
@@ -125,9 +141,10 @@ export function QuizQuestionEditor({
         )}
       </div>
 
+      {hasFormulaBar && <FormulaBar />}
       <label className="block space-y-1 text-xs font-semibold">
         <span>Câu hỏi</span>
-        <FieldProblem field="prompt" problems={problems}>
+        <FieldProblem field="prompt" problems={problems} markedText={draft.prompt}>
           {(props) => (
             <Textarea
               {...textProps}
@@ -140,74 +157,72 @@ export function QuizQuestionEditor({
             />
           )}
         </FieldProblem>
-        <MarkPreview text={draft.prompt} />
       </label>
-      <label className="block space-y-1 text-xs font-semibold">
-        <span>Chữ để đọc thành tiếng (tùy chọn, dùng cho câu nghe)</span>
-        <Input
-          {...textProps}
-          className="h-11 font-normal md:h-9"
-          maxLength={500}
-          value={draft.audioText}
-          onChange={(e) => onChange({ audioText: e.target.value })}
-        />
-      </label>
+      {hasAudio && (
+        <label className="block space-y-1 text-xs font-semibold">
+          <span>Chữ để đọc thành tiếng (tùy chọn, dùng cho câu nghe)</span>
+          <Input
+            {...textProps}
+            className="h-11 font-normal md:h-9"
+            maxLength={500}
+            value={draft.audioText}
+            onChange={(e) => onChange({ audioText: e.target.value })}
+          />
+        </label>
+      )}
 
       {draft.type === 'SingleChoice' ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold">Lựa chọn (đánh dấu đáp án đúng)</p>
           {draft.options.map((option, index) => (
-            <Fragment key={index}>
-              <div className="flex items-center gap-1 md:gap-2">
-                {/* The label is what a finger hits. */}
-                <label className="flex h-11 w-11 shrink-0 items-center justify-center md:h-9 md:w-6">
-                  <input
-                    type="radio"
-                    name={`correct-${draft.key}`}
-                    data-field={index === 0 ? 'correct' : undefined}
-                    aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
-                    aria-invalid={noAnswer ? true : undefined}
-                    aria-describedby={noAnswer && index === 0 ? noAnswerId : undefined}
-                    className="h-4 w-4"
-                    checked={draft.correctOption === index}
-                    onChange={() => onChange({ correctOption: index })}
-                  />
-                </label>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <FieldProblem field={`option-${index}`} problems={problems}>
-                    {(props) => (
-                      <Input
-                        {...textProps}
-                        {...props}
-                        aria-label={`Câu ${number}: lựa chọn ${index + 1}`}
-                        className="h-11 md:h-9"
-                        maxLength={300}
-                        value={option}
-                        onChange={(e) =>
-                          onChange({ options: draft.options.map((o, i) => (i === index ? e.target.value : o)) })
-                        }
-                      />
-                    )}
-                  </FieldProblem>
-                </div>
-                <Button
-                  variant="ghost"
-                  className={ICON_BUTTON}
-                  aria-label={`Câu ${number}: xóa lựa chọn ${index + 1}`}
-                  disabled={draft.options.length <= MIN_OPTIONS}
-                  onClick={() =>
-                    onChange({
-                      options: draft.options.filter((_, i) => i !== index),
-                      correctOption:
-                        draft.correctOption === index ? -1 : draft.correctOption - (draft.correctOption > index ? 1 : 0),
-                    })
-                  }
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+            <div key={index} className="flex items-start gap-1 md:gap-2">
+              {/* The label is what a finger hits. */}
+              <label className="flex h-11 w-11 shrink-0 items-center justify-center md:h-9 md:w-6">
+                <input
+                  type="radio"
+                  name={`correct-${draft.key}`}
+                  data-field={index === 0 ? 'correct' : undefined}
+                  aria-label={`Câu ${number}: lựa chọn ${index + 1} là đáp án đúng`}
+                  aria-invalid={noAnswer ? true : undefined}
+                  aria-describedby={noAnswer && index === 0 ? noAnswerId : undefined}
+                  className="h-4 w-4"
+                  checked={draft.correctOption === index}
+                  onChange={() => onChange({ correctOption: index })}
+                />
+              </label>
+              <div className="min-w-0 flex-1 space-y-1">
+                <FieldProblem field={`option-${index}`} problems={problems} markedText={option}>
+                  {(props) => (
+                    <Input
+                      {...textProps}
+                      {...props}
+                      aria-label={`Câu ${number}: lựa chọn ${index + 1}`}
+                      className="h-11 md:h-9"
+                      maxLength={300}
+                      value={option}
+                      onChange={(e) =>
+                        onChange({ options: draft.options.map((o, i) => (i === index ? e.target.value : o)) })
+                      }
+                    />
+                  )}
+                </FieldProblem>
               </div>
-              <MarkPreview text={option} />
-            </Fragment>
+              <Button
+                variant="ghost"
+                className={ICON_BUTTON}
+                aria-label={`Câu ${number}: xóa lựa chọn ${index + 1}`}
+                disabled={draft.options.length <= MIN_OPTIONS}
+                onClick={() =>
+                  onChange({
+                    options: draft.options.filter((_, i) => i !== index),
+                    correctOption:
+                      draft.correctOption === index ? -1 : draft.correctOption - (draft.correctOption > index ? 1 : 0),
+                  })
+                }
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
           ))}
           {noAnswer && <StatusText id={noAnswerId} tone="danger">{noAnswer.message}</StatusText>}
           <Button
@@ -222,10 +237,10 @@ export function QuizQuestionEditor({
       ) : (
         <label className="block space-y-1 text-xs font-semibold">
           <span>Đáp án được chấp nhận (mỗi dòng một đáp án, tối đa 10)</span>
-          <FieldProblem field="typedAnswers" problems={problems}>
+          <FieldProblem field="typedAnswers" problems={problems} reminder={isNumber && answerLines(draft).length > 1 ? LINES_REMINDER : null}>
             {(props) => (
               <Textarea
-                {...textProps}
+                {...(!isNumber && textProps)}
                 {...props}
                 rows={2}
                 className="min-h-0 font-normal"
@@ -235,32 +250,40 @@ export function QuizQuestionEditor({
             )}
           </FieldProblem>
           <span className="block font-normal text-ink-muted">
-            Không phân biệt hoa thường, khoảng trắng thừa và dấu . ! ? ở cuối, nhưng phân biệt dấu thanh.
+            {isNumber
+              ? 'Viết số như 0,5 hoặc 1/2 hoặc -3, không ghi đơn vị. Chấm theo giá trị: 0,5 và 1/2 là như nhau. Nhiều số thì cách nhau bằng dấu ; và không tính thứ tự. Cặp số có thứ tự, như nghiệm của hệ phương trình, thì tách thành hai câu.'
+              : 'Không phân biệt hoa thường, khoảng trắng thừa và dấu . ! ? ở cuối, nhưng phân biệt dấu thanh.'}
           </span>
         </label>
       )}
 
       <label className="block space-y-1 text-xs font-semibold">
         <span>Giải thích (tùy chọn, hiện sau khi nộp)</span>
-        <Textarea
-          rows={2}
-          className="min-h-0 font-normal"
-          maxLength={2000}
-          value={draft.explanation}
-          onChange={(e) => onChange({ explanation: e.target.value })}
-        />
-        <MarkPreview text={draft.explanation} />
+        <FieldProblem field="explanation" markedText={draft.explanation}>
+          {(props) => (
+            <Textarea
+              {...props}
+              rows={2}
+              className="min-h-0 font-normal"
+              maxLength={2000}
+              value={draft.explanation}
+              onChange={(e) => onChange({ explanation: e.target.value })}
+            />
+          )}
+        </FieldProblem>
       </label>
-      <label className="block space-y-1 text-xs font-semibold">
-        <span>Từ được kiểm tra (tùy chọn, người học không thấy)</span>
-        <Input
-          {...textProps}
-          className="h-11 font-normal md:h-9"
-          maxLength={200}
-          value={draft.wordText}
-          onChange={(e) => onChange({ wordText: e.target.value })}
-        />
-      </label>
+      {hasWord && (
+        <label className="block space-y-1 text-xs font-semibold">
+          <span>Từ được kiểm tra (tùy chọn, người học không thấy)</span>
+          <Input
+            {...textProps}
+            className="h-11 font-normal md:h-9"
+            maxLength={200}
+            value={draft.wordText}
+            onChange={(e) => onChange({ wordText: e.target.value })}
+          />
+        </label>
+      )}
     </section>
   );
 }

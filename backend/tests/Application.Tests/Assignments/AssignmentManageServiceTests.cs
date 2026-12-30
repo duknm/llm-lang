@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chép và chấm câu trả lời bằng số
 // 2026-12-30: thứ tự Id của người được chọn
 // 2026-12-29: tạo file, bài tập về nhà phía người dạy
 
@@ -8,8 +9,10 @@ using Llm.Application.Common;
 using Llm.Application.Common.Exceptions;
 using Llm.Application.Courses;
 using Llm.Application.Quizzes;
+using Llm.Application.Quizzes.Dtos;
 using Llm.Application.Tests.TestSupport;
 using Llm.Domain.Entities;
+using Llm.Domain.Enums;
 using Llm.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -43,6 +46,26 @@ public class AssignmentManageServiceTests
         Assert.Equal(copy.Passages[0].Id, copy.Questions[0].PassageId);
         var assignment = await home.Teacher(db).GetAsync(id, Ct);
         Assert.Equal((home.Now, 3, 0), (assignment.AssignedAt, assignment.QuestionCount, assignment.LearnersWithAttempts));
+    }
+
+    [Fact]
+    public async Task NumberAnswers_AreCopiedAndGraded()
+    {
+        var home = await CreateAsync();
+        var quiz = new UpsertQuizRequest(
+            Enumerable.Range(1, 3).Select(i => new UpsertQuizQuestionRequest(
+                null, QuizQuestionType.NumberAnswer, $"Prompt {i}", null, null, [$"{i}/2"], null)).ToList(),
+            50, 1, [], 15);
+        await using (var db = home.Db())
+            await new QuizManageService(db, FakeCurrentUser.Author).SaveAsync(LessonId, quiz, Ct);
+        var id = await home.GiveAsync();
+
+        Assert.All((await home.QuizAsync(id, Learner)).Questions, q => Assert.Equal(QuizQuestionType.NumberAnswer, q.Type));
+        // 1/2, 2/2, 3/2: only the second is a whole number.
+        Assert.Equal(1, (await home.SubmitAsync(id, Learner, "111")).CorrectCount);
+        await using var check = home.Db();
+        Assert.Equal(["1/2", "2/2", "3/2"],
+            (await new QuizManageService(check, FakeCurrentUser.Author).GetOfAssignmentAsync(id, Ct)).Questions.Select(q => q.Answers.Single()));
     }
 
     [Fact]

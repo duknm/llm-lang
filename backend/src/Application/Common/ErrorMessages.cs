@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm CourseLanguageInUse; sửa câu của khóa không gắn ngôn ngữ
 // 2026-12-29: thêm thông báo bài tập về nhà
 // 2026-12-29: thêm thông báo đặt lại, đổi mật khẩu và xóa tài khoản
 // 2026-12-28: thêm thông báo nhập chương trùng tên, dữ liệu gửi lên quá lớn
@@ -51,10 +52,12 @@ public static class ErrorMessages
 
     public const string LessonWordUnknown = "Có từ không thuộc bài học này. Vui lòng mở lại danh sách từ.";
     public const string LessonWordsNeedLanguage =
-        "Khóa học này chưa chọn ngôn ngữ nên chưa thêm từ vào Ôn tập được. Tác giả cần chọn ngôn ngữ cho khóa học.";
+        "Khóa học này không gắn ngôn ngữ nên không thêm từ vào Ôn tập được. Muốn thêm thì tác giả cần chọn ngôn ngữ cho khóa học.";
 
     public const string LessonLockedFormat = "Bạn cần hoàn thành \"{0}\" trước khi mở bài học này.";
 
+    public const string CourseLanguageInUse =
+        "Khóa học đã có từ vựng nên không bỏ ngôn ngữ được, vì thẻ ôn lấy ngôn ngữ và giọng đọc từ khóa học. Hãy xóa từ vựng của các bài trước.";
     public const string LanguageNotFound = "Ngôn ngữ của khóa học không tồn tại.";
 
     public const string WordFormLanguageNotFound = "Không tìm thấy ngôn ngữ này.";

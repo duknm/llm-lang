@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: theo câu mới của khóa không gắn ngôn ngữ
 // 2026-12-28: API giả có khóa của bài học, vì mục lục báo lỗi khi không tải được
 // 2026-12-24: thêm test vào lại phiên ôn của khóa khi API chậm, câu báo thẻ không còn; bọc act khi đổi trang
 // 2026-12-24: tạo file, thêm từ của bài học vào Ôn tập và ôn theo khóa học
@@ -104,7 +105,7 @@ describe('Adding the words of a lesson to the reviews', () => {
   it('explains why a course without a language cannot be used', async () => {
     openApp(lessonPath(), { status: status(0) }, null);
     const box = await panel();
-    expect(await box.findByText(/chưa chọn ngôn ngữ/)).toBeInTheDocument();
+    expect(await box.findByText(/không gắn ngôn ngữ/)).toBeInTheDocument();
     expect(addButton(box)).toBeDisabled();
   });
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: sửa chú thích của Options vì có thêm loại câu số
 // 2026-12-28: thêm bài đọc của câu hỏi
 // 2026-12-23: thêm WordText
 // 2026-12-23: tạo file
@@ -20,7 +21,7 @@ public class QuizQuestion : Entity
     /// <summary>Text the browser reads aloud (listening questions).</summary>
     public string? AudioText { get; set; }
 
-    /// <summary>Choices of a SingleChoice question; empty for TypedAnswer.</summary>
+    /// <summary>Choices of a SingleChoice question; empty for the other types.</summary>
     public List<string> Options { get; set; } = [];
 
     /// <summary>Accepted answers. Never sent to learners before they submit.</summary>

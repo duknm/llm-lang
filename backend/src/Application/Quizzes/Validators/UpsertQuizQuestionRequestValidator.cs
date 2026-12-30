@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: kiểm tra đáp án của câu trả lời bằng số
 // 2026-12-28: đo độ dài câu hỏi, chữ để đọc, giải thích như lúc lưu
 // 2026-12-28: chặn ký tự \0 ở mọi ô
 // 2026-12-23: kiểm tra WordText
@@ -52,6 +53,20 @@ public class UpsertQuizQuestionRequestValidator : AbstractValidator<UpsertQuizQu
             RuleFor(x => x.Answers).Cascade(CascadeMode.Stop)
                 .Must(answers => answers is { Count: >= 1 and <= 10 }).WithMessage("Câu gõ đáp án cần 1 đến 10 đáp án.")
                 .Must(AreFilledIn).WithMessage($"Mỗi đáp án cần có chữ, tối đa {MaxAnswerLength} ký tự.");
+        });
+
+        When(x => x.Type == QuizQuestionType.NumberAnswer, () =>
+        {
+            RuleFor(x => x.Options).Must(options => options is null or { Count: 0 })
+                .WithMessage("Câu trả lời bằng số không có lựa chọn.");
+            RuleFor(x => x.Answers).Cascade(CascadeMode.Stop)
+                .Must(answers => answers is { Count: >= 1 and <= 10 }).WithMessage("Câu trả lời bằng số cần 1 đến 10 đáp án.")
+                .Must(AreFilledIn).WithMessage($"Mỗi đáp án cần có chữ, tối đa {MaxAnswerLength} ký tự.")
+                .Custom((answers, context) =>
+                {
+                    foreach (var problem in answers!.Select(NumberAnswer.FindProblem).OfType<string>())
+                        context.AddFailure(problem);
+                });
         });
     }
 

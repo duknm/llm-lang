@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hàng nút chèn công thức
 // 2026-12-29: chuyển vào components/manage, mỗi lần soạn một bài đọc; lời báo nằm ngay dưới ô cần sửa
 // 2026-12-28: tạo file
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
-import { MarkPreview } from '@/components/MarkPreview';
+import { FormulaBar } from '@/components/manage/FormulaBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Textarea } from '@/components/ui/primitives';
 import type { PassageDraft, QuizProblem } from '@/lib/quizForm';
@@ -23,6 +24,7 @@ export function QuizPassageEditor({
   canMoveDown,
   canAddQuestion,
   language,
+  hasFormulaBar,
   onChange,
   onMove,
   onDelete,
@@ -38,6 +40,7 @@ export function QuizPassageEditor({
   canMoveDown: boolean;
   canAddQuestion: boolean;
   language: Language | undefined;
+  hasFormulaBar: boolean;
   onChange: (changes: Partial<PassageDraft>) => void;
   onMove: (offset: 1 | -1) => void;
   onDelete: () => void;
@@ -86,21 +89,25 @@ export function QuizPassageEditor({
         </Button>
       </div>
 
+      {hasFormulaBar && <FormulaBar />}
       <label className="block space-y-1 text-xs font-semibold">
         <span>Tiêu đề (tùy chọn)</span>
-        <Input
-          {...textProps}
-          data-field="title"
-          className="h-11 font-normal md:h-9"
-          maxLength={200}
-          value={passage.title}
-          onChange={(e) => onChange({ title: e.target.value })}
-        />
-        <MarkPreview text={passage.title} />
+        <FieldProblem field="title" markedText={passage.title}>
+          {(props) => (
+            <Input
+              {...textProps}
+              {...props}
+              className="h-11 font-normal md:h-9"
+              maxLength={200}
+              value={passage.title}
+              onChange={(e) => onChange({ title: e.target.value })}
+            />
+          )}
+        </FieldProblem>
       </label>
       <label className="block space-y-1 text-xs font-semibold">
         <span>Nội dung bài đọc</span>
-        <FieldProblem field="content" problems={problems}>
+        <FieldProblem field="content" problems={problems} markedText={passage.content}>
           {(props) => (
             <Textarea
               {...textProps}
@@ -113,7 +120,6 @@ export function QuizPassageEditor({
             />
           )}
         </FieldProblem>
-        <MarkPreview text={passage.content} />
       </label>
       <label className="block space-y-1 text-xs font-semibold">
         <span>Nguồn (tùy chọn)</span>

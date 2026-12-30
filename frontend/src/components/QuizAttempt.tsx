@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu số không đọc được thì ở lại một lần trước khi sang câu sau
+// 2026-12-30: giữ câu trả lời của mọi loại câu phải gõ
 // 2026-12-30: được gia hạn thì xóa dòng lỗi hết hạn của lần nộp trước
 // 2026-12-30: nhận nguồn quiz (bài học hoặc bài về nhà); gửi mã lượt làm; hạn nộp cắt ngang; bài không giới hạn giờ có nháp
 // 2026-12-28: đánh dấu "đã nộp" trước mọi lần gửi, bỏ dấu khi gửi lỗi mà còn giờ; mỗi lúc một hộp thoại; bấm đúp "Thoát quiz" chỉ lùi một trang; thu lề chân trang để chữ không xuống dòng ở 360px
@@ -16,7 +18,7 @@ import { Cat } from '@/components/Cat';
 import { QuestionGrid } from '@/components/QuestionGrid';
 import { QuizClock } from '@/components/QuizClock';
 import { QuizPassageText } from '@/components/QuizPassageText';
-import { QuizQuestionField } from '@/components/QuizQuestionField';
+import { QuizQuestionField, isUnreadableNumber } from '@/components/QuizQuestionField';
 import { QuizTopBar } from '@/components/QuizTopBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Modal } from '@/components/ui/primitives';
@@ -33,7 +35,7 @@ import type { Quiz, QuizAttemptResult, QuizErrorCode, QuizQuestion } from '@/typ
 /** A reload may have removed the option that was chosen. */
 const usableAnswer = (question: QuizQuestion, answers: Record<string, string>) => {
   const answer = answers[question.id] ?? '';
-  return question.type === 'TypedAnswer' || question.options.includes(answer) ? answer : '';
+  return question.type !== 'SingleChoice' || question.options.includes(answer) ? answer : '';
 };
 const isBlank = (question: QuizQuestion, answers: Record<string, string>) => !usableAnswer(question, answers).trim();
 const countBlank = (quiz: Quiz, answers: Record<string, string>) =>
@@ -80,6 +82,8 @@ export function QuizAttempt({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  /** The answer that kept the learner at its question once, because it is no number. */
+  const [heldBack, setHeldBack] = useState<{ id: string; answer: string } | null>(null);
   const [isGridOpen, setIsGridOpen] = useState(false);
   const [isExitAsked, setIsExitAsked] = useState(false);
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
@@ -277,12 +281,21 @@ export function QuizAttempt({
     if (!draft.save({ current: id })) return;
     setCurrentId(id);
   };
+  const answer = question ? usableAnswer(question, answers) : '';
+  const isHeldBack = heldBack !== null && heldBack.id === question?.id && heldBack.answer === answer;
+  /** True once for each answer that cannot be read: otherwise the next question would come before the reminder is seen. */
+  const holdBack = () => {
+    if (isHeldBack || submit.isPending || isExpired || !isUnreadableNumber(question, answer)) return false;
+    setHeldBack({ id: question.id, answer });
+    return true;
+  };
   const goOn = () => (index < questions.length - 1 ? goTo(index + 1) : setIsGridOpen(true));
 
   /** Enter never submits the attempt. */
   const handleEnter = (e: FormEvent) => {
     e.preventDefault();
-    isTyping.current = question.type === 'TypedAnswer';
+    if (holdBack()) return;
+    isTyping.current = question.type !== 'SingleChoice';
     goOn();
   };
 
@@ -469,8 +482,9 @@ export function QuizAttempt({
               number={index + 1}
               language={quiz.language}
               voice={voice}
-              value={usableAnswer(question, answers)}
+              value={answer}
               disabled={submit.isPending || isExpired}
+              isHeldBack={isHeldBack}
               fieldRef={fieldRef}
               onChange={(value) => {
                 const next = { ...answers, [question.id]: value };
@@ -498,7 +512,7 @@ export function QuizAttempt({
           <Button variant="ghost" className="h-11 px-2 sm:px-3" aria-haspopup="dialog" onClick={() => setIsGridOpen(true)}>
             <LayoutGrid aria-hidden="true" className="h-4 w-4" /> Đã làm {questions.length - blankCount}/{questions.length}
           </Button>
-          <Button className="h-11 px-2 sm:px-5" aria-haspopup={isLast ? 'dialog' : undefined} onClick={goOn}>
+          <Button className="h-11 px-2 sm:px-5" aria-haspopup={isLast ? 'dialog' : undefined} onClick={() => (isLast || !holdBack()) && goOn()}>
             {isLast ? 'Nộp bài' : 'Sau'} <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Button>
         </nav>

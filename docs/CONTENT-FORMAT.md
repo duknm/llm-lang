@@ -87,16 +87,31 @@ Mỗi bài đọc phải có ít nhất một câu hỏi, và các câu của c�
 
 | Trường | Bắt buộc | Ghi chú |
 | --- | --- | --- |
-| `type` | có | `"SingleChoice"` (chọn một) hoặc `"TypedAnswer"` (gõ đáp án) |
+| `type` | có | `"SingleChoice"` (chọn một), `"TypedAnswer"` (gõ đáp án) hoặc `"NumberAnswer"` (trả lời bằng số) |
 | `prompt` | có | Câu hỏi, tối đa 1.000 ký tự |
-| `options` | câu chọn | 2 đến 6 lựa chọn khác nhau, mỗi cái tối đa 300 ký tự. Câu gõ thì không có trường này |
-| `answers` | có | Câu chọn: đúng **một** đáp án, chép y nguyên một lựa chọn. Câu gõ: 1 đến 10 đáp án được chấp nhận, mỗi cái tối đa 300 |
+| `options` | câu chọn | 2 đến 6 lựa chọn khác nhau, mỗi cái tối đa 300 ký tự. Câu gõ và câu số thì không có trường này |
+| `answers` | có | Câu chọn: đúng **một** đáp án, chép y nguyên một lựa chọn. Câu gõ, câu số: 1 đến 10 đáp án được chấp nhận, mỗi cái tối đa 300 |
 | `audioText` | không | Chữ để trình duyệt đọc thành tiếng (câu nghe), tối đa 500 |
 | `explanation` | không | Giải thích, hiện sau khi nộp, tối đa 2.000 |
 | `wordText` | không | Từ mà câu này kiểm tra, tối đa 200. Giúp trang gia sư biết người học hay sai từ nào |
 | `passageIndex` | không | Vị trí bài đọc trong `passages`, **đếm từ 0**: bài đọc đầu tiên là `0` |
 
 Câu gõ tự bỏ qua hoa thường, khoảng trắng thừa và dấu chấm, chấm hỏi, chấm than ở cuối, nên không cần liệt kê các cách viết đó.
+
+### Đáp án của câu số (`NumberAnswer`)
+
+So theo giá trị, nên chỉ cần ghi **một** cách viết: đáp án `1/2` thì người học gõ `0,5`, `0.5` hay `2/4` đều đúng.
+
+| Viết | Nghĩa |
+| --- | --- |
+| `"0,5"`, `"0.5"` | Dấu phẩy và dấu chấm đều là dấu thập phân |
+| `"-3"`, `"1/2"`, `"1 1/2"` | Số âm, phân số, hỗn số |
+| `"2;-2"` | Nhiều số, tối đa 6; người học gõ thứ tự nào cũng đúng nhưng phải đủ |
+| `"1234"` | Số lớn: không viết dấu nhóm |
+
+- `"1.234"` **bị từ chối** vì có thể là 1234 hoặc 1,234. Viết `"1234"` hoặc `"1,234"`.
+- Không ghi đơn vị (`"5 cm"`), `%`, căn hay π: ghi đơn vị trong câu hỏi. Đáp án có căn thì dùng câu chọn.
+- Không có sai số: đáp án `1/3` thì `0,33` là sai. Nhận cả số làm tròn thì ghi thêm nó: `["1/3", "0,33"]`.
 
 ## Gạch chân và in đậm
 
@@ -114,6 +129,26 @@ Lựa chọn có dấu thì **đáp án cũng phải có dấu y hệt**:
 ```
 
 `contentMarkdown` thì dùng Markdown, không dùng hai dấu này.
+
+## Công thức
+
+Dùng LaTeX trong câu hỏi, lựa chọn, giải thích và bài đọc: `$...$` nằm trong dòng, `$$...$$` đứng riêng một dòng. Trong JSON, mỗi dấu `\` phải viết thành `\\`:
+
+```json
+{
+  "type": "NumberAnswer",
+  "prompt": "Tính $\\frac{3}{4}-\\frac{1}{4}$.",
+  "answers": ["1/2"],
+  "explanation": "$$\\frac{3}{4}-\\frac{1}{4}=\\frac{2}{4}=\\frac{1}{2}$$"
+}
+```
+
+- Sát bên trong hai dấu `$` không để khoảng trắng: `$x$`, không phải `$ x $`. Công thức trong dòng không xuống dòng ở giữa.
+- Trước `$` mở và sau `$` đóng không được là chữ số. Nhờ vậy `$5 and $10` hay `0.2$` vẫn là tiền.
+- **Một dòng có hai giá tiền viết khác kiểu** (`$5 or 10$`) thì bị hiểu là công thức. Viết `\$` ở mỗi dấu đô la: `\$5 or 10\$`; trong JSON là `\\$5 or 10\\$`.
+- Lựa chọn có công thức thì đáp án chép y hệt, như với hai dấu ở trên.
+- `answers` của câu gõ và câu số không dùng công thức.
+- `contentMarkdown` cũng nhận `$...$` và `$$...$$`, nhưng ở đó `$5 and $10` cũng bị hiểu là công thức: có tiền thì luôn viết `\$`.
 
 ## Lỗi hay gặp
 
@@ -162,7 +197,10 @@ Câu 2. ...
 - Câu gõ có nhiều đáp án được chấp nhận: cách nhau bằng `;` hoặc ` / ` (có khoảng trắng hai bên).
 - Bài đọc: có câu dẫn ghi rõ khoảng câu ("from 2 to 3", "từ câu 2 đến câu 3").
 - Nhiều phần cùng đếm lại từ câu 1 thì bảng đáp án phải ghi tên từng phần. Đánh số liên tục cả đề là chắc nhất.
-- Gạch chân một phần của từ được giữ lại. Ảnh và công thức không đọc được.
+- Gạch chân một phần của từ được giữ lại. Ảnh và công thức của Word không đọc được; công thức gõ dạng `$...$` thì giữ nguyên.
+- Câu không có lựa chọn luôn là câu gõ đáp án, kể cả trong Excel. Đáp án là số thì vào trang soạn đổi loại câu thành "Trả lời bằng số".
+  - Đổi xong phải xem lại ô đáp án, vì khi nhập, dấu `;` và ` / ` tách thành nhiều dòng, mà **mỗi dòng là một đáp án đúng riêng**: `2; -2` thành hai dòng, nên chỉ gõ `2` cũng được tính đúng; `1 / 2` thành hai đáp án `1` và `2`.
+  - Phải trả lời đủ các số thì viết chung một dòng: `2; -2`. Phân số viết liền: `1/2`.
 
 **Excel** (file mẫu: [`de-mau.xlsx`](../frontend/public/de-mau.xlsx)): mỗi dòng một câu, dòng đầu là tên cột.
 

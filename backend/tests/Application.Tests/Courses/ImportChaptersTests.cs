@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca câu trả lời bằng số
 // 2026-12-28: tạo file
 
 using System.Net;
@@ -98,6 +99,33 @@ public class ImportChaptersTests
             after[before.Count]!["lessons"]!.AsArray().Select(l => (string)l!["title"]!));
         var lastBefore = before.Max(c => (int)c!["orderIndex"]!);
         Assert.Equal([lastBefore + 1, lastBefore + 2], after.Skip(before.Count).Select(c => (int)c!["orderIndex"]!));
+    }
+
+    [Fact]
+    public async Task NumberAnswers_AreImported_AndCheckedLikeInTheEditor()
+    {
+        await using var app = await StartAsync();
+        JsonObject FileWith(params string[] answers) => FileOf(Chapter("Phân số", new JsonObject
+        {
+            ["title"] = "Lesson",
+            ["quiz"] = new JsonObject
+            {
+                ["passPercent"] = 80,
+                ["questions"] = new JsonArray(new JsonObject
+                {
+                    ["type"] = "NumberAnswer", ["prompt"] = "$\\frac{1}{2} = ?$",
+                    ["answers"] = new JsonArray(answers.Select(a => (JsonNode?)a).ToArray()),
+                }),
+            },
+        }));
+
+        var error = Assert.Single(await ErrorsAsync(await ImportAsync(app, FileWith("0,5", "1.234"))));
+        Assert.Equal("chapters[0].Lessons[0].Quiz.Questions[0].Answers", error.Key);
+        Assert.Equal(["Đáp án \"1.234\" có nhiều cách hiểu. Hãy viết 1234 hoặc 1,234."], error.Value);
+
+        Assert.Equal(HttpStatusCode.Created, (await ImportAsync(app, FileWith("0,5"))).StatusCode);
+        var question = await QueryAsync(app, db => db.QuizQuestions.SingleAsync(q => q.Type == QuizQuestionType.NumberAnswer));
+        Assert.Equal(("$\\frac{1}{2} = ?$", "0,5", 0), (question.Prompt, question.Answers.Single(), question.Options.Count));
     }
 
     [Fact]

@@ -13,6 +13,7 @@
   <!-- Also read by frontend/src/test/words.test.tsx: both sides must match words in the same way. -->
   <ItemGroup>
     <None Update="Lessons/word-match-cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Quizzes/number-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The sample that authors download from the import dialog must stay importable. -->

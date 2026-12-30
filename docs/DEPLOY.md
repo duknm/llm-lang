@@ -190,6 +190,32 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
 
+### Quay lại bản trước giai đoạn 10H1 (Toán)
+
+Không có migration. **Lùi API khi đã có câu trả lời bằng số thì một số trang lỗi 500**, vì bản cũ không biết loại câu `NumberAnswer`. Đo ngày 30/12/2026 với API của `main` (commit `d516b43`), Postgres 17:
+
+| Chỉ hỏng ở quiz hoặc bài về nhà **có câu số** (500) | Vẫn chạy |
+| --- | --- |
+| Mở và nộp quiz, mở, nộp và xem kết quả bài về nhà | Danh sách khóa, trang khóa, bài học, hồ sơ, danh sách bài về nhà, thẻ ôn |
+| Trang soạn quiz, soạn đề bài về nhà, giao bài từ quiz đó | Khu Quản lý, danh sách học viên, một học viên, câu cả lớp còn yếu, danh sách bài tập |
+| Thống kê một quiz, kết quả bài về nhà, một lần làm | Mọi quiz không có câu số; xóa khóa có câu số |
+
+- Nên sửa tiếp trên bản mới thay vì lùi. Phải lùi API thì chuyển câu số thành câu gõ, bằng Neon SQL Editor, **sau khi sao lưu**. Lưu danh sách `id` trước, vì chuyển xong thì không còn biết câu nào là câu số:
+
+  ```sql
+  SELECT id FROM quiz_questions WHERE type = 'NumberAnswer';
+  UPDATE quiz_questions SET type = 'TypedAnswer' WHERE type = 'NumberAnswer';
+  ```
+
+  Đã chạy thử trên database tạm: các trang ở cột trái mở lại được. Trong lúc đó `0,5` và `1/2` không còn được tính là như nhau. Lên lại bản mới thì chuyển các `id` đó về `NumberAnswer`.
+- Khóa không gắn ngôn ngữ vẫn mở và học được. API cũ không cho lưu lại thông tin của khóa đó khi chưa chọn ngôn ngữ (400).
+- **Không lùi riêng giao diện khi đã có câu số.** Phải chuyển câu số thành câu gõ trước, bằng câu SQL ở trên, như khi lùi API. Giao diện cũ (suy từ code của `main`, commit `d516b43`, chưa chạy thử):
+  - Người học không gõ được gì vào câu số: ô luôn trống, và bài nộp lên để trống câu đó nên bị tính sai.
+  - Trang soạn không hiện đáp án của câu số và không cho lưu quiz đó khi chưa sửa lại câu này. Sửa thì phải nhập lại đáp án từ đầu.
+  - Công thức hiện nguyên mã `$...$`.
+- **Tab mở từ trước khi lên bản mới cũng là giao diện cũ** cho tới khi tải lại trang. Vì vậy sau khi deploy, nhắc người học và người soạn tải lại trang trước khi dùng câu số đầu tiên.
+- Giao diện mới gặp API cũ: lưu câu số, nhập chương có câu số và lưu khóa không gắn ngôn ngữ đều bị từ chối (400), không lưu gì.
+
 ### Quay lại bản trước giai đoạn 10E (bài về nhà)
 
 Có migration `AddAssignments`: **sao lưu Neon trước khi merge** (mục 8). Lùi một bên hay cả hai bên đều được, không cần chuẩn bị. Đã chạy thử với API của `main` trước 10E (commit `efb50ba`) trên schema mới: làm, soạn, xóa quiz và các trang của lớp chạy bình thường, không đếm nhầm bài về nhà.

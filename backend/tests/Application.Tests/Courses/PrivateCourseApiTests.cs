@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: khóa không gắn ngôn ngữ
 // 2026-12-25: tạo file
 
 using System.Net;
@@ -394,6 +395,52 @@ public class PrivateCourseApiTests
         {
             old.slug, old.title, old.description, old.level, old.orderIndex, old.sequentialLock, old.languageCode, visibility = 7,
         }));
+    }
+
+    [Fact]
+    public async Task Language_EmptyMeansNone_AndIsRefusedOnceThereAreWords()
+    {
+        await using var app = await StartAsync();
+        static JsonObject Course(string slug, JsonNode? languageCode) => new()
+        {
+            ["slug"] = slug, ["title"] = "Toán", ["description"] = "", ["level"] = "Beginner", ["orderIndex"] = 1,
+            ["sequentialLock"] = false, ["track"] = " Toán 6 ", ["languageCode"] = languageCode,
+        };
+        Task<string> SaveAsync(int expected, JsonNode course, Guid? userId = null) =>
+            ExpectAsync(expected, TestApi.SendAsync(app, userId ?? SeedIds.Author, HttpMethod.Put, CoursePath, course));
+        Task<Guid?> LanguageAsync() =>
+            QueryAsync(app, db => db.Courses.Where(c => c.Id == SeedIds.CppCourse).Select(c => c.LanguageId).SingleAsync());
+
+        // None of these may take the language away by accident.
+        var missing = Course(Slug, null);
+        missing.Remove("languageCode");
+        foreach (var course in new[] { missing, Course(Slug, null) })
+            Assert.Contains("languageCode", JsonNode.Parse(await SaveAsync(400, course))!["errors"]!.AsObject().Select(e => e.Key));
+        foreach (var code in new[] { " ", "xx" })
+            Assert.Equal(ErrorMessages.LanguageNotFound, (string?)JsonNode.Parse(await SaveAsync(400, Course(Slug, code)))!["detail"]);
+
+        // The course has words.
+        Assert.Equal(ErrorMessages.CourseLanguageInUse, (string?)JsonNode.Parse(await SaveAsync(409, Course(Slug, "")))!["detail"]);
+        Assert.NotNull(await LanguageAsync());
+        await SaveAsync(403, Course(Slug, ""), SeedIds.Author2);
+        await SaveAsync(200, Course(Slug, "zh"));
+
+        // An old course that never had a language can be saved, with words or without.
+        await ChangeCourseAsync(app, c => c.LanguageId = null);
+        await SaveAsync(200, Course(Slug, ""));
+        await SaveAsync(200, Course(Slug, "zh"));
+        await QueryAsync(app, async db =>
+        {
+            db.LessonWords.RemoveRange(await db.LessonWords.ToListAsync());
+            return await db.SaveChangesAsync();
+        });
+        var saved = JsonNode.Parse(await SaveAsync(200, Course(Slug, "")))!;
+        Assert.Equal((null, null, "Toán 6"), ((string?)saved["languageCode"], (string?)saved["languageName"], (string?)saved["track"]));
+        Assert.Null(await LanguageAsync());
+
+        var created = JsonNode.Parse(await ExpectAsync(201, TestApi.SendAsync(
+            app, SeedIds.Author, HttpMethod.Post, "/api/manage/courses", Course("toan-6", ""))))!;
+        Assert.Null(created["languageCode"]);
     }
 
     [Fact]

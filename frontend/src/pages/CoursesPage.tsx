@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu phụ đề không nhắc từ vựng, vì khóa Toán không có
 // 2026-12-29: mỗi khóa một thẻ (CourseCards); tìm không cần gõ dấu; ô tìm rộng hết hàng trên điện thoại
 // 2026-12-29: mỗi khóa một dòng (CourseRows) thay cho thẻ; ô tìm và ô lọc cao 44px trên điện thoại
 // 2026-12-28: nút trên điện thoại cao ít nhất 44px
@@ -42,7 +43,7 @@ export function CoursesPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Danh sách khóa học</h1>
           <p className="text-sm text-ink-muted mt-1">
-            Bài giảng, từ vựng và quiz trong từng bài học
+            Bài giảng và quiz trong từng bài học
           </p>
         </div>
 

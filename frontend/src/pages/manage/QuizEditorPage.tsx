@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hàng nút chèn công thức; ẩn phần chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-30: màn hỏi khôi phục nháp của bài về nhà viết "Đề"
 // 2026-12-30: soạn được đề của bài về nhà
 // 2026-12-29: không mở trang soạn cho bài đã bị xóa, mất quyền thì bỏ dữ liệu cũ; khóa "Xóa quiz" ở nháp cũ; đọc tên mục khi bấm Trước / Sau
@@ -34,6 +35,7 @@ import {
   findProblems,
   hasAnswer,
   hasText,
+  isAboutNumbers,
   isBlank,
   isSameBase,
   isSameQuiz,
@@ -97,6 +99,7 @@ function QuizForms({
   ownerLink,
   quiz,
   language,
+  hasNoLanguage,
   draftKey,
   start,
   isOutdated,
@@ -107,6 +110,8 @@ function QuizForms({
   /** Null for a lesson without a quiz, or homework without questions. */
   quiz: ManageQuiz | null;
   language: Language | undefined;
+  /** Of the course. `language` is also missing while the languages are loading. */
+  hasNoLanguage: boolean;
   draftKey: string;
   /** What to begin with: the quiz itself, or a draft and what that one started from. */
   start: DraftStart<QuizForm, QuizBase>;
@@ -123,6 +128,10 @@ function QuizForms({
   const knowsPassages = !quiz || quiz.passages !== undefined;
   /** For questions and passages. */
   const nextKey = useRef(1 + Math.max(...[...form.questions, ...form.passages].map(({ key }) => key)));
+
+  // Once there it stays: it must not come and go while a formula is being typed.
+  const [hasFormulaBar, setHasFormulaBar] = useState(hasNoLanguage);
+  if (!hasFormulaBar && isAboutNumbers(form)) setHasFormulaBar(true);
 
   const [selected, setSelected] = useState<QuizItem>(quiz ? form.questions[0].key : 'settings');
   /** A phone has only room for the list or the editor, and below `xl` the preview takes the place of the editor. */
@@ -344,6 +353,8 @@ function QuizForms({
           canMoveDown={moveQuestion(form.questions, question.key, 1) !== form.questions}
           canDelete={form.questions.length > 1}
           language={language}
+          hasNoLanguage={hasNoLanguage}
+          hasFormulaBar={hasFormulaBar}
           onChange={(changes) => update((prev) => prev.map((d) => (d.key === question.key ? { ...d, ...changes } : d)))}
           onAssign={(passageKey) => update((prev) => assignPassage(prev, question.key, passageKey))}
           onMove={(offset) => {
@@ -374,6 +385,7 @@ function QuizForms({
         canMoveDown={movePassage(form.questions, passage.key, 1) !== form.questions}
         canAddQuestion={form.questions.length < MAX_QUESTIONS}
         language={language}
+        hasFormulaBar={hasFormulaBar}
         onChange={(changes) => updatePassage(passage.key, changes)}
         onMove={(offset) => {
           update((prev) => movePassage(prev, passage.key, offset));
@@ -529,6 +541,7 @@ function QuizForms({
                     {!owner.isHomework && (
                       <QuizGeneratorPanel
                         lessonId={owner.id}
+                        isHiddenWithoutWords={hasNoLanguage}
                         existing={toQuestionInputs(written, null)}
                         room={MAX_QUESTIONS - written.length}
                         onGenerate={(questions) => addMany(questions.map((q) => toQuestionDraft(q, nextKey.current++)))}
@@ -621,11 +634,12 @@ function Toolbar({
 }
 
 /** Once the quiz is loaded: asks first when there is a draft from before. */
-function QuizEditor({ owner, ownerLink, quiz, language, draftKey, userId }: {
+function QuizEditor({ owner, ownerLink, quiz, language, hasNoLanguage, draftKey, userId }: {
   owner: QuizOwner;
   ownerLink: string;
   quiz: ManageQuiz | null;
   language: Language | undefined;
+  hasNoLanguage: boolean;
   draftKey: string;
   userId: string;
 }) {
@@ -647,6 +661,7 @@ function QuizEditor({ owner, ownerLink, quiz, language, draftKey, userId }: {
         ownerLink={ownerLink}
         quiz={quiz}
         language={language}
+        hasNoLanguage={hasNoLanguage}
         draftKey={draftKey}
         start={start}
         isOutdated={!isSameBase(start.base, server.base)}
@@ -777,6 +792,7 @@ function QuizLoader({ courseId, ownerId, lessonId, assignmentId }: {
         ownerLink={ownerLink}
         quiz={opened.quiz}
         language={languages.find((l) => l.code === courseQuery.data?.languageCode)}
+        hasNoLanguage={courseQuery.data?.languageCode === null}
         draftKey={quizFormDraftKey(userId, ownerId)}
         userId={userId}
       />

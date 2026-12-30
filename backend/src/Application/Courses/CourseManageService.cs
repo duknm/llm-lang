@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: lưu được khóa không gắn ngôn ngữ; khóa đã có từ thì không gỡ ngôn ngữ
 // 2026-12-29: theo QuizManageService.Apply mới
 // 2026-12-28: nhập chương, bài, từ và quiz từ file (ImportChaptersAsync)
 // 2026-12-25: xuất bản khóa vừa bị xóa thì trả 404
@@ -51,9 +52,11 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
         var slug = request.Slug.Trim().ToLowerInvariant();
         if (await SlugExistsAsync(slug, course.Id, ct))
             throw new ConflictException("Đường dẫn khóa học đã được sử dụng.");
-        var languageCode = request.LanguageCode.Trim();
-        var languageId = await db.Languages.Where(l => l.Code == languageCode).Select(l => (Guid?)l.Id)
-            .SingleOrDefaultAsync(ct) ?? throw new BadRequestException(ErrorMessages.LanguageNotFound);
+        var languageId = await FindLanguageAsync(request.LanguageCode!, ct);
+        // Learners' review cards take their language and voice from the course.
+        if (languageId is null && course.LanguageId is not null
+            && await db.LessonWords.AnyAsync(w => w.Lesson.Chapter.CourseId == course.Id, ct))
+            throw new ConflictException(ErrorMessages.CourseLanguageInUse);
 
         course.Slug = slug;
         course.Title = request.Title.Trim();
@@ -289,6 +292,16 @@ public class CourseManageService(IAppDbContext db, ICurrentUser user, CourseServ
                 course.InviteCode = InviteCode.Generate();
             }
         }
+    }
+
+    /// <summary>Null for an empty code: a course without a language.</summary>
+    private async Task<Guid?> FindLanguageAsync(string code, CancellationToken ct)
+    {
+        if (code == "")
+            return null;
+        var trimmed = code.Trim();
+        return await db.Languages.Where(l => l.Code == trimmed).Select(l => (Guid?)l.Id).SingleOrDefaultAsync(ct)
+            ?? throw new BadRequestException(ErrorMessages.LanguageNotFound);
     }
 
     private async Task<Course> FindPrivateCourseAsync(Guid id, CancellationToken ct)
