@@ -1,9 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hiện lời nhắc câu số ngay khi người học muốn sang câu sau
 // 2026-12-30: ô trả lời bằng số có hướng dẫn và lời nhắc; tên của lựa chọn có công thức
 // 2026-12-29: key của lựa chọn là vị trí, vì bản xem trước có thể có hai lựa chọn còn trống
 // 2026-12-28: tạo file, tách từ QuizSection; lựa chọn có nhãn A, B, C; rời câu thì dừng giọng đọc
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { Volume2 } from 'lucide-react';
 import { MarkedText, formulaLabel } from '@/components/MarkedText';
@@ -73,20 +74,30 @@ export function AudioPrompt({
   );
 }
 
+/** It would be graded as wrong whatever the answer is. */
+export const isUnreadableNumber = ({ type }: QuizQuestion, value: string) =>
+  type === 'NumberAnswer' && value.trim() !== '' && !readNumbers(value);
+
 /** Where an answer is typed. Give it the id of the question as `key`. */
-function AnswerInput({ question, number, language, value, disabled, onChange }: {
+function AnswerInput({ question, number, language, value, disabled, isHeldBack, onChange }: {
   question: QuizQuestion;
   number: number;
   language: Language | null;
   value: string;
   disabled: boolean;
+  isHeldBack: boolean;
   onChange: (value: string) => void;
 }) {
   const id = useId();
   const isNumber = question.type === 'NumberAnswer';
   /** Not while the first number is still being typed. An answer from before was finished. */
   const [isChecked, setIsChecked] = useState(value !== '');
-  const isUnreadable = isNumber && isChecked && value.trim() !== '' && !readNumbers(value);
+  const isUnreadable = (isChecked || isHeldBack) && isUnreadableNumber(question, value);
+  const problemRef = useRef<HTMLDivElement>(null);
+  // Right below the field, where a phone may have its keyboard.
+  useEffect(() => {
+    if (isHeldBack) problemRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isHeldBack]);
   return (
     <div className="space-y-2">
       <Input
@@ -111,7 +122,7 @@ function AnswerInput({ question, number, language, value, disabled, onChange }: 
           <p id={`${id}-hint`} className="text-sm text-ink-muted">
             Viết số, ví dụ 0,5 hoặc 1/2 hoặc -3. Không ghi đơn vị. Nhiều số thì cách nhau bằng dấu ;
           </p>
-          <div role="status">
+          <div ref={problemRef} role="status">
             {isUnreadable && (
               <StatusText id={`${id}-problem`} tone="warning">
                 Chưa đọc được thành số, nộp như vậy sẽ bị tính là sai.
@@ -132,6 +143,7 @@ export function QuizQuestionField({
   voice,
   value,
   disabled,
+  isHeldBack = false,
   onChange,
   fieldRef,
 }: {
@@ -141,6 +153,8 @@ export function QuizQuestionField({
   voice: SpeechSynthesisVoice | null | undefined;
   value: string;
   disabled: boolean;
+  /** The learner wanted to go on with this answer, which is no number: says so even while it is being typed. */
+  isHeldBack?: boolean;
   onChange: (value: string) => void;
   /** Focused when the question comes up. */
   fieldRef?: Ref<HTMLFieldSetElement>;
@@ -195,6 +209,7 @@ export function QuizQuestionField({
           language={language}
           value={value}
           disabled={disabled}
+          isHeldBack={isHeldBack}
           onChange={onChange}
         />
       )}

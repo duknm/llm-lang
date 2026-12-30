@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca lời báo của hàng nút, tự đóng công thức, nhắc đáp án nhiều dòng
 // 2026-12-30: tạo file, khóa không gắn ngôn ngữ, câu trả lời bằng số và công thức trong trang soạn quiz và trang làm quiz
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -159,17 +160,36 @@ describe('A question answered with a number', () => {
 
   it('is not saved with an answer that is unclear or no number, and says which one', async () => {
     const editor = await openQuizEditor(quizOf(question('q-1')), { [PUT]: quizOf(question('q-1')) });
-    for (const [text, message] of [
+    const cases: [string, string | RegExp][] = [
       ['', 'Chưa có đáp án.'],
-      ['2\n1.234', 'Đáp án "1.234" có nhiều cách hiểu. Hãy viết 1234 hoặc 1,234.'],
+      ['1.234', 'Đáp án "1.234" có nhiều cách hiểu. Hãy viết 1234 hoặc 1,234.'],
+      ['2\n1.234', /^Đáp án "1.234" có nhiều cách hiểu\. .* Mỗi dòng là một đáp án đúng riêng\./],
       ['5 cm', 'Đáp án "5 cm" không đọc được thành số. Viết như 0,5 hoặc 1/2 hoặc -3, không ghi đơn vị.'],
-    ]) {
+    ];
+    for (const [text, message] of cases) {
       type(/^Đáp án được chấp nhận/, text);
       fireEvent.click(button('Lưu quiz'));
       expect(box(/^Đáp án được chấp nhận/)).toHaveAccessibleDescription(message);
     }
     expect(editor.puts()).toEqual([]);
     expect(findProblems(toQuizForm(quizOf(question('q', { type: 'TypedAnswer', answers: ['1.234'] }))))).toEqual([]);
+  });
+
+  it('reminds that every line is an answer of its own, and is saved all the same', async () => {
+    const editor = await openQuizEditor(quizOf(question('q-1', { type: 'TypedAnswer', answers: ['2', '-2'] })), { [PUT]: quizOf(question('q-1')) });
+    const reminder = 'Mỗi dòng là một đáp án đúng riêng. Nếu phải trả lời đủ các số thì viết chung một dòng: 2; -2. Phân số viết liền: 1/2.';
+    expect(box(/^Đáp án được chấp nhận/)).not.toHaveAccessibleDescription();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Loại câu 1' }), { target: { value: 'NumberAnswer' } });
+    expect(box(/^Đáp án được chấp nhận/)).toHaveAccessibleDescription(reminder);
+    expect(box(/^Đáp án được chấp nhận/)).not.toHaveAttribute('aria-invalid');
+    fireEvent.click(button('Lưu quiz'));
+    await waitFor(() => expect(editor.puts()[0].questions[0]).toMatchObject({ type: 'NumberAnswer', answers: ['2', '-2'] }));
+  });
+
+  it('does not remind of lines when there is one answer', async () => {
+    await openQuizEditor(quizOf(question('q-1', { answers: ['2; -2'] })));
+    type(/^Đáp án được chấp nhận/, '2; -2\n \n');
+    expect(box(/^Đáp án được chấp nhận/)).not.toHaveAccessibleDescription();
   });
 
   it('comes back from a draft of the editor', async () => {
@@ -259,6 +279,31 @@ describe('Formulas in the editor', () => {
     fireEvent.click(button('Phân số'));
     expect(box('Câu hỏi')).toHaveValue('a'.repeat(995));
     expect(screen.getByText(/chỉ nhận tối đa 1000 ký tự/)).toBeInTheDocument();
+  });
+
+  it('says why nothing was put in, until the text changes', async () => {
+    await openQuizEditor(quizOf(question('q-1', { prompt: 'Giá $5 và ' })), mathsCourse);
+    fireEvent.click(button('Phân số'));
+    expect(box('Câu hỏi')).toHaveValue('Giá $5 và ');
+    expect(screen.getByText(/Nếu là giá tiền thì viết \\\$/)).toBeInTheDocument();
+    // As a browser tells it: fireEvent.change sends no input event.
+    fireEvent.input(box('Câu hỏi'), { target: { value: 'Giá \\$5 và ' } });
+    expect(screen.queryByText(/Nếu là giá tiền thì viết/)).not.toBeInTheDocument();
+    fireEvent.click(button('Phân số'));
+    expect(box('Câu hỏi')).toHaveValue('Giá \\$5 và $\\frac{}{}$');
+  });
+
+  it('closes a formula, and changes only what is selected', async () => {
+    await openQuizEditor(quizOf(question('q-1', { prompt: '$2 + ' })), mathsCourse);
+    fireEvent.click(button('Phân số'));
+    const field = box('Câu hỏi');
+    expect(field).toHaveValue('$2 + \\frac{}{}$');
+    expect(field.selectionStart).toBe('$2 + \\frac{'.length);
+    type('Câu hỏi', 'Cho $a$ = 1');
+    act(() => field.focus());
+    field.setSelectionRange(4, 7);
+    fireEvent.click(button('Căn'));
+    expect(field).toHaveValue('Cho $\\sqrt{a}$ = 1');
   });
 
   it('is one tab stop, with arrow keys', async () => {

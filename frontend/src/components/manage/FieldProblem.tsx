@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm lời nhắc không chặn lưu
 // 2026-12-30: ô có dấu và công thức: kèm bản hiện thử, báo công thức viết sai
 // 2026-12-29: tạo file, lời báo ngay dưới ô cần sửa của trình soạn quiz
 
@@ -20,12 +21,15 @@ export function FieldProblem({
   field,
   problems = [],
   markedText,
+  reminder,
   children,
 }: {
   field: string;
   /** All of the open item. */
   problems?: QuizProblem[];
   markedText?: string;
+  /** What to check in the field. Like the warning about a formula, it does not keep the quiz from being saved. */
+  reminder?: string | null;
   children: (props: {
     'data-field': string;
     'data-takes-formula'?: true;
@@ -35,8 +39,9 @@ export function FieldProblem({
 }) {
   const id = useId();
   const message = problems.find((problem) => problem.field === field)?.message;
-  const warning = useMemo(() => (markedText === undefined ? null : findFormulaProblem(markedText)), [markedText]);
-  const warningId = `${id}-formula`;
+  const formulaProblem = useMemo(() => (markedText === undefined ? null : findFormulaProblem(markedText)), [markedText]);
+  const warning = reminder ?? formulaProblem;
+  const warningId = `${id}-warning`;
   return (
     <>
       {children({

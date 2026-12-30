@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: đọc lại thẻ sau khi ôn qua VisibleCards, để khóa vừa mất ngôn ngữ trả 404
 // 2026-12-30: ẩn thẻ của khóa không gắn ngôn ngữ
 // 2026-12-26: thẻ trả thêm mã và font của dạng chữ thứ hai
 // 2026-12-24: bài học bị xóa giữa chừng thì trả 404 khi xem hoặc thêm từ của bài
@@ -264,7 +265,8 @@ public class ReviewService(IAppDbContext db, ICurrentUser currentUser, TimeProvi
             throw;
         }
 
-        return await db.ReviewCards.AsNoTracking().Where(c => c.Id == cardId).Select(ToResponse).FirstOrDefaultAsync(ct)
+        // Read again as when it was opened: the course may have lost its language since, and ToResponse needs one.
+        return await VisibleCards(userId).AsNoTracking().Where(c => c.Id == cardId).Select(ToResponse).FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorMessages.ReviewCardNotFound);
     }
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: answerLines dùng được ở trang soạn
 // 2026-12-30: loại câu NumberAnswer; thêm isAboutNumbers
 // 2026-12-29: thêm hasText để hỏi trước khi xóa câu đã có nội dung
 // 2026-12-29: tạo file, bản nháp của trình soạn quiz: đổi qua lại với API, so sánh, kiểm tra trước khi lưu (tách từ QuizEditor)
@@ -154,7 +155,7 @@ export function itemOrder(form: QuizForm): number[] {
   return [...grouped, ...form.passages.map((p) => p.key).filter((key) => !grouped.includes(key))];
 }
 
-const answerLines = (d: QuestionDraft) => d.typedAnswers.split('\n').filter((line) => line.trim());
+export const answerLines = (d: QuestionDraft) => d.typedAnswers.split('\n').filter((line) => line.trim());
 
 /** `passageKeys`: the passages in the order they are sent, or null for an API that does not know them. */
 export function toQuestionInputs(questions: QuestionDraft[], passageKeys: number[] | null): UpsertQuizInput['questions'] {

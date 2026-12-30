@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: báo lý do khi không chèn được, lời báo mất khi chữ thay đổi
 // 2026-12-30: tạo file, hàng nút chèn mẫu công thức vào ô đang gõ của trình soạn quiz
 
 import { useEffect, useRef, useState } from 'react';
@@ -37,8 +38,13 @@ export function FormulaBar() {
     const remember = ({ target }: FocusEvent) => {
       if (target instanceof HTMLElement && target.matches('[data-takes-formula]')) lastField.current = target as Field;
     };
+    const forget = () => setRefusal(null);
     section.addEventListener('focusin', remember);
-    return () => section.removeEventListener('focusin', remember);
+    section.addEventListener('input', forget);
+    return () => {
+      section.removeEventListener('focusin', remember);
+      section.removeEventListener('input', forget);
+    };
   }, [rootRef]);
 
   const insert = (template: FormulaTemplate) => {
@@ -48,12 +54,15 @@ export function FormulaBar() {
     if (!field) return;
     // Nobody has put a cursor into it yet: at its end.
     const [start, end] = [used?.selectionStart ?? field.value.length, used?.selectionEnd ?? field.value.length];
-    const { from, insert: text, cursor } = insertTemplate(field.value, start, end, template);
+    const change = insertTemplate(field.value, start, end, template);
+    if ('refusal' in change) return setRefusal(change.refusal);
+    const { from, to, insert: text, cursor } = change;
     // The field would cut it off in the middle.
-    const isTooLong = field.maxLength >= 0 && field.value.length - (end - from) + text.length > field.maxLength;
-    setRefusal(isTooLong ? `Ô này chỉ nhận tối đa ${field.maxLength} ký tự, không còn chỗ cho công thức.` : null);
-    if (isTooLong) return;
-    typeInto(field, from, end, text);
+    if (field.maxLength >= 0 && field.value.length - (to - from) + text.length > field.maxLength) {
+      return setRefusal(`Ô này chỉ nhận tối đa ${field.maxLength} ký tự, không còn chỗ cho công thức.`);
+    }
+    setRefusal(null);
+    typeInto(field, from, to, text);
     field.setSelectionRange(cursor, cursor);
   };
 
@@ -90,7 +99,7 @@ export function FormulaBar() {
           </Button>
         ))}
       </div>
-      <p role="status" className="px-1 text-xs text-danger empty:hidden">{refusal}</p>
+      <p role="status" className="px-1 pb-1 text-xs text-danger empty:hidden">{refusal}</p>
     </div>
   );
 }

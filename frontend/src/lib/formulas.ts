@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chèn mẫu không làm hỏng công thức nào, tự đóng công thức đang gõ hoặc báo lý do; công thức không vượt dòng; nhắc chữ số sát dấu $; hết chậm với nhiều dấu $ lẻ
 // 2026-12-30: tạo file, tìm và vẽ công thức trong chữ của quiz; chèn mẫu công thức vào ô đang gõ
 
 import katex from 'katex';
@@ -22,7 +23,8 @@ const isBlankText = (text: string) => !/\S/.test(text);
 /** Where the formula that begins with the `$` at `start` ends, or -1. */
 function findClosing(source: string, start: number): number {
   for (let i = start + 1; i < source.length && source[i] !== '\n'; i++) {
-    if (source[i] === '\\') i++;
+    // An escaped line break is still one.
+    if (source[i] === '\\' && source[i + 1] !== '\n') i++;
     else if (source[i] === '$' && isInk(source[i - 1]) && !isDigit(source[i + 1])) return i;
   }
   return -1;
@@ -30,7 +32,9 @@ function findClosing(source: string, start: number): number {
 
 /** The content of a `$$...$$` that begins at `start` and has its lines for itself, or null. */
 function readBlock(source: string, start: number): string | null {
-  if (!isBlankText(source.slice(source.lastIndexOf('\n', start - 1) + 1, start))) return null;
+  for (let i = start - 1; i >= 0 && source[i] !== '\n'; i--) {
+    if (isInk(source[i])) return null;
+  }
   const tex = /^(?:\\[^]|[^$\\])+/.exec(source.slice(start + 2))?.[0];
   if (!tex || isBlankText(tex) || /\n[^\S\n]*\n/.test(tex)) return null;
   const end = start + 2 + tex.length;
@@ -51,6 +55,8 @@ export function splitFormulas(source: string): TextPiece[] {
     text = '';
   };
 
+  /** No `$` before it has a closing one: looking again for each of them would take very long in a long text. */
+  let unpairedUntil = 0;
   let i = 0;
   while (i < source.length) {
     if (source.startsWith('\\$', i)) {
@@ -72,8 +78,13 @@ export function splitFormulas(source: string): TextPiece[] {
       i += /^[^\S\n]*\n?/.exec(source.slice(i))![0].length;
       textStart = i;
     } else {
-      const closing = source[i] === '$' && !isDigit(source[i - 1]) && isInk(source[i + 1]) ? findClosing(source, i) : -1;
+      const canOpen = source[i] === '$' && i >= unpairedUntil && !isDigit(source[i - 1]) && isInk(source[i + 1]);
+      const closing = canOpen ? findClosing(source, i) : -1;
       if (closing < 0) {
+        if (canOpen) {
+          const lineEnd = source.indexOf('\n', i);
+          unpairedUntil = lineEnd < 0 ? source.length : lineEnd;
+        }
         text += source[i++];
         continue;
       }
@@ -113,6 +124,12 @@ const isDrawable = ({ tex, isBlock }: TextPiece) => {
   }
 };
 
+/** "2$x$" is no formula only because of the digit. Without a letter or a command inside it is about prices: "5$-10$". */
+const isTooCloseToDigit = (text: string) =>
+  [...text.matchAll(/\$([^\s$]+)(?=\$)/g)].some(
+    ({ 0: match, 1: inner, index }) => /[A-Za-z\\]/.test(inner) && (isDigit(text[index - 1]) || isDigit(text[index + match.length + 1]))
+  );
+
 /** What an author should know about the formulas of a text. It can be saved all the same. */
 export function findFormulaProblem(source: string): string | null {
   if (!source.includes('$')) return null;
@@ -122,10 +139,11 @@ export function findFormulaProblem(source: string): string | null {
     const tex = broken.tex.trim();
     return `Công thức "${tex.length > 40 ? `${tex.slice(0, 40)}…` : tex}" viết chưa đúng, người học sẽ thấy nguyên mã.`;
   }
-  const isMisplaced = pieces.some(
-    ({ text, start, end }) => text !== null && /\$\$[^$]+\$\$/.test(source.slice(start, end).replace(/\\\$/g, ''))
-  );
-  return isMisplaced ? 'Công thức $$...$$ phải đứng riêng một dòng. Trong dòng chữ thì dùng $...$.' : null;
+  const texts = pieces.filter(({ text }) => text !== null).map(({ start, end }) => source.slice(start, end).replace(/\\\$/g, ' '));
+  if (texts.some((text) => /\$\$[^$]+\$\$/.test(text))) {
+    return 'Công thức $$...$$ phải đứng riêng một dòng. Trong dòng chữ thì dùng $...$.';
+  }
+  return texts.some(isTooCloseToDigit) ? 'Chữ số đứng sát dấu $ nên web coi là giá tiền. Đưa chữ số vào trong: $2x$.' : null;
 }
 
 /** A button of the editor. `tex` goes in at the cursor, `|` stands for the text that is selected. */
@@ -156,33 +174,106 @@ export const FORMULA_TEMPLATES: FormulaTemplate[] = [
   { name: 'Vuông góc', sign: '\\perp', tex: '|\\perp ' },
 ];
 
-/**
- * How to put a template into a text of which `start` to `end` is selected: `insert` replaces `from` to `end`, and the
- * cursor goes to `cursor`. Outside a formula it brings its own `$` signs.
- */
-export function insertTemplate(value: string, start: number, end: number, { tex, needsBase }: FormulaTemplate) {
-  // With something at the cursor: an unfinished "$2 $" is no formula yet, but will be one.
-  const isInside = formulasOf(`${value.slice(0, start)}x${value.slice(end)}`).some(
-    (formula) => formula.start < start && start < formula.end
-  );
-  const selected = value.slice(start, end);
-  const place = (from: number, insert: string) => {
-    const gap = insert.indexOf('{}');
-    return { from, insert, cursor: from + (gap < 0 ? insert.length : gap + 1) };
-  };
-  if (isInside) return place(start, tex.replace('|', () => selected));
+/** Replaces `from` to `to` with `insert`, and the cursor goes to `cursor`. Or why nothing may be changed. */
+export type TemplateChange = { from: number; to: number; insert: string; cursor: number } | { refusal: string };
 
-  const number = needsBase && !selected ? /\d+(?:[.,]\d+)?$/.exec(value.slice(0, start))?.[0] ?? '' : '';
-  const base = selected.trim() || number || (needsBase ? 'x' : '');
-  const from = start - number.length;
-  const formula = `$${tex.replace('|', () => base).trim()}$`;
-  // Next to a digit a `$` is a price, so it may need a space there.
-  const isFound = (insert: string) => {
-    const at = from + insert.indexOf('$');
-    return formulasOf(value.slice(0, from) + insert + value.slice(end)).some(
-      (found) => found.start === at && found.end === at + formula.length
-    );
+const REFUSALS = {
+  cut: 'Phần bôi đen cắt ngang hoặc gồm cả công thức khác. Hãy bôi đen chữ thường, hoặc đúng một công thức.',
+  lines: 'Công thức trong dòng không xuống dòng được. Hãy bôi đen chữ trong một dòng.',
+  dollar: 'Dấu $ phía trước chưa có cặp. Nếu là giá tiền thì viết \\$ rồi chèn lại.',
+  broken: 'Không chèn được ở đây vì công thức sẽ viết sai. Hãy đặt con trỏ ở chỗ khác.',
+};
+
+/** Where the text between the `$` signs of a formula begins and ends. */
+const texRange = ({ start, end, isBlock }: TextPiece) => (isBlock ? [start + 2, end - 2] : [start + 1, end - 1]);
+
+/** A word means that a `$` before it was a price: "Giá $5 và", but not "$2 + \alpha". */
+const hasWord = (text: string) => /\p{L}{2}/u.test(text.replace(/\\[a-zA-Z]+/g, ' '));
+
+/** The template around `base`, and where the cursor goes in it: to the first gap that is left. */
+function fillTemplate(tex: string, base: string) {
+  const [before, after] = tex.split('|');
+  const gap = after.indexOf('{}');
+  const body = before + base + after;
+  if (!base && before.endsWith('{')) return { body, cursor: before.length };
+  return { body, cursor: gap < 0 ? body.length : before.length + base.length + gap + 1 };
+}
+
+/**
+ * Puts a template into a text of which `start` to `end` is selected: into the formula there, which is closed if the line
+ * ends before its second `$`, or else as a new one. Every way is tried on the text itself, and only taken when the
+ * template ends up in a formula that can be drawn and all other formulas stay as they are.
+ */
+export function insertTemplate(value: string, start: number, end: number, { tex, needsBase }: FormulaTemplate): TemplateChange {
+  const pieces = splitFormulas(value);
+  const formulas = pieces.filter(({ text }) => text === null);
+  const trimSelection = () => {
+    const selected = value.slice(start, end);
+    if (isBlankText(selected)) return;
+    start += selected.length - selected.trimStart().length;
+    end -= selected.length - selected.trimEnd().length;
   };
-  const choices = [formula, ` ${formula}`, `${formula} `, ` ${formula} `];
-  return place(from, choices.find(isFound) ?? choices[3]);
+  trimSelection();
+
+  /** The formula that is changed, if there already is one. */
+  const own = formulas.find((f) => (start === end ? f.start < start && start < f.end : f.start < end && start < f.end));
+  if (own) {
+    const [first, last] = texRange(own);
+    if (start === end) start = end = Math.min(Math.max(start, first), last);
+    else if (start === own.start && end === own.end) [start, end] = [first, last];
+    else if (start < first || last < end) return { refusal: REFUSALS.cut };
+    trimSelection();
+  }
+  const selected = value.slice(start, end);
+
+  /** `at` is where the template begins in `insert`. */
+  const fits = (from: number, insert: string, at: number, body: string, isNew: boolean) => {
+    const moved = insert.length - (end - from);
+    const after = formulasOf(value.slice(0, from) + insert + value.slice(end));
+    const found = after.find((f) => {
+      const [first, last] = texRange(f);
+      return isNew ? first === from + at && last === first + body.length : first <= from && from + at + body.length <= last;
+    });
+    if (!found || (own && (found.start !== own.start || found.end !== own.end + moved))) return false;
+    if (!own && !isNew && hasWord(value.slice(found.start, from))) return false;
+    const isKept = (f: TextPiece) => {
+      const shift = f.end <= from ? 0 : moved;
+      return after.some((a) => a.start === f.start + shift && a.end === f.end + shift && a.isBlock === f.isBlock);
+    };
+    return formulas.every((f) => f === own || isKept(f)) && (isDrawable(found) || (own !== undefined && !isDrawable(own)));
+  };
+
+  // Into a formula, also one that is only being typed: "$2 $" and "$2" are none yet.
+  const inside = fillTemplate(tex, selected);
+  // Right before the closing $ a space would end the formula, and without it the next letter would join the command.
+  const ways = tex.endsWith(' ') ? [inside, fillTemplate(`${tex.trimEnd()}{}`, selected)].map(({ body }) => ({ body, cursor: body.length })) : [inside];
+  const lineEnd = value.indexOf('\n', end);
+  const isLineOver = isBlankText(value.slice(end, lineEnd < 0 ? undefined : lineEnd));
+  for (const closing of !own && isLineOver ? ['', '$', '$$'] : ['']) {
+    for (const { body, cursor } of ways) {
+      if (fits(start, body + closing, 0, body, false)) return { from: start, to: end, insert: body + closing, cursor: start + cursor };
+    }
+  }
+  if (own) return { refusal: REFUSALS.broken };
+  if (selected.includes('\n')) return { refusal: REFUSALS.lines };
+
+  // A new one, which brings its own $ signs.
+  const number = needsBase && !selected ? /\d+(?:[.,]\d+)?$/.exec(value.slice(0, start))?.[0] ?? '' : '';
+  const from = start - number.length;
+  const { body, cursor } = fillTemplate(tex.trimEnd(), selected.trim() || number || (needsBase ? 'x' : ''));
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const isBesideBlock = formulas.some((f) => f.isBlock && (f.end <= start ? f.end > lineStart : f.start < (lineEnd < 0 ? Infinity : lineEnd)));
+  // A block needs its line for itself. Next to a digit a $ is a price, so it may need a space there.
+  for (const [before, after] of isBesideBlock ? [['\n', ''], ['', '\n'], ['\n', '\n']] : [['', ''], [' ', ''], ['', ' '], [' ', ' ']]) {
+    const insert = `${before}$${body}$${after}`;
+    const at = before.length + 1;
+    if (!fits(from, insert, at, body, true)) continue;
+    // Without a gap to fill, after the formula and the space that belongs to it.
+    const behind = insert.length - (after === '\n' ? 1 : 0);
+    return { from, to: end, insert, cursor: from + (cursor === body.length ? behind : at + cursor) };
+  }
+  const isUnpaired = pieces.some(
+    (piece) => piece.text !== null && value.slice(Math.max(piece.start, lineStart), Math.min(piece.end, end)).replace(/\\\$/g, '').includes('$')
+  );
+  return { refusal: isUnpaired ? REFUSALS.dollar : REFUSALS.broken };
 }

@@ -209,7 +209,11 @@ Không có migration. **Lùi API khi đã có câu trả lời bằng số thì 
 
   Đã chạy thử trên database tạm: các trang ở cột trái mở lại được. Trong lúc đó `0,5` và `1/2` không còn được tính là như nhau. Lên lại bản mới thì chuyển các `id` đó về `NumberAnswer`.
 - Khóa không gắn ngôn ngữ vẫn mở và học được. API cũ không cho lưu lại thông tin của khóa đó khi chưa chọn ngôn ngữ (400).
-- Lùi mình giao diện: công thức hiện nguyên mã `$...$` (suy từ code, chưa chạy thử).
+- **Không lùi riêng giao diện khi đã có câu số.** Phải chuyển câu số thành câu gõ trước, bằng câu SQL ở trên, như khi lùi API. Giao diện cũ (suy từ code của `main`, commit `d516b43`, chưa chạy thử):
+  - Người học không gõ được gì vào câu số: ô luôn trống, và bài nộp lên để trống câu đó nên bị tính sai.
+  - Trang soạn không hiện đáp án của câu số và không cho lưu quiz đó khi chưa sửa lại câu này. Sửa thì phải nhập lại đáp án từ đầu.
+  - Công thức hiện nguyên mã `$...$`.
+- **Tab mở từ trước khi lên bản mới cũng là giao diện cũ** cho tới khi tải lại trang. Vì vậy sau khi deploy, nhắc người học và người soạn tải lại trang trước khi dùng câu số đầu tiên.
 - Giao diện mới gặp API cũ: lưu câu số, nhập chương có câu số và lưu khóa không gắn ngôn ngữ đều bị từ chối (400), không lưu gì.
 
 ### Quay lại bản trước giai đoạn 10E (bài về nhà)

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca khóa mất ngôn ngữ đúng lúc ghi lượt ôn
 // 2026-12-30: thẻ của khóa không ngôn ngữ bị ẩn, thẻ của bộ từ còn nguyên
 // 2026-12-26: thẻ có mã và font của dạng chữ thứ hai
 // 2026-12-24: thêm test bài bị xóa giữa chừng; đổi tên test bấm đúp
@@ -368,6 +369,24 @@ public class LessonReviewTests
             await other.SaveChangesAsync();
             if (failForeignKey)
                 throw new DbUpdateException("save failed", new PostgresException("test", "ERROR", "ERROR", PostgresErrorCodes.ForeignKeyViolation));
+        });
+        await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Reviews(db, FakeCurrentUser.Learner).SubmitAsync(cardId, Good(), Ct));
+    }
+
+    [Fact]
+    public async Task Submit_IsNotFound_WhenTheCourseLosesItsLanguageMeanwhile()
+    {
+        var options = await TestDb.SeededOptionsAsync();
+        await using var other = new AppDbContext(options.Options, TimeProvider.System);
+        await SetUpAsync(other);
+        await StartAsync(other, FakeCurrentUser.Learner);
+        var cardId = (await DueAsync(other, FakeCurrentUser.Learner)).Cards[0].Id;
+        var race = new BeforeFirstSave(async () =>
+        {
+            (await other.Courses.SingleAsync(c => c.Id == SeedIds.CppCourse)).LanguageId = null;
+            await other.SaveChangesAsync();
         });
         await using var db = new AppDbContext(options.AddInterceptors(race).Options, TimeProvider.System);
 

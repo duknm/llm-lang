@@ -13,7 +13,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10H1 (khóa không gắn ngôn ngữ, công thức trong quiz, câu trả lời bằng số), nhánh `feat/math`. Xong code, **chưa commit**. Không có migration, không thêm package.
+- **Đang ở:** giai đoạn 10H1 (khóa không gắn ngôn ngữ, công thức trong quiz, câu trả lời bằng số), nhánh `feat/math`. Bản đầu đã commit (`4f4373f`); đợt sửa sau review đã xong code, **chưa commit**. Không có migration, không thêm package.
 - **`main`:** tới hết giai đoạn 10E (PR #23, merge 30/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -23,10 +23,10 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
 | `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10H1 |
-| `dotnet test backend/App.sln` | 739 passed, 0 failed (chạy thành ba phần bằng `dotnet vstest`) | 10H1 |
+| `dotnet test backend/App.sln` | 749 passed, 0 failed (chạy thành ba phần bằng `dotnet vstest`) | 10H1 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
 | `npm run lint` (frontend) | Không lỗi | 10H1 |
-| `npx vitest run --maxWorkers=10` (frontend) | 38 file, 1556 passed, 0 failed | 10H1 |
+| `npx vitest run --maxWorkers=10` (frontend) | 38 file, 1627 passed, 0 failed | 10H1 |
 | `npm run build` (frontend) | Thành công | 10H1 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
@@ -133,7 +133,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10H1, commit rồi merge (không có migration). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt sửa của 10H1, commit rồi merge (không có migration). Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 5 trở đi làm sau kỳ thi vào 10:
 

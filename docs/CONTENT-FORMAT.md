@@ -199,6 +199,8 @@ Câu 2. ...
 - Nhiều phần cùng đếm lại từ câu 1 thì bảng đáp án phải ghi tên từng phần. Đánh số liên tục cả đề là chắc nhất.
 - Gạch chân một phần của từ được giữ lại. Ảnh và công thức của Word không đọc được; công thức gõ dạng `$...$` thì giữ nguyên.
 - Câu không có lựa chọn luôn là câu gõ đáp án, kể cả trong Excel. Đáp án là số thì vào trang soạn đổi loại câu thành "Trả lời bằng số".
+  - Đổi xong phải xem lại ô đáp án, vì khi nhập, dấu `;` và ` / ` tách thành nhiều dòng, mà **mỗi dòng là một đáp án đúng riêng**: `2; -2` thành hai dòng, nên chỉ gõ `2` cũng được tính đúng; `1 / 2` thành hai đáp án `1` và `2`.
+  - Phải trả lời đủ các số thì viết chung một dòng: `2; -2`. Phân số viết liền: `1/2`.
 
 **Excel** (file mẫu: [`de-mau.xlsx`](../frontend/public/de-mau.xlsx)): mỗi dòng một câu, dòng đầu là tên cột.
 

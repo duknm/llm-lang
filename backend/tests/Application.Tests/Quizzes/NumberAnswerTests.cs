@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: lời báo không có khoảng trắng thừa quanh đáp án
 // 2026-12-30: tạo file, đọc và so các câu trả lời là số
 
 using System.Text.Json;
@@ -101,6 +102,8 @@ public class NumberAnswerTests
     [InlineData("2; -0.500; -1.050", "Đáp án \"2; -0.500; -1.050\" có nhiều cách hiểu. Hãy viết -1050 hoặc -1,05.")]
     [InlineData("1 200/300", "Đáp án \"1 200/300\" có nhiều cách hiểu. Hãy viết 4 hoặc 5/3.")]
     [InlineData("5 cm", "Đáp án \"5 cm\" không đọc được thành số. Viết như 0,5 hoặc 1/2 hoặc -3, không ghi đơn vị.")]
+    [InlineData("  1.234 ", "Đáp án \"1.234\" có nhiều cách hiểu. Hãy viết 1234 hoặc 1,234.")]
+    [InlineData(" 5 cm\n", "Đáp án \"5 cm\" không đọc được thành số. Viết như 0,5 hoặc 1/2 hoặc -3, không ghi đơn vị.")]
     [InlineData("1;2;3;4;5;6;7", "Đáp án \"1;2;3;4;5;6;7\" có quá nhiều số, tối đa 6 số.")]
     public void FindProblem_SaysHowToWriteTheAnswer(string answer, string? problem) =>
         Assert.Equal(problem, NumberAnswer.FindProblem(answer));

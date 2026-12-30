@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chèn mẫu không làm hỏng công thức nào (kèm ca sinh ngẫu nhiên); công thức không vượt dòng; nhắc chữ số sát dấu $
 // 2026-12-30: tạo file, công thức trong chữ của quiz: nhận ra công thức, hiện, báo sai, chèn mẫu
 
 import { render, screen } from '@testing-library/react';
@@ -18,7 +19,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('What is a formula', () => {
   it.each([
     'Plastic bags – 0.2$', '$5 and $10', '$5-$10', '0.2$-0.5$', 'from $5 to $10', 'It costs $5.', '$5, $10 or $15.', '$', '$$', '$$$$',
-    'a $ b $ c', '$ x$', '$x $', 'costs 5$ or $6', '$x\ny$', 'a $$x$$ b', '$$x$$ b', '$$\n\n$$', '$$x\n\ny$$', '$$x',
+    '$a\\\nb$', '$a\\\r\nb$', '$a\\\n$5', 'a $ b $ c', '$ x$', '$x $', 'costs 5$ or $6', '$x\ny$', 'a $$x$$ b', '$$x$$ b', '$$\n\n$$', '$$x\n\ny$$', '$$x',
   ])('not in %j: it stays as it was written', (text) => {
     expect(hasFormulas(text)).toBe(false);
     expect(split(text).join('')).toBe(text);
@@ -33,6 +34,8 @@ describe('What is a formula', () => {
     ['($x$)', ['(', '<x>', ')']],
     ['$5$', ['<5>']],
     ['$x$$y$', ['<x>', '<y>']],
+    ['$a\\\n$b$', ['$a\\\n', '<b>']],
+    ['$a b\n$c$ $d', ['$a b\n', '<c>', ' $d']],
     ['2$x$', ['2$x$']],
     ['$x$2', ['$x$2']],
     ['giá \\$5 và $x$', ['giá $5 và ', '<x>']],
@@ -50,9 +53,13 @@ describe('What is a formula', () => {
   });
 
   it('copes with a very long text without a pair', () => {
-    const start = performance.now();
-    expect(hasFormulas('$a '.repeat(3333))).toBe(false);
-    expect(performance.now() - start).toBeLessThan(2000);
+    // Ten times as long as a passage may be: looking for each `$` again would take half a minute.
+    for (const text of ['$a '.repeat(33_333), '$$a'.repeat(33_333), '1$a'.repeat(33_333), 'a$$ '.repeat(25_000)]) {
+      const start = performance.now();
+      expect(hasFormulas(text)).toBe(false);
+      findFormulaProblem(text);
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
   });
 });
 
@@ -94,6 +101,8 @@ describe('Showing a formula', () => {
   });
 });
 
+const TOO_CLOSE = 'Chữ số đứng sát dấu $ nên web coi là giá tiền. Đưa chữ số vào trong: $2x$.';
+
 describe('Telling the author', () => {
   it.each([
     ['Tính $\\frac{1}{2}$', null],
@@ -103,6 +112,8 @@ describe('Telling the author', () => {
     ['Cho $$x^2$$ tính', 'Công thức $$...$$ phải đứng riêng một dòng. Trong dòng chữ thì dùng $...$.'],
     ['Cho \\$\\$x\\$\\$ nhé', null],
     ['Cho\n$$x^2$$\ntính', null],
+    ...['2$x$', 'góc 30$^\\circ$', '$x$2', 'giá 0.2$ và 0.3$, tính 2$x$ nhé', '\\$5 hay 2$x$', '0.2$-0.5$x$'].map((text): [string, string] => [text, TOO_CLOSE]),
+    ...['0.2$ và 0.3$', '$5-$10', '5$-10$', '2$x + 1$ thì', '2\\$x\\$', 'a 5$ b x$', 'mua 5$\nx$'].map((text): [string, null] => [text, null]),
   ])('%j', (text, problem) => expect(findFormulaProblem(text)).toBe(problem));
 });
 
@@ -133,8 +144,10 @@ describe('Templates', () => {
     const start = text.search(/[|[]/);
     const end = text[start] === '|' ? start : text.indexOf(']') - 1;
     const value = text.replace(/[|[\]]/g, '');
-    const { from, insert, cursor } = insertTemplate(value, start, end, template(name));
-    const result = value.slice(0, from) + insert + value.slice(end);
+    const change = insertTemplate(value, start, end, template(name));
+    if ('refusal' in change) return `không: ${change.refusal}`;
+    const { from, to, insert, cursor } = change;
+    const result = value.slice(0, from) + insert + value.slice(to);
     return `${result.slice(0, cursor)}|${result.slice(cursor)}`;
   };
 
@@ -148,8 +161,10 @@ describe('Templates', () => {
     ['Lũy thừa', 'Tính 0,5|', 'Tính $0,5^{|}$'],
     ['Lũy thừa', '$x|$', '$x^{|}$'],
     ['Độ', 'góc 30|', 'góc $30^\\circ$|'],
-    ['Độ', '$30|$', '$30^\\circ |$'],
-    ['Nhân', '$2 |$', '$2 \\times |$'],
+    // A space before the closing $ would end the formula, and without it the next letter would become part of the name.
+    ['Độ', '$30|$', '$30^\\circ{}|$'],
+    ['Nhân', '$2 |$', '$2 \\times{}|$'],
+    ['Nhân', '$2|x$', '$2\\times |x$'],
     ['Căn', '$|$', '$\\sqrt{|}$'],
     ['Căn', '$a$|$b$', '$a$$\\sqrt{|}$$b$'],
     ['Căn', '|$x$', '$\\sqrt{|}$$x$'],
@@ -160,7 +175,112 @@ describe('Templates', () => {
     ['Số pi', '1|2', '1 $\\pi$ |2'],
     ['Căn', '$x$|', '$x$$\\sqrt{|}$'],
     ['Góc', '\\|', '\\ $\\widehat{|}$'],
+    // Not closed yet, as typed from left to right.
+    ['Phân số', '$2 + |', '$2 + \\frac{|}{}$'],
+    ['Phân số', 'Tính $2 + |  \nrồi', 'Tính $2 + \\frac{|}{}$  \nrồi'],
+    ['Phân số', '$|', '$\\frac{|}{}$'],
+    ['Lũy thừa', '$x|', '$x^{|}$'],
+    ['Nhân', '$2|', '$2\\times{}|$'],
+    ['Phân số', '$\\alpha + |', '$\\alpha + \\frac{|}{}$'],
+    ['Phân số', '$$|', '$$\\frac{|}{}$$'],
+    // Next to a block, which must keep its line, and between two of its $ signs.
+    ['Phân số', 'Tính\n|$$x$$', 'Tính\n$\\frac{|}{}$\n$$x$$'],
+    ['Phân số', '$$x$$|\nTính', '$$x$$\n$\\frac{|}{}$\nTính'],
+    ['Số pi', '$$x$$ |', '$$x$$ \n$\\pi$|'],
+    ['Phân số', '$|$a + b$$', '$$\\frac{|}{}a + b$$'],
+    ['Phân số', '$$a + b$|$', '$$a + b\\frac{|}{}$$'],
+    // A selection.
+    ['Căn', 'Cho [$a$] = 1', 'Cho $\\sqrt{a}|$ = 1'],
+    ['Phân số', 'Cho [ $a$ ]= 1', 'Cho  $\\frac{a}{|}$ = 1'],
+    ['Căn', '[$$a$$]', '$$\\sqrt{a}|$$'],
+    ['Phân số', 'Tính[ 5 ]+ 3', 'Tính $\\frac{5}{|}$ + 3'],
+    ['Căn', 'a[b\n]c', 'a$\\sqrt{b}$|\nc'],
+    ['Phân số', '$[a]+b$', '$\\frac{a}{|}+b$'],
+    ['Phân số', '[\\frac{}{}x]', '$\\frac{\\frac{}{}x}{|}$'],
   ])('%s into %j', (name, before, after) => expect(use(name, before)).toBe(after));
+
+  const [CUT, LINES, PRICE] = [/bôi đen .* công thức/, /một dòng/, /giá tiền.*\\\$/];
+  it.each([
+    ['$a + [b$]', CUT],
+    ['[$a] + b$', CUT],
+    ['Tính [2 và $a$ nhé]', CUT],
+    ['[$]$x$$', CUT],
+    ['[a\nb]', LINES],
+    ['a[\n]b', LINES],
+    ['$[a\nb]$', LINES],
+    ['Giá $5 và |', PRICE],
+    ['Giá $5 và | thôi', PRICE],
+    ['Giá $5 và |$', PRICE],
+    ['$2 + | = 5', PRICE],
+    ['Tính [$5]', PRICE],
+    // Would be broken by it.
+    ['$\\fr|ac{1}{2}$', /./],
+    ['$\\frac|{1}{2}$', /./],
+  ])('are refused at %j', (before, reason) => {
+    const result = use('Căn', before);
+    expect(result).toMatch(/^không: /);
+    expect(result).toMatch(reason);
+  });
+
+  /** Where each formula stands, its text and kind. */
+  const formulasIn = (source: string) =>
+    splitFormulas(source).filter(({ text }) => text === null).map(({ start, end, tex, isBlock }) => ({ start, end, tex, isBlock }));
+  const isBroken = (tex: string, isBlock: boolean) => findFormulaProblem(isBlock ? `$$${tex}$$` : `$${tex}$`) !== null;
+
+  it('never break a formula, wherever the cursor or the selection is', () => {
+    // mulberry32: the same texts on every run.
+    let seed = 20261230;
+    const random = (below: number) => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) % below;
+    };
+    const parts = ['$', '$', '$$', '\\$', '\n', 'a', '5', '+', ' ', '\\frac{1}{2}'];
+    let inserted = 0;
+    let total = 0;
+    for (let round = 0; round < 250; round++) {
+      const value = Array.from({ length: 1 + random(8) }, () => parts[random(parts.length)]).join('');
+      const start = random(value.length + 1);
+      const end = random(2) ? start : start + random(value.length - start + 1);
+      for (const used of FORMULA_TEMPLATES) {
+        const context = `${used.name} into ${JSON.stringify(value)} from ${start} to ${end}`;
+        const change = insertTemplate(value, start, end, used);
+        total++;
+        if ('refusal' in change) {
+          expect(change.refusal, context).toMatch(/\.$/);
+          continue;
+        }
+        inserted++;
+        const { from, to, insert, cursor } = change;
+        const result = value.slice(0, from) + insert + value.slice(to);
+        const after = formulasIn(result);
+        // The template is in a formula, which can be drawn unless it could not be before.
+        const command = /\\[a-z]+|\^/.exec(used.tex)![0];
+        const at = from + (used.tex.startsWith('|') ? insert.lastIndexOf(command) : insert.indexOf(command));
+        const own = after.find((f) => f.start < at && at + command.length < f.end)!;
+        expect(own, `${context}: ${JSON.stringify(result)}`).toBeDefined();
+        const before = formulasIn(value).filter((f) => f.start < from && to < f.end || f.start === from && f.end === to);
+        if (!before.some((f) => isBroken(f.tex, f.isBlock))) {
+          expect(isBroken(own.tex, own.isBlock), `${context}: ${JSON.stringify(result)}`).toBe(false);
+        }
+        // All others are still there, unchanged.
+        const moved = insert.length - (to - from);
+        for (const f of formulasIn(value)) {
+          if (before.some(({ start: s }) => s === f.start)) continue;
+          expect(f.end <= from || f.start >= to, context).toBe(true);
+          const shift = f.end <= from ? 0 : moved;
+          expect(after, `${context}: ${JSON.stringify(result)}`).toContainEqual({ ...f, start: f.start + shift, end: f.end + shift });
+        }
+        // Nothing that was selected is lost.
+        expect(insert, context).toContain(value.slice(Math.max(start, from), Math.min(end, to)).trim());
+        expect(cursor, context).toBeGreaterThanOrEqual(from);
+        expect(cursor, context).toBeLessThanOrEqual(from + insert.length);
+      }
+    }
+    // Refusing everything would pass as well.
+    expect(inserted).toBeGreaterThan(total / 2);
+  }, 5000);
 
   it('are all drawn without an error, on the button and in a text', () => {
     for (const { tex, sign } of FORMULA_TEMPLATES) {

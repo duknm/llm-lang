@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhắc khi câu số có nhiều dòng đáp án
 // 2026-12-30: loại "Trả lời bằng số"; hàng nút chèn công thức; ẩn ô chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-29: lời báo chưa có đáp án đúng nối vào nút chọn đầu tiên
 // 2026-12-29: tạo file, soạn một câu hỏi (tách từ QuizEditor), lời báo nằm ngay dưới ô cần sửa
@@ -9,12 +10,16 @@ import { FieldProblem } from '@/components/manage/FieldProblem';
 import { FormulaBar } from '@/components/manage/FormulaBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Select, Textarea } from '@/components/ui/primitives';
-import { MAX_OPTIONS, MIN_OPTIONS } from '@/lib/quizForm';
+import { MAX_OPTIONS, MIN_OPTIONS, answerLines } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizProblem } from '@/lib/quizForm';
 import { languageTextProps } from '@/lib/utils';
 import type { Language, QuizQuestionType } from '@/types/api';
 
 const ICON_BUTTON = 'h-11 w-11 shrink-0 px-0 md:h-9 md:w-9';
+
+/** Imported files come with one answer for each number, and learners could leave out all but one. */
+const LINES_REMINDER =
+  'Mỗi dòng là một đáp án đúng riêng. Nếu phải trả lời đủ các số thì viết chung một dòng: 2; -2. Phân số viết liền: 1/2.';
 
 /** One question of the quiz editor. Give it the key of the question as `key`. */
 export function QuizQuestionEditor({
@@ -232,7 +237,7 @@ export function QuizQuestionEditor({
       ) : (
         <label className="block space-y-1 text-xs font-semibold">
           <span>Đáp án được chấp nhận (mỗi dòng một đáp án, tối đa 10)</span>
-          <FieldProblem field="typedAnswers" problems={problems}>
+          <FieldProblem field="typedAnswers" problems={problems} reminder={isNumber && answerLines(draft).length > 1 ? LINES_REMINDER : null}>
             {(props) => (
               <Textarea
                 {...(!isNumber && textProps)}

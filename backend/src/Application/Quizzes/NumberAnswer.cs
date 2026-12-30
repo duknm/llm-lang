@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: lời báo không kèm khoảng trắng quanh đáp án
 // 2026-12-30: tạo file, đọc và so các câu trả lời là số
 
 using System.Numerics;
@@ -89,6 +90,7 @@ public static class NumberAnswer
     /// <summary>Why the text cannot be an accepted answer, or null: each number needs exactly one meaning.</summary>
     public static string? FindProblem(string answer)
     {
+        answer = answer.Trim();
         if (answer.Count(c => c == ';') >= MaxNumbers)
             return $"Đáp án \"{answer}\" có quá nhiều số, tối đa {MaxNumbers} số.";
         if (ReadNumbers(answer) is not { } numbers)

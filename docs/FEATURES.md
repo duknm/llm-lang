@@ -64,7 +64,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Đạt khi `số câu đúng * 100 >= PassPercent * tổng số câu`. Phần trăm hiển thị làm tròn xuống.
 - **Câu trả lời bằng số** (`NumberAnswer`): so theo giá trị nên `0,5`, `0.5`, `1/2`, `2/4` như nhau. Nhận số âm, phân số, hỗn số (`1 1/2`), dấu nhóm nghìn, và nhiều số cách nhau bằng `;` (tối đa 6, không kể thứ tự). Không nhận đơn vị, `%`, căn, π; không có sai số.
   - Người học được nhắc khi rời ô mà chữ không đọc được thành số, nhưng vẫn nộp được. Người soạn thì không lưu được đáp án không đọc được hoặc có hai nghĩa (`1.234`).
-  - Đổi qua lại giữa "Gõ đáp án" và "Trả lời bằng số" giữ nguyên đáp án đã nhập.
+  - Đổi qua lại giữa "Gõ đáp án" và "Trả lời bằng số" giữ nguyên đáp án đã nhập. Mỗi dòng là một đáp án đúng riêng, nên câu số có từ hai dòng thì trang soạn nhắc (vẫn lưu được).
+  - Đang có chữ không đọc được thành số mà bấm Enter hoặc "Sau" thì ở lại câu đó một lần để thấy lời nhắc; bấm lần nữa thì đi tiếp. Không chặn "Trước", bảng câu hỏi hay nộp bài.
 - Cách so đáp án của ba loại câu: `CONTEXT.md`. Từ 9A, câu gõ bỏ qua dấu câu ở cuối: điểm của lần làm cũ không đổi, nhưng lần từng bị tính sai chỉ vì dấu chấm sẽ hiện như câu đã bị sửa ở trang gia sư.
 - Nộp bài khi Author đã đổi quiz (khác tập câu, hoặc lựa chọn đã bị sửa) thì trả 409 (`code: QuizChanged`), người học tải lại đề. Câu bỏ trống vẫn phải gửi với đáp án rỗng.
 - **Nộp lại không ra hai lần làm:** mỗi lượt làm có một mã (`clientId`, trình duyệt sinh lúc bắt đầu, nằm trong bản nháp). Máy chủ gặp mã đã có của **chính người đó** thì trả lại kết quả lần đầu, kèm `isRepeat`. Giao diện cũ không gửi mã thì vẫn nộp được như trước.
@@ -100,7 +101,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - **Công thức** `$...$` (trong dòng) và `$$...$$` (đứng riêng dòng) dùng ở cùng những chỗ đó, vẽ bằng KaTeX. Quy tắc nhận ra công thức chặt để không nhầm với tiền: `CONTEXT.md`; `\$` luôn là dấu đô la. Đáp án của câu gõ và câu số hiện nguyên chữ.
   - Công thức viết sai thì người học thấy nguyên mã; trang soạn báo ngay dưới ô, không chặn lưu. Công thức quá rộng thì cuộn trong khung riêng, trang không cuộn ngang.
   - Lựa chọn có công thức vẫn được nộp và so bằng đúng chữ gốc.
-  - **Hàng nút chèn công thức** (`FormulaBar`, 15 mẫu) chèn vào ô được dùng gần nhất, Ctrl+Z lùi lại được. Hiện khi khóa không gắn ngôn ngữ, hoặc quiz có công thức hay câu số. Dính ở đầu phần soạn, trừ khi màn hình thấp hơn 420px.
+  - **Hàng nút chèn công thức** (`FormulaBar`, 15 mẫu) chèn vào ô được dùng gần nhất, Ctrl+Z lùi lại được. Không bao giờ làm hỏng công thức đang có: công thức đang gõ dở thì tự đóng `$`, chỗ không chèn được thì giữ nguyên chữ và báo lý do. Hiện khi khóa không gắn ngôn ngữ, hoặc quiz có công thức hay câu số. Dính ở đầu phần soạn, trừ khi màn hình thấp hơn 420px.
 - API: đề và trình soạn trả thêm `timeLimitMinutes`, `passages`, `passageId` ở mỗi câu; tóm tắt quiz trong bài học có `timeLimitMinutes`. `PUT` gửi `passages` và `passageIndex` (vị trí trong danh sách). `PUT` **không có** `passages` là giao diện cũ: 409 nếu quiz đang có bài đọc hoặc giới hạn, còn lại lưu như trước.
 - Lùi về bản trước 9A: [DEPLOY.md](DEPLOY.md) mục 9.
 

@@ -1,5 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: dùng chung cleanText, để U+0085 là khoảng trắng như ở API
 // 2026-12-30: tạo file, đọc câu trả lời là số để nhắc người học và kiểm tra đáp án của người dạy
+
+import { cleanText } from '@/lib/lessonWords';
 
 /**
  * Reads what was typed as an exact number. Only for hints and to check the answers of an author: grading is up to the
@@ -58,12 +61,9 @@ function readNumber(text: string): Fraction[] {
   return [...new Map(meanings.map(([a, b]): [string, Fraction] => [`${a}/${b}`, [sign * a, b]])).values()];
 }
 
-/** Like CleanLine of the API. */
-const cleanLine = (text: string) => text.replace(/[\u200B\u2060\uFEFF]/g, '').normalize('NFC').trim().replace(/\s+/g, ' ');
-
 /** Every number in the text, each with all its meanings, or null when it cannot be read. */
 export function readNumbers(text: string): Fraction[][] | null {
-  const parts = cleanLine(text).split(';').map((part) => part.trim());
+  const parts = cleanText(text).split(';').map((part) => part.trim());
   if (parts.length > MAX_NUMBERS) return null;
   const numbers = parts.map(readNumber);
   return numbers.every((meanings) => meanings.length > 0) ? numbers : null;

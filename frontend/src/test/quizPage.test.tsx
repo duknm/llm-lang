@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: câu số không đọc được thì ở lại một lần khi bấm Enter hoặc "Sau"
 // 2026-12-30: thêm ca câu trả lời bằng số và lựa chọn có công thức
 // 2026-12-30: bài không giới hạn giờ có nháp nên rời trang không mất câu trả lời
 // 2026-12-29: kết quả là lưới số câu và cửa sổ một câu; Trước, Sau đi theo bộ lọc
@@ -269,6 +270,71 @@ describe('A question answered with a number', () => {
     type('1.234');
     fireEvent.blur(box);
     expect(screen.queryByText(problem)).not.toBeInTheDocument();
+  });
+
+  describe('that cannot be read', () => {
+    const PROBLEM = 'Chưa đọc được thành số, nộp như vậy sẽ bị tính là sai.';
+    const enter = () => fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+    const isAt = (n: number) => screen.queryByRole('group', { name: `Câu ${n}` }) !== null;
+
+    it.each([
+      ['Enter', enter],
+      ['"Sau"', () => click('Sau')],
+    ])('stays for the first %s and goes on with the second', async (_, goOn) => {
+      await openQuiz(null, NUMBER);
+      type('5 cm');
+      goOn();
+      expect(isAt(1)).toBe(true);
+      expect(screen.getByText(PROBLEM)).toBeInTheDocument();
+      // Another text that cannot be read is another mistake.
+      type('5 kg');
+      goOn();
+      expect(isAt(1)).toBe(true);
+      goOn();
+      await question(2);
+      click('Trước');
+      await question(1);
+      goOn();
+      await question(2);
+    });
+
+    it('takes two clicks with a mouse, which leaves the field first', async () => {
+      await openQuiz(null, NUMBER);
+      const user = userEvent.setup();
+      await user.type(screen.getByRole('textbox'), '5 cm');
+      await user.click(button('Sau'));
+      expect(isAt(1)).toBe(true);
+      expect(screen.getByText(PROBLEM)).toBeInTheDocument();
+      await user.click(button('Sau'));
+      await question(2);
+    });
+
+    it('does not hold back an empty field, a number, or a typed answer', async () => {
+      await openQuiz(null, { 'GET /api/lessons/{l}/quiz': quizOf(null, { questions: [typed('q-1', { type: 'NumberAnswer' }), typed('q-2'), typed('q-3', { type: 'NumberAnswer' }), typed('q-4')] }) });
+      click('Sau');
+      await question(2);
+      type('5 cm');
+      click('Sau');
+      await question(3);
+      type('1.234');
+      click('Sau');
+      await question(4);
+    });
+
+    it('does not hold back "Trước", the list of questions and submitting', async () => {
+      const { posts } = await openQuiz(null, { 'GET /api/lessons/{l}/quiz': quizOf(null, { questions: [typed('q-1'), typed('q-2', { type: 'NumberAnswer' })] }) });
+      click('Sau');
+      await question(2);
+      type('5 cm');
+      click('Trước');
+      await question(1);
+      fireEvent.click(grid().getByRole('button', { name: /^Câu 2/ }));
+      await question(2);
+      // The last question: the button submits.
+      click('Nộp bài');
+      submit();
+      await waitFor(() => expect(posts()).toBe(1));
+    });
   });
 });
 
