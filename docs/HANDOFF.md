@@ -13,7 +13,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10H2 (hình trong bài giảng và quiz, nhập chương kèm hình, trang dọn hình), nhánh `feat/images`. Code xong, **chưa commit**. Không có migration, không thêm package. **Phải tạo kho hình trên Cloudflare trước khi merge** ([DEPLOY.md](DEPLOY.md) mục 3).
+- **Đang ở:** giai đoạn 10H2 (hình trong bài giảng và quiz, nhập chương kèm hình, trang dọn hình), nhánh `feat/images`. Đã commit (`4dff6b1`), chưa merge. Đợt sửa sau review **chưa commit**. Không có migration, không thêm package. Kho hình `IMAGES` đã gắn cho Production ngày 30/12/2026.
 - **`main`:** tới hết giai đoạn 10H1 (PR #24, merge 30/12/2026). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số; hình trong bài giảng và quiz. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -23,10 +23,10 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
 | `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10H2 |
-| `dotnet test backend/App.sln` | 759 passed, 0 failed | 10H2 |
+| `dotnet test backend/App.sln` | 760 passed, 0 failed | 10H2, đợt sửa |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
 | `npm run lint` (frontend) | Không lỗi | 10H2 |
-| `npx vitest run --maxWorkers=10` (frontend) | 43 file, 1761 passed, 0 failed | 10H2 |
+| `npx vitest run --maxWorkers=10` (frontend) | 43 file, 1818 passed, 0 failed | 10H2, đợt sửa |
 | `npm run build` (frontend) | Thành công | 10H2 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
@@ -137,7 +137,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10H2, tạo kho KV và gắn `IMAGES` cho Production (`DEPLOY.md` mục 3), **rồi mới** commit và merge; sau đó thử theo `DEPLOY.md` mục 5, bước 8. Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt sửa của 10H2, commit rồi merge (kho KV `IMAGES` đã gắn cho Production ngày 30/12/2026); sau đó thử theo `DEPLOY.md` mục 5, bước 8. Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Từ 10D trở đi làm sau kỳ thi vào 10:
 
@@ -232,7 +232,6 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - **Ca sinh quiz "for every seed"** mất khoảng 6 giây, giới hạn 15 giây. Máy bận thì có thể đỏ vì quá giờ: chạy lại một mình.
 - **`examImport.test.tsx` chạy khoảng 45 giây**, có thể đỏ vì quá giờ khi máy bận (chưa kịp đọc xong file). Chạy lại một mình thì xanh.
 - **Đừng chạy nhiều `vitest` cùng lúc** (vd ba `--shard` song song): mỗi tiến trình mở đủ luồng, trang hiện chậm hơn mốc chờ 1 giây nên vài ca đỏ ngẫu nhiên. Một lệnh `npm test` mất khoảng 1 phút.
-- **`quiz.test.tsx` thỉnh thoảng đỏ một ca** ("completes the lesson when the quiz is passed", "... leads to the quiz instead of calling /complete"; mỗi ca từng đỏ một lần): hai ca này xét kết quả ngay sau một lần chờ, không chờ tiếp. Chạy lại thì xanh.
 - **`quizEditorPage` "gives the focus back … after saving"** từng đỏ một lần khi chạy cùng lúc với build và test backend, vì trang chưa kịp hiện trong 1 giây. Chạy lại một mình thì xanh.
 
 **Máy dev**

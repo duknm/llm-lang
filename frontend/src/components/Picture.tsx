@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: cửa sổ phóng to báo khi hình không tải được
 // 2026-12-30: tạo file, hình trên nền trắng, cửa sổ phóng to, lời báo khi không tải được
 
 import { useState } from 'react';
@@ -11,12 +12,25 @@ import { cn } from '@/lib/utils';
 
 const zoomLabel = (alt: string) => (alt.trim() ? `Phóng to hình: ${alt.trim()}` : 'Phóng to hình');
 
+/** In place of a picture that cannot be loaded. Phrasing elements only, see Picture. */
+function MissingPicture({ alt }: { alt: string }) {
+  return (
+    <span className="inline-block max-w-full rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm font-normal text-ink-soft">
+      {alt.trim() && <span className="block break-words">{alt}</span>}
+      <span className="flex items-center gap-1.5 text-ink-muted">
+        <ImageOff aria-hidden="true" className="h-4 w-4 shrink-0" /> Không tải được hình
+      </span>
+    </span>
+  );
+}
+
 /**
  * The picture as large as the window, or in its own size to look around in. Put next to the page and not where the picture
  * is: that can be inside a paragraph, a form or another dialog.
  */
 function PictureWindow({ path, alt, onClose }: PictureInfo & { onClose: () => void }) {
   const [isFull, setIsFull] = useState(false);
+  const [isMissing, setIsMissing] = useState(false);
   return createPortal(
     // The arrow keys scroll here. Below, they would go to the next question.
     <div data-keeps-arrows>
@@ -28,18 +42,29 @@ function PictureWindow({ path, alt, onClose }: PictureInfo & { onClose: () => vo
         title="Hình phóng to"
         maxWidth="max-w-6xl"
         actions={
-          <Button type="button" variant="outline" className="ml-auto h-11 lg:h-9" onClick={() => setIsFull(!isFull)}>
-            {isFull ? 'Vừa khung' : 'Cỡ thật'}
-          </Button>
+          !isMissing && (
+            <Button type="button" variant="outline" className="ml-auto h-11 lg:h-9" onClick={() => setIsFull(!isFull)}>
+              {isFull ? 'Vừa khung' : 'Cỡ thật'}
+            </Button>
+          )
         }
       >
         <div
           tabIndex={0}
           role="group"
           aria-label="Vùng xem hình"
-          className="h-[calc(90dvh-var(--notice-height)-8rem)] overflow-auto rounded-lg bg-white p-2"
+          className={cn('h-[calc(90dvh-var(--notice-height)-8rem)] overflow-auto rounded-lg p-2', !isMissing && 'bg-white')}
         >
-          <img src={pictureUrl(path)} alt={alt} className={isFull ? 'max-w-none' : 'h-full w-full object-contain'} />
+          {isMissing ? (
+            <MissingPicture alt={alt} />
+          ) : (
+            <img
+              src={pictureUrl(path)}
+              alt={alt}
+              onError={() => setIsMissing(true)}
+              className={isFull ? 'max-w-none' : 'h-full w-full object-contain'}
+            />
+          )}
         </div>
       </Modal>
     </div>,
@@ -83,16 +108,7 @@ export function Picture({ path, alt, isPlain = false }: PictureInfo & { isPlain?
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
 
-  if (failedUrl === url) {
-    return (
-      <span className="inline-block max-w-full rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm font-normal text-ink-soft">
-        {alt.trim() && <span className="block break-words">{alt}</span>}
-        <span className="flex items-center gap-1.5 text-ink-muted">
-          <ImageOff aria-hidden="true" className="h-4 w-4 shrink-0" /> Không tải được hình
-        </span>
-      </span>
-    );
-  }
+  if (failedUrl === url) return <MissingPicture alt={alt} />;
   const image = (
     <img
       src={url}

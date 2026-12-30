@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca mô tả có [ ], hình viết kiểu khác, "Bỏ hình" không gỡ hết, siêu dữ liệu PNG, chính hàm shrinkPicture; getData giả theo loại
 // 2026-12-30: tạo file, chèn hình khi soạn: nút, dán, kéo thả; gõ tiếp hay sang câu khác lúc đang tải; tải lỗi; hình trong nháp chưa có trên web; thu nhỏ hình
 
 import { createHash } from 'node:crypto';
@@ -7,14 +8,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setStoredToken } from '@/api/client';
 import { lessonDraftKey } from '@/lib/authorDraft';
-import { encodeSmall, encodingsFor, hasExif, PictureError, shrinkPicture } from '@/lib/shrinkPicture';
+import { encodeSmall, encodingsFor, hasMetadata, PictureError, shrinkPicture } from '@/lib/shrinkPicture';
 import { closeApp, openApp, openQuizEditor, openRow, QUIZ_API, typedQuestion } from '@/test/quizEditor';
 import type { FakeRequest } from '@/test/fakeApi';
 import type { ManageQuiz } from '@/types/api';
 
 vi.mock('@/lib/shrinkPicture', async (load) => {
   const real = await load<typeof import('@/lib/shrinkPicture')>();
-  // jsdom cannot draw. What is drawn was tried in a real browser.
+  // jsdom cannot draw. What is drawn was tried in a real browser; the function itself has its own cases at the end.
   return { ...real, shrinkPicture: vi.fn(async (file: File) => file) };
 });
 
@@ -45,7 +46,12 @@ const pending = <T,>() => {
   const promise = new Promise<T>((done, fail) => ([resolve, reject] = [done, fail]));
   return { promise, resolve, reject };
 };
-const transfer = (list: File[], text = '') => ({ types: [...(list.length ? ['Files'] : []), ...(text ? ['text/plain'] : [])], files: list, getData: () => text, dropEffect: '' });
+const transfer = (list: File[], text = '') => ({
+  types: [...(list.length ? ['Files'] : []), ...(text ? ['text/plain'] : [])],
+  files: list,
+  getData: (type: string) => (type === 'text/plain' ? text : ''),
+  dropEffect: '',
+});
 
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:local');
@@ -274,6 +280,52 @@ describe('An upload that fails', () => {
     expect(box().value).toBe('hai');
   });
 
+  const refused = () => new Response(JSON.stringify({ title: 'Kho hình đang bận.' }), { status: 503 });
+
+  it('is shown with its description as it was written, and can be given up with brackets in it', async () => {
+    const { file, path, code } = newPicture();
+    await openQuizEditor(quizOf('một '), { [POST]: refused });
+    choose(file);
+    await screen.findByText(/Kho hình đang bận/);
+    const alt = 'Đoạn "AB" [0, 1]';
+    fireEvent.change(box(), { target: { value: box().value.replace(code, `![${alt}](${path})`) } });
+    expect(screen.getByText(alt)).toBeInTheDocument();
+    fireEvent.click(button('Bỏ hình'));
+    expect(box().value).toBe('một ');
+    expect(save()).toBeEnabled();
+  });
+
+  it('keeps saving locked while its code is still in the text', async () => {
+    const { file, path, code } = newPicture();
+    await openQuizEditor(quizOf('một '), { [POST]: refused });
+    choose(file);
+    await screen.findByText(/Kho hình đang bận/);
+    fireEvent.change(box(), { target: { value: `một ${code} ![góc [A](${path})` } });
+    fireEvent.click(button('Bỏ hình'));
+    expect(box().value).toBe(`một  ![góc [A](${path})`);
+    expect(save()).toBeDisabled();
+    expect(screen.getByText(/vẫn còn trong chữ.*tự xóa/)).toHaveTextContent(path);
+    fireEvent.change(box(), { target: { value: 'một' } });
+    expect(save()).toBeEnabled();
+    expect(screen.queryByText(/vẫn còn trong chữ/)).toBeNull();
+  });
+
+  it('does not hold back a quiz that does not send it: an option of another type of question', async () => {
+    const { file, path } = newPicture();
+    const choice = { ...typedQuestion('q-1', null), type: 'SingleChoice' as const, options: ['a', 'b'], answers: ['a'] };
+    await openQuizEditor({ ...quizOf(), questions: [choice] }, { [POST]: refused });
+    const option = screen.getByRole<HTMLInputElement>('textbox', { name: 'Câu 1: lựa chọn 2' });
+    option.focus();
+    fireEvent.paste(option, { clipboardData: transfer([file]) });
+    await waitFor(() => expect(option.value).toContain(path));
+    await screen.findByText(/Kho hình đang bận/);
+    expect(save()).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Loại câu 1' }), { target: { value: 'TypedAnswer' } });
+    expect(save()).toBeEnabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Loại câu 1' }), { target: { value: 'SingleChoice' } });
+    expect(save()).toBeDisabled();
+  });
+
   it.each<[string, () => Response, RegExp]>([
     ['the start page of the web', html, /Kho hình chưa chạy trên bản web này/],
     ['nothing', () => new Response(null, { status: 405 }), /Kho hình chưa chạy trên bản web này/],
@@ -398,6 +450,71 @@ describe('A lesson', () => {
   });
 });
 
+describe('A lesson with a picture that is written in another way', () => {
+  const PUT = 'PUT /api/manage/lessons/l-1';
+  const open = async (routes: Record<string, unknown>) => {
+    const app = openApp('/manage/courses/c-1?lesson=l-1', { [PUT]: { id: 'l-1' }, ...routes });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa bài giảng' }));
+    await screen.findByRole('textbox', { name: 'Soạn thảo Markdown' });
+    const write = (value: string) => fireEvent.change(box('Soạn thảo Markdown'), { target: { value } });
+    return { ...app, write, saved: () => app.calls.some((c) => c.method === 'PUT') };
+  };
+  const WAYS: [string, (path: string) => string][] = [
+    ['a line break in the description', (path) => `![Đoạn\nAB](${path})`],
+    ['a title', (path) => `![a](${path} "t")`],
+    ['a reference', (path) => `![a][x]\n\n[x]: ${path}`],
+    ['angle brackets', (path) => `![a](<${path}>)`],
+    ['two levels of brackets', (path) => `![a [b [c]]](${path})`],
+  ];
+
+  it.each(WAYS)('%s: is looked up before saving', async (_, write) => {
+    const missing = storedPath(200 + count++);
+    const app = await open({ [`GET ${missing}`]: new Response(null, { status: 404 }) });
+    app.write(write(missing));
+    fireEvent.click(button('Lưu bài học'));
+    expect(await screen.findByText(/chưa được tải lên/)).toHaveTextContent(missing);
+    expect(app.saved()).toBe(false);
+  });
+
+  it.each(WAYS)('%s: cannot be saved after "Bỏ hình" until its code is gone', async (_, write) => {
+    const { file, path } = newPicture();
+    const app = await open({ [POST]: () => new Response(null, { status: 503 }) });
+    choose(file);
+    await screen.findByText(/Chưa tải được hình lên/);
+    app.write(write(path));
+    fireEvent.click(button('Bỏ hình'));
+    expect(button('Lưu bài học')).toBeDisabled();
+    expect(screen.getByText(/vẫn còn trong chữ.*tự xóa/)).toHaveTextContent(path);
+    app.write('x');
+    expect(button('Lưu bài học')).toBeEnabled();
+  });
+
+  it('brackets in the description: "Bỏ hình" takes it out, and it is looked up', async () => {
+    const { file, path, code } = newPicture();
+    const app = await open({ [POST]: () => new Response(null, { status: 503 }), [`GET ${path}`]: new Response(null, { status: 404 }) });
+    app.write('Xem ');
+    choose(file);
+    await screen.findByText(/Chưa tải được hình lên/);
+    const changed = box('Soạn thảo Markdown').value.replace(code, `![Đoạn [0, 1]](${path})`);
+    app.write(changed);
+    fireEvent.click(button('Bỏ hình'));
+    expect(box('Soạn thảo Markdown').value).toBe('Xem ');
+    expect(button('Lưu bài học')).toBeEnabled();
+    app.write(changed.replace('Xem', 'Nhìn'));
+    // It is still known to have failed.
+    expect(button('Lưu bài học')).toBeDisabled();
+  });
+
+  it('a picture of another site with the same kind of name is none of ours', async () => {
+    const path = storedPath(300);
+    const app = await open({ [`GET ${path}`]: new Response(null, { status: 404 }) });
+    app.write(`![a](https://other.test${path}) ![b](//other.test${path})`);
+    fireEvent.click(button('Lưu bài học'));
+    await waitFor(() => expect(app.saved()).toBe(true));
+    expect(app.calls.some((c) => c.path === path)).toBe(false);
+  });
+});
+
 describe('Making a picture smaller', () => {
   const sizes = (width: number, height: number) => encodingsFor(width, height).map((e) => [e.width, e.height, e.quality]);
 
@@ -419,13 +536,86 @@ describe('Making a picture smaller', () => {
     expect(await encodeSmall(500, 500, encode(900, 700, 501))).toBeNull();
   });
 
-  it('finds the place of a photo in a PNG, also in a broken one', () => {
-    const chunk = (name: string, length: number) => [0, 0, 0, length, ...new TextEncoder().encode(name), ...Array(length).fill(1), 0, 0, 0, 0];
-    const png = (...chunks: number[][]) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunks.flat()]);
-    expect(hasExif(png(chunk('IHDR', 13), chunk('eXIf', 4), chunk('IEND', 0)))).toBe(true);
-    expect(hasExif(png(chunk('IHDR', 13), chunk('IDAT', 9), chunk('IEND', 0)))).toBe(false);
-    expect(hasExif(png([255, 255, 255, 255, 65, 65, 65, 65]))).toBe(false);
-    expect(hasExif(png([0, 0]))).toBe(false);
+  const chunk = (name: string, length: number) => [0, 0, 0, length, ...new TextEncoder().encode(name), ...Array(length).fill(1), 0, 0, 0, 0];
+  const png = (...chunks: number[][]) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunks.flat()]);
+
+  it('finds what a program has written into a PNG, also in a broken one', () => {
+    for (const name of ['eXIf', 'iTXt', 'zTXt', 'tEXt']) {
+      expect(hasMetadata(png(chunk('IHDR', 13), chunk(name, 4), chunk('IEND', 0)))).toBe(true);
+      // Some programs write it behind the picture.
+      expect(hasMetadata(png(chunk('IHDR', 13), chunk('IDAT', 9), chunk(name, 0), chunk('IEND', 0)))).toBe(true);
+    }
+    expect(hasMetadata(png(chunk('IHDR', 13), chunk('pHYs', 9), chunk('IDAT', 9), chunk('IEND', 0)))).toBe(false);
+    expect(hasMetadata(png([255, 255, 255, 255, 65, 65, 65, 65]))).toBe(false);
+    expect(hasMetadata(png([0, 0]))).toBe(false);
+  });
+
+  describe('from the file to what is uploaded', () => {
+    /** Everything that was drawn: the types that were asked for, and what colour was below the picture. */
+    const setUp = ({ canWriteWebp = true, side = 400 } = {}) => {
+      const drawn: { type: string; background: unknown }[] = [];
+      vi.stubGlobal('Image', class {
+        naturalWidth = side;
+        naturalHeight = side;
+        onload = () => {};
+        set src(_: string) {
+          queueMicrotask(() => this.onload());
+        }
+      });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+        const context = {
+          fillStyle: null as unknown,
+          fillRect: () => (this.dataset.background = String(context.fillStyle)),
+          drawImage: () => (this.dataset.isDrawn = 'yes'),
+        };
+        return context as unknown as null;
+      });
+      vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, done, type = '') {
+        expect(this.dataset.isDrawn).toBe('yes');
+        drawn.push({ type, background: this.dataset.background });
+        done(new Blob(['drawn'], { type: type === 'image/webp' && !canWriteWebp ? 'image/png' : type }));
+      });
+      return drawn;
+    };
+    const shrink = async (bytes: Uint8Array, type = 'image/png') => {
+      const real = await vi.importActual<typeof import('@/lib/shrinkPicture')>('@/lib/shrinkPicture');
+      return real.shrinkPicture(new File([bytes], 'a', { type }));
+    };
+    const read = async (blob: Blob) => new Uint8Array(await new File([blob], 'x').arrayBuffer());
+
+    it('keeps every byte of a small PNG with nothing written into it', async () => {
+      const drawn = setUp();
+      const clean = png(chunk('IHDR', 13), chunk('IDAT', 9), chunk('IEND', 0));
+      expect(await read(await shrink(clean))).toEqual(clean);
+      expect(drawn).toEqual([]);
+    });
+
+    it.each(['eXIf', 'iTXt', 'zTXt', 'tEXt'])('draws a small PNG again when it has %s, still as a PNG', async (name) => {
+      const drawn = setUp();
+      const blob = await shrink(png(chunk('IHDR', 13), chunk(name, 9), chunk('IDAT', 9), chunk('IEND', 0)));
+      expect(new TextDecoder().decode(await read(blob))).toBe('drawn');
+      expect(blob.type).toBe('image/png');
+      expect(drawn).toEqual([{ type: 'image/png', background: undefined }]);
+    });
+
+    it('writes WebP, or a JPEG on white where the browser cannot', async () => {
+      const photo = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+      setUp();
+      expect((await shrink(photo, 'image/jpeg')).type).toBe('image/webp');
+      vi.restoreAllMocks();
+      const drawn = setUp({ canWriteWebp: false });
+      expect((await shrink(photo, 'image/jpeg')).type).toBe('image/jpeg');
+      expect(drawn).toEqual([{ type: 'image/webp', background: undefined }, { type: 'image/jpeg', background: '#FFFFFF' }]);
+    });
+
+    it('refuses an SVG, and a file over 25 MB or 50 million pixels', async () => {
+      const drawn = setUp();
+      await expect(shrink(new TextEncoder().encode('<svg/>'), 'image/svg+xml')).rejects.toThrow('Không mở được "a" thành hình. Hãy dùng hình PNG, JPEG hoặc WebP.');
+      await expect(shrink(new Uint8Array(25 * 1024 * 1024 + 1), 'image/jpeg')).rejects.toThrow('Hình "a" nặng quá 25 MB.');
+      setUp({ side: 7072 });
+      await expect(shrink(png(), 'image/png')).rejects.toThrow('Hình "a" quá lớn (trên 50 triệu điểm ảnh).');
+      expect(drawn).toEqual([]);
+    });
   });
 });
 

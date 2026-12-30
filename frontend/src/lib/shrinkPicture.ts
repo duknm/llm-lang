@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: PNG nhỏ có siêu dữ liệu dạng chữ (iTXt, zTXt, tEXt) cũng được vẽ lại
 // 2026-12-30: tạo file, thu nhỏ hình trước khi tải lên, bỏ vị trí GPS
 
 import { MAX_PICTURE_BYTES, makePictureName, picturePath, pictureTypeOf } from '@/lib/pictureFile';
@@ -43,12 +44,15 @@ export async function encodeSmall(width: number, height: number, encode: (encodi
   return blob && blob.size <= MAX_PICTURE_BYTES ? blob : null;
 }
 
-/** Whether a PNG says where and how it was made. The place of a photo is in there. */
-export function hasExif(png: Uint8Array): boolean {
+/** A photo can have its place in any of them: the last three are texts, which many programs use for the same. */
+const METADATA = ['eXIf', 'iTXt', 'zTXt', 'tEXt'];
+
+/** Whether something is written into a PNG besides the picture. */
+export function hasMetadata(png: Uint8Array): boolean {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
   // After the 8 bytes of the signature: length, name, content and checksum of each chunk.
   for (let at = 8; at + 8 <= png.length; at += 12 + view.getUint32(at)) {
-    if (String.fromCharCode(...png.subarray(at + 4, at + 8)) === 'eXIf') return true;
+    if (METADATA.includes(String.fromCharCode(...png.subarray(at + 4, at + 8)))) return true;
   }
   return false;
 }
@@ -84,7 +88,8 @@ const quote = (file: File) => (file.name ? `"${file.name}"` : 'này');
 
 /**
  * Makes a file ready for the web: at most 1600 pixels wide and high, about 200 KB. Every picture is drawn again, which
- * leaves out what a phone writes into a photo (such as the place), except a small PNG: its lines stay sharp that way.
+ * leaves out what a phone writes into a photo (such as the place). Except a small PNG without any of that: its lines
+ * stay sharp that way.
  */
 export async function shrinkPicture(file: File): Promise<Blob> {
   if (file.size > MAX_FILE_BYTES) throw new PictureError(`Hình ${quote(file)} nặng quá 25 MB.`);
@@ -105,7 +110,7 @@ export async function shrinkPicture(file: File): Promise<Blob> {
 
     const isSmall = Math.max(width, height) <= MAX_SIDE;
     if (isSmall && pictureTypeOf(bytes) === 'png') {
-      if (file.size <= GOAL_BYTES && !hasExif(bytes)) return new Blob([bytes], { type: 'image/png' });
+      if (file.size <= GOAL_BYTES && !hasMetadata(bytes)) return new Blob([bytes], { type: 'image/png' });
       const png = await draw(image, { width, height, quality: 1 }, 'image/png');
       if (png.size <= GOAL_BYTES) return png;
     }

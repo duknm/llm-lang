@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: mô tả hình nhận cặp [ ]; nhận hình ở tiêu đề bài đọc; báo hai file trùng tên; file .json lẻ quá 5 MB dù mang tên .zip
 // 2026-12-30: tạo file, đọc file chương lẻ hoặc file zip có hình, kiểm tra rồi tải hình lên trước khi nhập
 
 import { ApiError, getUserErrorMessage, withItemPlace } from '@/api/client';
 import { CHAPTER_ITEM_LABELS, MAX_CHAPTER_FILE_BYTES, readChapterFile } from '@/lib/chapterFile';
 import { pictureNameOf, pictureTypeOf } from '@/lib/pictureFile';
 import { uploadPicture } from '@/lib/pictureUpload';
+import { ALT_PATTERN } from '@/lib/pictures';
 import { checkCanName, pathOf, PictureError, shrinkPicture } from '@/lib/shrinkPicture';
 import type { ZipFile } from '@/lib/zipFile';
 import type { ImportChaptersInput } from '@/types/api';
@@ -16,7 +18,7 @@ const UPLOADS_AT_ONCE = 3;
 
 const FOLDER = 'hinh/';
 /** Any picture. A file name may have brackets in it, which Windows adds to a second copy: "hinh (1).png". */
-const PICTURE = /!\[([^[\]\n]*)\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)/g;
+const PICTURE = new RegExp(String.raw`!\[(${ALT_PATTERN})\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)`, 'g');
 /** Meant to be in the folder, however it is written. */
 const IN_FOLDER = /^[\s<./\\]*hinh[/\\]/i;
 const LEFT_OVER = /\]\([\s<./\\]*hinh[/\\]/i;
@@ -46,7 +48,7 @@ function mapTexts(value: unknown, visit: (text: string, path: string, type: unkn
   );
 }
 
-const QUIZ_FIELDS = ['questions.prompt', 'questions.options', 'questions.explanation', 'passages.content'];
+const QUIZ_FIELDS = ['questions.prompt', 'questions.options', 'questions.explanation', 'passages.title', 'passages.content'];
 
 /** Where the web shows pictures. The answer of a choice is one of its options, so it changes along with them. */
 function placeOf(path: string, type: unknown): 'lesson' | 'quiz' | 'none' {
@@ -62,16 +64,17 @@ function findMentions(input: ImportChaptersInput, report: (path: string, message
   mapTexts(input, (text, path, type) => {
     const place = placeOf(path, type);
     if (place === 'none') {
-      if (LEFT_OVER.test(text)) report(path, 'Chỗ này không nhận hình. Hình chỉ dùng được trong nội dung bài, câu hỏi, lựa chọn, giải thích và bài đọc.');
+      if (LEFT_OVER.test(text)) report(path, 'Chỗ này không nhận hình. Hình chỉ dùng được trong nội dung bài, câu hỏi, lựa chọn, giải thích, tiêu đề và nội dung bài đọc.');
       return text;
     }
-    const rest = text.replace(PICTURE, (_, _alt: string, target: string) => {
+    const rest = text.replace(PICTURE, (_, alt: string, target: string) => {
       if (target.startsWith(FOLDER)) mentions.push({ name: target.normalize(), place: path });
       else if (IN_FOLDER.test(target)) report(path, `Đường dẫn hình phải viết là hinh/ten-hinh.png, không phải "${target}".`);
       else if (place === 'quiz' && !pictureNameOf(target)) report(path, `Quiz chỉ nhận hình trong thư mục hinh của file zip, không nhận "${target}".`);
-      return '';
+      // A picture in there would be lost.
+      return ` ${alt} `;
     });
-    if (LEFT_OVER.test(rest)) report(path, 'Có hình viết chưa đúng. Hãy viết ![mô tả](hinh/ten-hinh.png), trong mô tả không có dấu [ ].');
+    if (LEFT_OVER.test(rest)) report(path, 'Có hình viết chưa đúng. Hãy viết ![mô tả](hinh/ten-hinh.png). Mô tả nằm trên một dòng, dấu [ ] trong đó phải đủ cặp và không lồng nhau.');
     return text;
   });
   return mentions;
@@ -111,6 +114,8 @@ function findJson(names: string[]): string {
 /** Reads a file of chapters, alone or in a zip with its pictures. Nothing is sent. */
 export async function readChapterUpload(bytes: Uint8Array): Promise<ChapterUpload | { errors: string[] }> {
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+    // By what it is: a file that is only called .zip may be larger than this.
+    if (bytes.length > MAX_CHAPTER_FILE_BYTES) return { errors: ['File quá lớn, tối đa 5 MB.'] };
     const file = readChapterFile(bytes);
     if (file.errors) return { errors: file.errors };
     const errors: string[] = [];
@@ -138,7 +143,13 @@ export async function readChapterUpload(bytes: Uint8Array): Promise<ChapterUploa
 
 function readZip(zip: ZipFile): ChapterUpload | { errors: string[] } {
   /** By the readable name, what the zip calls it. */
-  const files = new Map([...zip.sizes.keys()].map((name) => [readableName(name), name] as const).filter(([name]) => !isJunk(name)));
+  const files = new Map<string, string>();
+  for (const original of zip.sizes.keys()) {
+    const name = readableName(original);
+    if (isJunk(name)) continue;
+    if (files.has(name)) throw new Error(`File zip có hai file cùng tên "${name}". Hãy chỉ để lại một file rồi nén lại.`);
+    files.set(name, original);
+  }
   const names = [...files.keys()];
   const json = findJson(names);
   const count = names.filter((name) => name.startsWith(FOLDER)).length;

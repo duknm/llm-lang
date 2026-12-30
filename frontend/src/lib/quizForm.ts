@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: markedTextPlaces nhận cả bản đang soạn
 // 2026-12-30: thêm mapMarkedTexts, markedTextPlaces cho hình trong quiz
 // 2026-12-30: answerLines dùng được ở trang soạn
 // 2026-12-30: loại câu NumberAnswer; thêm isAboutNumbers
@@ -203,8 +204,13 @@ export const mapMarkedTexts = (form: QuizForm, change: (text: string) => string)
   })),
 });
 
-/** The texts of what is sent that can hold a picture, by where they are. */
-export const markedTextPlaces = ({ questions, passages = [] }: UpsertQuizInput): Record<string, string[]> =>
+interface MarkedQuiz {
+  questions: { type: QuizQuestionType; prompt: string; options: string[]; explanation?: string | null }[];
+  passages?: { title?: string | null; content: string }[];
+}
+
+/** The texts that can hold a picture and are sent, by where they are. Not the options that a typed answer still has. */
+export const markedTextPlaces = ({ questions, passages = [] }: MarkedQuiz): Record<string, string[]> =>
   Object.fromEntries([
     ...questions.map((q, index) => [
       `questions[${index}]`,

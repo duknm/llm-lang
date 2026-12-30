@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: báo hình tải lỗi lấy mô tả từ chữ thật; hình ở lựa chọn không gửi đi thì không khóa Lưu
 // 2026-12-30: chèn hình vào mọi ô nhận công thức; không lưu được khi hình chưa tải xong; báo hình trong nháp chưa có trên web
 // 2026-12-30: hàng nút chèn công thức; ẩn phần chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-30: màn hỏi khôi phục nháp của bài về nhà viết "Đề"
@@ -184,7 +185,10 @@ function QuizForms({
     (find(target.field) ?? find('heading'))?.focus();
   }, [target]);
 
-  const text = useMemo(() => JSON.stringify([form.questions, form.passages]), [form.questions, form.passages]);
+  const text = useMemo(
+    () => Object.values(markedTextPlaces({ questions: form.questions, passages: form.passages })).flat().join('\n'),
+    [form.questions, form.passages]
+  );
   const pictures = usePictureUploads(text, (path) => setForm((prev) => mapMarkedTexts(prev, (t) => removePicture(t, path))));
 
   const isChanged = useMemo(() => !isSameQuiz(form, server), [form, server]);

@@ -104,6 +104,7 @@ Tên nút dưới đây lấy từ tài liệu của Cloudflare **(kiểm tra l�
 
 - **Không thêm `wrangler.toml`** vào repo: có file đó thì Pages lấy cấu hình trong file, bỏ qua cấu hình đặt trên trang.
 - **Giới hạn miễn phí** (tra ngày 30/12/2026): KV 1 GB; mỗi ngày 100.000 lượt đọc, 1.000 ghi, 1.000 xóa, 1.000 liệt kê. Function 100.000 request mỗi ngày, 10 ms CPU mỗi request. Vượt thì lỗi tới hôm sau, không mất tiền. Chỉ `/images` gọi Function (`frontend/public/_routes.json`), các trang khác không tốn lượt.
+- **1.000 lượt ghi là của cả web trong một ngày**, mỗi hình tải lên tốn một lượt. 5 file zip đầy 200 hình là hết. Hình được ghi ngay lúc chèn, chưa cần bấm Lưu, nên chèn rồi bỏ cũng tốn lượt.
 - 1 GB là khoảng 5.000 hình 200 KB. Xem đã dùng bao nhiêu và dọn hình thừa ở trang **Hình ảnh** (Admin).
 
 ## 4. Quay lại Render đặt CORS

@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: kiểm tra mọi đường dẫn hình trước khi lưu; "Bỏ hình" không gỡ hết thì vẫn khóa Lưu và nói phải tự xóa
 // 2026-12-30: tạo file, chèn hình vào ô đang soạn rồi mới tải lên ở nền; tìm hình chưa có trên web trước khi lưu
 
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
 import { splitFormulas } from '@/lib/formulas';
-import { findPictures, pictureCode, setLocalPicture } from '@/lib/pictures';
+import { findPicturePaths, findPictures, pictureCode, setLocalPicture } from '@/lib/pictures';
 import { PictureError, checkCanName, pathOf, shrinkPicture } from '@/lib/shrinkPicture';
 import { typeInto } from '@/lib/typeInto';
 import type { TextField } from '@/lib/typeInto';
@@ -41,18 +42,23 @@ async function isMissing(path: string): Promise<boolean> {
 /**
  * Before saving: fails like the API would when a picture is not on the web. Its upload was cut off when the page was
  * closed, and the draft still has it. `places` has the texts by where they are, in the way of the API ("questions[0].Prompt").
- * Pictures in `saved`, a text the server has, are not looked up.
+ * Pictures in `saved`, a text the server has, are not looked up. All others are, also those that only a lesson shows.
  */
 export async function checkPictures(places: Record<string, string[]>, saved: string): Promise<void> {
-  const found = Object.entries(places).flatMap(([place, texts]) => texts.flatMap(findPictures).map((picture) => ({ ...picture, place })));
+  const found = Object.entries(places).flatMap(([place, texts]) =>
+    texts.flatMap((text) => {
+      const pictures = findPictures(text);
+      return findPicturePaths(text).map((path) => ({ place, path, alt: pictures.find((picture) => picture.path === path)?.alt.trim() }));
+    })
+  );
   const unknown = [...new Set(found.map(({ path }) => path))].filter((path) => !uploaded.has(path) && !saved.includes(path));
   const answers = await Promise.all(unknown.map(isMissing));
   const missing = found.filter(({ path }) => answers[unknown.indexOf(path)]);
   if (missing.length === 0) return;
   const errors: Record<string, string[]> = {};
-  for (const { place, alt } of missing) {
+  for (const { place, path, alt } of missing) {
     (errors[place] ??= []).push(
-      `Hình "${alt}" chưa được tải lên vì trang bị đóng giữa chừng. Hãy chèn lại hình này, hoặc xóa nó khỏi chữ.`
+      `Hình "${alt || path}" chưa được tải lên vì trang bị đóng giữa chừng. Hãy chèn lại hình này, hoặc xóa nó khỏi chữ.`
     );
   }
   throw new ApiError(400, Object.values(errors)[0][0], undefined, errors);
@@ -75,6 +81,8 @@ interface Upload {
   blob: Blob;
   /** Null while it is on its way. */
   error: string | null;
+  /** The author gave it up. While it is still shown, its code could not be taken out. */
+  isDropped?: true;
 }
 
 /** Where pictures go in: not into the middle of a formula or of another picture. */
@@ -197,7 +205,8 @@ export function usePictureUploads(text: string, onDrop: (path: string) => void) 
     dismissProblems: () => setProblems([]),
     retry: ({ path, blob }: Upload) => void start(path, blob),
     drop: ({ path }: Upload) => {
-      setUploads((prev) => prev.filter((upload) => upload.path !== path));
+      // Kept in the list: it only disappears, and stops blocking, when the text really does not have it any more.
+      setUploads((prev) => prev.map((upload) => (upload.path === path ? { ...upload, isDropped: true } : upload)));
       onDrop(path);
     },
   };

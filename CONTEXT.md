@@ -98,6 +98,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Quiz chỉ hiện hình của chính web** (`/images/<tên>`), không nhận địa chỉ của trang khác: người học mở quiz là gửi IP cho trang đó. Tên hình chỉ khai báo ở `lib/pictureFile.ts`, dùng chung cho Function và giao diện.
 - **Tìm hình trước, tìm công thức sau.** Mô tả hình có thể có `$`; tìm công thức trước thì mã hình bị cắt đôi.
 - **Function `/images` chỉ trả 401 khi chính API trả 401.** API ngủ, lỗi, trả HTML hay chưa có đường dẫn thì là 503: 401 làm người dạy bị đăng xuất. Ngoài một phản hồi 200 đọc được thì không cho ai qua.
+- **Muốn biết chữ còn hình nào thì dùng `findPicturePaths`, không dùng `findPictures`.** `findPictures` chỉ thấy mã viết kiểu thường; Markdown còn nhiều kiểu khác vẫn hiện hình.
 - **Không xóa hình khi xóa bài hay sửa chữ.** Cùng một hình có thể đang ở bài khác, bài về nhà, lần làm cũ, hay nháp chưa lưu trên máy người dạy. Chỉ dọn ở trang Hình ảnh của Admin: không còn dùng **và** tải lên quá 60 ngày.
 - **Thêm cột chữ hiện được hình thì thêm vào `ImageService.GetUsedAsync`.** Thiếu cột nào thì hình trong cột đó bị coi là thừa và bị xóa.
 - **Dùng lại một hình thì vẫn phải `POST`**, kể cả khi biết hình đã có trong kho: ngày tải được ghi lại, nhờ vậy hình không bị dọn trước khi bài được lưu.

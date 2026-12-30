@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca mô tả có [ ], chuỗi dài, hình lỗi trong cửa sổ phóng to, cửa sổ đang lưu
 // 2026-12-30: tạo file, hình trong quiz và bài giảng: nhận đúng dạng đường dẫn, phóng to, lựa chọn là hình, hình không tải được, cửa sổ chồng nhau
 
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { MarkedText, formulaLabel, hasMarks } from '@/components/MarkedText';
 import { QuizQuestionField } from '@/components/QuizQuestionField';
 import { Modal } from '@/components/ui/primitives';
 import { FORMULA_TEMPLATES, findFormulaProblem, hasFormulas, insertTemplate, splitFormulas } from '@/lib/formulas';
-import { namePictures } from '@/lib/pictures';
+import { findPicturePaths, findPictures, namePictures, removePicture } from '@/lib/pictures';
 import type { QuizQuestion } from '@/types/api';
 
 const path = (n: number, extension = 'png') => `/images/${n.toString(16).padStart(32, '0')}.${extension}`;
@@ -42,7 +43,10 @@ describe('A picture in a quiz text', () => {
     `![a](${path(1)} "t")`,
     `![a]( ${path(1)})`,
     `![a](/images/../images${path(1).slice(7)})`,
-    `![a [b]](${path(1)})`,
+    `![a [b](${path(1)})`,
+    `![a] b](${path(1)})`,
+    `![a [b [c]]](${path(1)})`,
+    `![a [b\nc]](${path(1)})`,
     `![a\nb](${path(1)})`,
     `[a](${path(1)})`,
     `<img src="${path(1)}">`,
@@ -65,6 +69,14 @@ describe('A picture in a quiz text', () => {
     expect(images()).toEqual([[path(1), alt]]);
     expect(root.querySelectorAll('.formula')).toHaveLength(1);
     expect(root.querySelector('b')).toBeNull();
+  });
+
+  it.each(['Đoạn thẳng [AB]', 'Trục số từ [0, 1]', '[a] và [b]', '[]', 'x [b] y'])('can have pairs of brackets in its description: %s', (alt) => {
+    const text = `Cho ${picture(1, alt)}${picture(2)}.`;
+    show(text);
+    expect(images()).toEqual([[path(1), alt], [path(2), 'Hình 2']]);
+    expect(namePictures(text)).toBe(`Cho [hình: ${alt}][hình: Hình 2].`);
+    expect(removePicture(text, path(1))).toBe(`Cho ${picture(2)}.`);
   });
 
   it('works inside marks', () => {
@@ -113,6 +125,18 @@ describe('A picture in a quiz text', () => {
       expect(performance.now() - start).toBeLessThan(2000);
     }
   });
+
+  it.each(['![', '[', '![[', '![a[', '![a[b]', '![a]', '![[a]](', '[]', '![a [b] ', '![a](/images/', '//', '/images/'])(
+    'is looked for in one pass: 20,000 characters of %j',
+    (part) => {
+      const text = part.repeat(Math.ceil(20_000 / part.length));
+      const start = performance.now();
+      findPictures(text);
+      findPictures(`![${text}`);
+      findPicturePaths(text);
+      expect(performance.now() - start).toBeLessThan(100);
+    }
+  );
 
   it('says what it showed when it cannot be loaded, and the text goes on', () => {
     const root = show(`Trước ${picture(1, 'tam giác')} sau`);
@@ -179,6 +203,17 @@ describe('Enlarging', () => {
     expect(image).toHaveClass('object-contain');
   });
 
+  it('says in the window as well that the picture cannot be loaded', () => {
+    show(picture(1, 'Đoạn [0, 1]'));
+    fireEvent.click(zoom('Đoạn [0, 1]'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.error(within(dialog).getByRole('img'));
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    expect(within(dialog).getByRole('group', { name: 'Vùng xem hình' })).toHaveTextContent('Đoạn [0, 1] Không tải được hình');
+    // Light letters in the dark theme.
+    expect(dialog.querySelector('.bg-white')).toBeNull();
+  });
+
   it('keeps the question behind it: no arrow key goes on, and Escape closes one window at a time', async () => {
     const user = userEvent.setup();
     const question = (id: string) => ({ id, state: 'wrong' as const, prompt: `Câu ${id} ${picture(1)}`, givenAnswer: 'a', correctAnswers: ['b'] });
@@ -243,6 +278,17 @@ describe('Dialogs above each other', () => {
     fireEvent.click(screen.getByRole('dialog').parentElement!);
     expect(onFirst).not.toHaveBeenCalled();
   });
+});
+
+it('a dialog that is saving stays open when the click is next to it', () => {
+  const onClose = vi.fn();
+  const dialog = (isBusy: boolean) => <Modal open closesOutside isBusy={isBusy} title="Một" onClose={onClose}>x</Modal>;
+  const { rerender } = render(dialog(true));
+  fireEvent.click(screen.getByRole('dialog').parentElement!);
+  expect(onClose).not.toHaveBeenCalled();
+  rerender(dialog(false));
+  fireEvent.click(screen.getByRole('dialog').parentElement!);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 describe('An option with a picture', () => {

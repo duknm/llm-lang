@@ -448,10 +448,11 @@ Hình trong bài giảng và quiz. Chỉ Author và Admin tải lên được; *
 - Cloudflare báo hết lượt trong ngày thì người dạy thấy "Hôm nay đã hết lượt tải ảnh, mai thử lại." Giới hạn miễn phí: [DEPLOY.md](DEPLOY.md) mục 3.
 
 **Chèn hình** (`lib/pictureUpload.ts`, `InsertBar`): nút "Chèn hình", dán, hoặc kéo thả vào ô câu hỏi, lựa chọn, giải thích, bài đọc, nội dung bài. Mỗi lần tối đa 10 hình.
-- Trình duyệt thu nhỏ trước (`lib/shrinkPicture.ts`): cạnh dài nhất 1600px, khoảng 200 KB, WebP (Safari thì JPEG). PNG nhỏ thì giữ nguyên để nét vẽ không nhòe. Vẽ lại hình nên bỏ luôn vị trí GPS trong ảnh chụp. Từ chối file trên 25 MB hoặc trên 50 triệu điểm ảnh.
+- Trình duyệt thu nhỏ trước (`lib/shrinkPicture.ts`): cạnh dài nhất 1600px, khoảng 200 KB, WebP (Safari thì JPEG). PNG nhỏ thì giữ nguyên từng byte để nét vẽ không nhòe, trừ khi có siêu dữ liệu (`eXIf`, `iTXt`, `zTXt`, `tEXt`). Vẽ lại hình nên bỏ luôn vị trí GPS trong ảnh chụp. Từ chối file trên 25 MB hoặc trên 50 triệu điểm ảnh.
 - **Mã hình vào chữ ngay, tải lên chạy nền**: tên hình tính được từ nội dung nên việc tải xong không phải sửa lại chữ. Hình hiện ngay từ máy.
-- Đang tải hoặc tải lỗi thì **khóa mọi đường lưu**. Lỗi thì có "Thử lại" và "Bỏ hình"; xóa mã hình khỏi chữ cũng mở khóa.
-- Nháp còn hình tải dở lúc đóng trang: khi Lưu, web hỏi kho; hình nào chắc chắn không có (404) thì báo đúng câu và không lưu.
+- Đang tải hoặc tải lỗi thì **khóa mọi đường lưu**. Lỗi thì có "Thử lại" và "Bỏ hình"; xóa mã hình khỏi chữ cũng mở khóa. Mã viết khác kiểu thường (mô tả xuống dòng, có tiêu đề, kiểu tham chiếu) thì "Bỏ hình" không gỡ được: vẫn khóa, và web nói phải tự xóa.
+- Mô tả nhận cặp `[ ]` không lồng nhau, vd `Đoạn [0, 1]`.
+- Nháp còn hình tải dở lúc đóng trang: khi Lưu, web hỏi kho về mọi `/images/<tên>` trong chữ, dù viết kiểu nào (trừ địa chỉ của trang khác); hình nào chắc chắn không có (404) thì báo đúng câu và không lưu.
 - Hình là lựa chọn thì đáp án đổi theo cùng lúc. Chưa viết mô tả thì nhắc, không chặn.
 - Dán từ Word, Excel thì lấy chữ, không lấy ảnh chụp của chữ đó.
 
@@ -462,6 +463,7 @@ Hình trong bài giảng và quiz. Chỉ Author và Admin tải lên được; *
 **Nợ**
 - Người học chưa nộp được hình (để tới 10B). Ảnh trong đề Word chưa đọc được.
 - Nút Back của điện thoại rời trang chứ không đóng cửa sổ hình.
+- Ảnh chụp màn hình rất dài (vd 1000×8000) bị thu còn cạnh dài 1600px nên chữ khó đọc. Tránh bằng cách cắt thành nhiều hình.
 - Hình cao làm chữ bên dưới nhảy một lần khi tải xong, vì mã hình không có kích thước.
 - Khe hẹp: ai đó dùng lại một hình cũ đúng trong khoảng một phút Admin đang xóa nó thì hình có thể mất.
 - Hình đã xóa có thể còn mở được một thời gian, vì trình duyệt và Cloudflare còn giữ bản sao.

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhắc tự xóa mã hình khi "Bỏ hình" không gỡ hết
 // 2026-12-30: tạo file, hình đang tải lên, hình tải lỗi và lý do không chèn được
 
 import { StatusText } from '@/components/StatusText';
@@ -26,6 +27,9 @@ export function PictureNotices({ pictures, text }: {
           <span className="min-w-0 flex-1 basis-48 break-words">
             {altOf(upload.path)}
             {upload.error && <StatusText tone="danger">Chưa tải được hình lên: {upload.error}</StatusText>}
+            {upload.isDropped && (
+              <StatusText tone="danger">Mã của hình này vẫn còn trong chữ nên chưa lưu được. Hãy tự xóa phần có {upload.path}</StatusText>
+            )}
           </span>
           {upload.error && (
             <Button type="button" variant="outline" className={button} onClick={() => retry(upload)}>

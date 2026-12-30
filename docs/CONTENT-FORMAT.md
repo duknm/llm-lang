@@ -173,12 +173,12 @@ Trong chữ viết `![mô tả](hinh/ten-hinh.png)`:
 }
 ```
 
-- Dùng được trong `contentMarkdown`, câu hỏi, lựa chọn, giải thích và bài đọc. Không dùng trong từ vựng, tên bài, và đáp án của câu gõ, câu số.
+- Dùng được trong `contentMarkdown`, câu hỏi, lựa chọn, giải thích, tiêu đề và nội dung bài đọc. Không dùng trong từ vựng, tên bài, và đáp án của câu gõ, câu số.
 - Lựa chọn là hình thì đáp án chép **y hệt**, như với hai dấu ở trên.
 - Tên file phải giống hệt, kể cả chữ hoa, chữ thường. Tên có dấu tiếng Việt được, nhưng không có dấu `(` lẻ.
-- **Mô tả** nói hình vẽ gì, cho người không xem được hình. Trong mô tả không có dấu `[` `]`. Đừng để mô tả lộ đáp án.
+- **Mô tả** nói hình vẽ gì, cho người không xem được hình. Mô tả nằm trên một dòng. Có dấu `[` `]` thì phải đủ cặp và không lồng nhau: `![Đoạn [0, 1]](hinh/truc-so.png)` được, `[` lẻ thì không. Đừng để mô tả lộ đáp án.
 - PNG, JPEG hoặc WebP. Web tự thu nhỏ còn cạnh dài 1600px, nên không cần chỉnh trước. Hình vẽ nên là PNG.
-- File zip tối đa 20 MB, tối đa 200 hình. Hình trong zip mà không bài nào dùng thì web báo tên và bỏ qua.
+- File zip tối đa 20 MB, tối đa 200 hình. Hình trong zip mà không bài nào dùng thì web báo tên và bỏ qua. Hai file trùng tên thì web báo lỗi.
 - Quiz không nhận hình từ địa chỉ web khác (`https://...`).
 - **Ai có đường dẫn đều xem được hình.** Đừng đưa vào ảnh có thông tin riêng.
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: Modal đang lưu thì bấm ra ngoài cũng không đóng
 // 2026-12-30: Modal mở chồng nhau: chỉ cửa sổ trên cùng nhận phím, cửa sổ mở sau nằm trên; closesOutside
 // 2026-12-29: Modal nhiều khung có kiểu cao vừa nội dung (fitsContent), mép trên đứng yên
 // 2026-12-29: Modal có nút ở đầu cửa sổ (actions), kiểu nhiều khung tự cuộn (hasPanes) và nơi trả focus khi đóng (getReturnFocus)
@@ -298,7 +299,7 @@ export function Modal({
   return (
     <div
       onClick={(event) => {
-        if (closesOutside && event.target === event.currentTarget) onClose();
+        if (closesOutside && !isBusy && event.target === event.currentTarget) onClose();
       }}
       className={cn(
         // A `space-y-*` on the parent must not push it down.

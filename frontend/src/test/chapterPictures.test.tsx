@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca mô tả có [ ], hình ở tiêu đề bài đọc, hai file trùng tên, file .json quá lớn
 // 2026-12-30: tạo file, nhập chương kèm hình từ file zip: đọc zip, vị trí lỗi, tải hình rồi mới gửi các chương
 
 import { readFileSync } from 'node:fs';
@@ -63,11 +64,45 @@ describe('A zip with chapters and pictures', () => {
     expect(unused).toEqual(['hinh/6.png', 'ghi-chu.txt']);
   });
 
+  it('takes a picture in the title of a passage, and brackets in a description', async () => {
+    const alt = 'Đoạn [0, 1]';
+    const data = chapters({ contentMarkdown: pic('1.png', alt) }, question({ options: [pic('2.png', alt), 'b'], answers: [pic('2.png', alt)] }));
+    Object.assign(data.chapters[0].lessons[0].quiz!, { passages: [{ title: pic('3.png'), content: 'x' }] });
+    const { pictures } = await opened(zipOf(data, { 'hinh/1.png': png(), 'hinh/2.png': png(), 'hinh/3.png': png() }));
+    expect([...pictures.keys()].sort()).toEqual(['hinh/1.png', 'hinh/2.png', 'hinh/3.png']);
+  });
+
+  it('does not lose a picture that is written inside the description of another', async () => {
+    const data = chapters({ contentMarkdown: `![a ${pic('1.png')} b](hinh/2.png)` });
+    expect(await errorsOf(zipOf(data, { 'hinh/1.png': png(), 'hinh/2.png': png() }))).toEqual([expect.stringMatching(/Có hình viết chưa đúng/)]);
+  });
+
+  it.each([
+    ['two kinds of slashes', 'hinh/a.png', 'hinh\\a.png', 'hinh/a.png'],
+    ['two ways to write an accent', 'hinh/hình.png', 'hinh/hình.png'.normalize('NFD'), 'hinh/hình.png'],
+    ['two .json', 'chương.json', 'chương.json'.normalize('NFD'), 'chương.json'],
+  ])('refuses %s that end up as one name', async (_, first, second, name) => {
+    const bytes = zipOf(chapters({ contentMarkdown: 'x' }), { [first]: png(), [second]: png() });
+    expect(await errorsOf(bytes)).toEqual([`File zip có hai file cùng tên "${name}". Hãy chỉ để lại một file rồi nén lại.`]);
+  });
+
+  it.each(['![', '[', '![a[', '![a [b] ', '![[a]](', '![a](hinh/'])('is quick with 20,000 characters of %j', async (part) => {
+    const bytes = zipOf(chapters({ contentMarkdown: `![${part.repeat(Math.ceil(20_000 / part.length))}` }));
+    const start = performance.now();
+    await readChapterUpload(bytes);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+
+  it('does not mind junk that is there twice', async () => {
+    const data = chapters({ contentMarkdown: 'x' });
+    expect(await errorsOf(zipOf(data, { 'hinh/.DS_Store': png(), 'hinh\\.DS_Store': png() }))).toBeNull();
+  });
+
   it('names the place of everything that is wrong', async () => {
     const data = chapters(
       { contentMarkdown: pic('thieu.png'), videoUrl: pic('a.png') },
       question({ prompt: pic('A.png') }),
-      question({ prompt: '![x](https://example.test/x.png) ![y](Hinh/a.png)', explanation: '![có [ngoặc]](hinh/a.png)' }),
+      question({ prompt: '![x](https://example.test/x.png) ![y](Hinh/a.png)', explanation: '![có [ngoặc](hinh/a.png)' }),
       question({ type: 'TypedAnswer', options: [], answers: [pic('a.png')] }),
       question({ prompt: pic('svg.png') })
     );
@@ -134,6 +169,11 @@ describe('A .json without a zip', () => {
     ]);
     const stored = `![x](/images/${'a'.repeat(32)}.png)`;
     expect(await read(chapters({ contentMarkdown: '![](https://example.test/x.png)' }, question({ prompt: stored })))).toBeNull();
+  });
+
+  it('is not larger than 5 MB, whatever the file is called', async () => {
+    const long = new Uint8Array(5 * 1024 * 1024 + 1).fill(0x20);
+    expect(await errorsOf(long)).toEqual(['File quá lớn, tối đa 5 MB.']);
   });
 
   it('is read exactly as before', async () => {

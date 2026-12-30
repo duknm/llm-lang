@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm ca quiz của bài về nhà
 // 2026-12-30: tạo file, hình nằm ở cột nào cũng được tìm thấy; chỉ Admin xem được
 
 using System.Net;
@@ -55,6 +56,21 @@ public class UsedImagesTests
     {
         await using var db = await CreateAsync(change);
         Assert.True((await GetAsync(db)).SequenceEqual([Name(1)]), column);
+    }
+
+    [Fact]
+    public async Task Finds_a_picture_that_only_the_quiz_of_a_homework_has()
+    {
+        await using var db = await CreateAsync((_, _) => { });
+        db.Assignments.Add(new Assignment
+        {
+            CourseId = await db.Courses.Select(c => c.Id).FirstAsync(),
+            Title = "Bài về nhà",
+            DueAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Quiz = new Quiz { Questions = [new QuizQuestion { Prompt = Picture(1), Options = ["A", "B"], Answers = ["A"] }] },
+        });
+        await db.SaveChangesAsync();
+        Assert.Equal([Name(1)], await GetAsync(db));
     }
 
     [Fact]
