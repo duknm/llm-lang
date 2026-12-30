@@ -4,7 +4,7 @@ Tài liệu này chủ yếu nói về file chương JSON. Chỉ có đề hoặ
 
 Một file chứa một hoặc nhiều **chương**, mỗi chương có các **bài học**, mỗi bài có thể có **từ vựng** và **quiz**. Nhập ở trang Quản lý → chọn khóa → **Nhập file** (khóa chưa có gì thì nút là **Nhập từ file**).
 
-- File mẫu chạy được ngay: [`frontend/public/chuong-mau.json`](../frontend/public/chuong-mau.json). Trong cửa sổ nhập cũng có nút "Tải file mẫu".
+- File mẫu chạy được ngay: [`frontend/public/chuong-mau.json`](../frontend/public/chuong-mau.json). Trong cửa sổ nhập cũng có nút "Tải file mẫu". Chương có hình thì xem [Hình](#hình), file mẫu là [`chuong-mau.zip`](../frontend/public/chuong-mau.zip).
 - Chương mới được thêm vào **cuối khóa**, theo thứ tự trong file. Không sửa hay ghi đè chương đã có.
 - **Nhập hết hoặc không nhập gì**: còn một lỗi thì không có gì được lưu.
 - Khóa **đang xuất bản** thì người học thấy ngay. Nên nhập vào khóa Nháp, xem lại rồi mới xuất bản.
@@ -150,6 +150,38 @@ Dùng LaTeX trong câu hỏi, lựa chọn, giải thích và bài đọc: `$...
 - `answers` của câu gõ và câu số không dùng công thức.
 - `contentMarkdown` cũng nhận `$...$` và `$$...$$`, nhưng ở đó `$5 and $10` cũng bị hiểu là công thức: có tiền thì luôn viết `\$`.
 
+## Hình
+
+Chương có hình thì nén file `.json` cùng một thư mục tên `hinh` thành **file `.zip`**, rồi chọn file zip đó khi nhập:
+
+```
+chuong-tam-giac.zip
+├── chuong-tam-giac.json      # đúng một file .json, nằm ngoài cùng
+└── hinh/
+    ├── tam-giac.png
+    └── duong-cao.png
+```
+
+Trong chữ viết `![mô tả](hinh/ten-hinh.png)`:
+
+```json
+{
+  "type": "SingleChoice",
+  "prompt": "![Tam giác ABC, đáy BC nằm ngang](hinh/tam-giac.png)\nĐường cao kẻ từ A được vẽ ở hình nào?",
+  "options": ["![AH vuông góc với BC](hinh/duong-cao.png)", "Không có hình nào"],
+  "answers": ["![AH vuông góc với BC](hinh/duong-cao.png)"]
+}
+```
+
+- Dùng được trong `contentMarkdown`, câu hỏi, lựa chọn, giải thích, tiêu đề và nội dung bài đọc. Không dùng trong từ vựng, tên bài, và đáp án của câu gõ, câu số.
+- Lựa chọn là hình thì đáp án chép **y hệt**, như với hai dấu ở trên.
+- Tên file phải giống hệt, kể cả chữ hoa, chữ thường. Tên có dấu tiếng Việt được, nhưng không có dấu `(` lẻ.
+- **Mô tả** nói hình vẽ gì, cho người không xem được hình. Mô tả nằm trên một dòng. Có dấu `[` `]` thì phải đủ cặp và không lồng nhau: `![Đoạn [0, 1]](hinh/truc-so.png)` được, `[` lẻ thì không. Đừng để mô tả lộ đáp án.
+- PNG, JPEG hoặc WebP. Web tự thu nhỏ còn cạnh dài 1600px, nên không cần chỉnh trước. Hình vẽ nên là PNG.
+- File zip tối đa 20 MB, tối đa 200 hình. Hình trong zip mà không bài nào dùng thì web báo tên và bỏ qua. Hai file trùng tên thì web báo lỗi.
+- Quiz không nhận hình từ địa chỉ web khác (`https://...`).
+- **Ai có đường dẫn đều xem được hình.** Đừng đưa vào ảnh có thông tin riêng.
+
 ## Lỗi hay gặp
 
 | Lỗi | Cách sửa |
@@ -162,6 +194,7 @@ Dùng LaTeX trong câu hỏi, lựa chọn, giải thích và bài đọc: `$...
 | Một trường viết hai lần trong cùng một chỗ | Không báo lỗi được: chỉ giá trị viết sau được dùng |
 | "File này không phải UTF-8" | Lưu lại file với bảng mã UTF-8. BOM ở đầu file không sao |
 | Câu hỏi hiện sai bài đọc | `passageIndex` đếm từ 0 |
+| "File .json đang nằm trong thư mục con" | Mở thư mục ra, chọn file `.json` cùng thư mục `hinh` rồi mới nén, đừng nén cả thư mục ngoài |
 
 Lỗi được ghi theo vị trí **trong file, đếm từ 1**: "Chương 2, bài 1, câu 3: ..." là câu thứ ba của bài đầu tiên trong chương thứ hai.
 
@@ -197,7 +230,7 @@ Câu 2. ...
 - Câu gõ có nhiều đáp án được chấp nhận: cách nhau bằng `;` hoặc ` / ` (có khoảng trắng hai bên).
 - Bài đọc: có câu dẫn ghi rõ khoảng câu ("from 2 to 3", "từ câu 2 đến câu 3").
 - Nhiều phần cùng đếm lại từ câu 1 thì bảng đáp án phải ghi tên từng phần. Đánh số liên tục cả đề là chắc nhất.
-- Gạch chân một phần của từ được giữ lại. Ảnh và công thức của Word không đọc được; công thức gõ dạng `$...$` thì giữ nguyên.
+- Gạch chân một phần của từ được giữ lại. Ảnh và công thức của Word không đọc được (ảnh thì chèn trong trang soạn sau khi nhập); công thức gõ dạng `$...$` thì giữ nguyên.
 - Câu không có lựa chọn luôn là câu gõ đáp án, kể cả trong Excel. Đáp án là số thì vào trang soạn đổi loại câu thành "Trả lời bằng số".
   - Đổi xong phải xem lại ô đáp án, vì khi nhập, dấu `;` và ` / ` tách thành nhiều dòng, mà **mỗi dòng là một đáp án đúng riêng**: `2; -2` thành hai dòng, nên chỉ gõ `2` cũng được tính đúng; `1 / 2` thành hai đáp án `1` và `2`.
   - Phải trả lời đủ các số thì viết chung một dòng: `2; -2`. Phân số viết liền: `1/2`.

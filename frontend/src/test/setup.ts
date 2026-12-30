@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chạy được cả khi không có trình duyệt (test của Function)
 // 2026-12-29: thêm navigator.locks giả
 // 2026-12-29: findBy và waitFor chờ tới 5 giây: máy CI chậm hơn máy của người viết
 // 2026-12-29: thêm File.arrayBuffer (chuyển từ words.test.tsx)
@@ -67,11 +68,14 @@ if (!navigator.locks) {
   });
 }
 
-// jsdom only prints an error. The router calls it on every page.
-window.scrollTo = () => {};
+// The tests of functions/ run in Node, without a page.
+if (typeof window !== 'undefined') {
+  // jsdom only prints an error. The router calls it on every page.
+  window.scrollTo = () => {};
 
-// jsdom does not have it at all.
-Element.prototype.scrollIntoView ??= () => {};
+  // jsdom does not have it at all.
+  Element.prototype.scrollIntoView ??= () => {};
+}
 
 const memStorage = new MemoryStorage();
 Object.defineProperty(globalThis, 'localStorage', {

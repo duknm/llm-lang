@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chèn hình bằng nút, dán, kéo thả; không lưu được khi hình chưa tải xong
 // 2026-12-29: hủy hoặc lưu ngay sau khi soạn tiếp thì nháp cũ cũng mất
 // 2026-12-29: soạn tiếp nháp cũ thì vẫn giữ bản gốc của nó
 // 2026-12-29: tạo file, soạn bài giảng ngay trên trang, giữ bản nháp trên máy (tách từ ManagePage)
@@ -6,6 +7,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, getUserErrorMessage } from '@/api/client';
+import { InsertBar } from '@/components/manage/InsertBar';
+import { PictureNotices } from '@/components/manage/PictureNotices';
 import { SaveCheck } from '@/components/manage/SaveCheck';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { StatusText } from '@/components/StatusText';
@@ -14,6 +17,8 @@ import { useAuth } from '@/context/AuthContext';
 import { isSameLessonText, lessonDraftKey, readLessonDraft, removeDraft, useLessonDraft } from '@/lib/authorDraft';
 import type { DraftStart, LessonText } from '@/lib/authorDraft';
 import { useLeaveGuard } from '@/lib/leaveGuard';
+import { checkPictures, findPictureProblem, usePictureUploads } from '@/lib/pictureUpload';
+import { removePicture } from '@/lib/pictures';
 import { cn, formatDateTime } from '@/lib/utils';
 import type { CourseContext } from '@/pages/manage/ManageCourseLayout';
 import type { ChapterWithLessons, LessonDetail } from '@/types/api';
@@ -61,16 +66,23 @@ function LessonForm({
   /** Below `xl` there is only room for one of the two. */
   const [isPreviewing, setIsPreviewing] = useState(false);
 
-  const draft = useLessonDraft(draftKey, server, start, text);
-  const release = useLeaveGuard(draft.isChanged, () =>
-    draft.flush()
-      ? 'Bài giảng chưa lưu. Bản nháp được giữ trên máy này, mở lại bài để soạn tiếp. Rời đi?'
-      : 'Bài giảng chưa lưu và trình duyệt không giữ được bản nháp: rời trang là mất phần vừa soạn. Vẫn rời đi?'
+  const pictures = usePictureUploads(text.contentMarkdown, (path) =>
+    setText((prev) => ({ ...prev, contentMarkdown: removePicture(prev.contentMarkdown, path) }))
   );
+  const pictureProblem = findPictureProblem(text.contentMarkdown);
+
+  const draft = useLessonDraft(draftKey, server, start, text);
+  const release = useLeaveGuard(draft.isChanged, () => {
+    const lostPicture = pictures.isBlocking ? ' Hình chưa tải xong thì có thể phải chèn lại.' : '';
+    return draft.flush()
+      ? `Bài giảng chưa lưu. Bản nháp được giữ trên máy này, mở lại bài để soạn tiếp.${lostPicture} Rời đi?`
+      : 'Bài giảng chưa lưu và trình duyệt không giữ được bản nháp: rời trang là mất phần vừa soạn. Vẫn rời đi?';
+  });
 
   const save = useMutation({
-    mutationFn: () =>
-      apiClient.upsertLesson(lesson?.id ?? null, {
+    mutationFn: async () => {
+      await checkPictures({ content: [text.contentMarkdown] }, server.contentMarkdown);
+      return apiClient.upsertLesson(lesson?.id ?? null, {
         ...text,
         // As they are now, not when the editor was opened: the chapter may have changed since.
         chapterId: chapter.id,
@@ -78,7 +90,8 @@ function LessonForm({
           chapter.lessons.find((l) => l.id === lesson?.id)?.orderIndex ??
           lesson?.orderIndex ??
           Math.max(0, ...chapter.lessons.map((l) => l.orderIndex)) + 1,
-      }),
+      });
+    },
     onSuccess: () => {
       draft.remove();
       // Right away, or the old text would show until the lesson is loaded again.
@@ -98,7 +111,7 @@ function LessonForm({
       aria-label={lesson ? 'Sửa bài giảng' : 'Thêm bài học'}
       onSubmit={(e) => {
         e.preventDefault();
-        if (save.isPending || isBlocked) return;
+        if (save.isPending || isBlocked || pictures.isBlocking) return;
         save.mutate(undefined, {
           onSuccess: (created) => {
             release();
@@ -147,24 +160,30 @@ function LessonForm({
           ))}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className={cn('min-w-0 xl:block', isPreviewing && 'hidden')}>
-            <label htmlFor="lesson-content" className="mb-1 block text-xs font-semibold">Soạn thảo Markdown</label>
+          <div className={cn('flex min-w-0 flex-wrap items-center gap-x-2 xl:flex', isPreviewing && 'hidden')}>
+            <label htmlFor="lesson-content" className="mr-auto text-xs font-semibold">Soạn thảo Markdown</label>
+            <InsertBar pictures={pictures} isSticky={false} />
             <Textarea
               id="lesson-content"
+              data-takes-inserts
+              aria-describedby={pictureProblem ? 'lesson-picture-problem' : undefined}
               autoFocus={!isTitleFirst}
-              className="h-[max(20rem,calc(100dvh-26.5rem))] font-mono text-sm"
+              className="h-[max(20rem,calc(100dvh-28rem))] font-mono text-sm"
               value={text.contentMarkdown}
               onChange={(e) => change({ contentMarkdown: e.target.value })}
             />
           </div>
           <section aria-label="Xem trước" className={cn('min-w-0 xl:block', !isPreviewing && 'hidden')}>
-            <h3 className="mb-1 text-xs font-semibold">Người học sẽ thấy</h3>
-            <div tabIndex={0} role="region" aria-label="Nội dung xem trước" className="h-[max(20rem,calc(100dvh-26.5rem))] scroll-p-2 overflow-y-auto rounded-lg border border-line bg-surface px-4 py-1">
+            {/* As high as the button on the other side. */}
+            <h3 className="flex min-h-11 items-center text-xs font-semibold">Người học sẽ thấy</h3>
+            <div tabIndex={0} role="region" aria-label="Nội dung xem trước" className="h-[max(20rem,calc(100dvh-28rem))] scroll-p-2 overflow-y-auto rounded-lg border border-line bg-surface px-4 py-1">
               <MarkdownRenderer content={text.contentMarkdown} />
             </div>
           </section>
         </div>
 
+        {pictureProblem && <StatusText id="lesson-picture-problem" tone="warning">{pictureProblem}</StatusText>}
+        <PictureNotices pictures={pictures} text={text.contentMarkdown} />
         {!draft.isKept && (
           <StatusText tone="warning" role="status">
             Trình duyệt không giữ được bản nháp (bộ nhớ bị chặn hoặc đã đầy). Hãy lưu trước khi rời trang.
@@ -197,7 +216,7 @@ function LessonForm({
           >
             Hủy
           </Button>
-          <Button type="submit" className="h-11 md:h-9" disabled={isBlocked}>
+          <Button type="submit" className="h-11 md:h-9" disabled={isBlocked || pictures.isBlocking}>
             {save.isPending ? 'Đang lưu...' : 'Lưu bài học'}
           </Button>
         </div>

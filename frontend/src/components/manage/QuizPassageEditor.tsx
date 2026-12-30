@@ -1,13 +1,15 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nút chèn hình
 // 2026-12-30: hàng nút chèn công thức
 // 2026-12-29: chuyển vào components/manage, mỗi lần soạn một bài đọc; lời báo nằm ngay dưới ô cần sửa
 // 2026-12-28: tạo file
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
-import { FormulaBar } from '@/components/manage/FormulaBar';
+import { InsertBar } from '@/components/manage/InsertBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Textarea } from '@/components/ui/primitives';
+import type { PictureUploads } from '@/lib/pictureUpload';
 import type { PassageDraft, QuizProblem } from '@/lib/quizForm';
 import { languageTextProps } from '@/lib/utils';
 import type { Language } from '@/types/api';
@@ -24,6 +26,7 @@ export function QuizPassageEditor({
   canMoveDown,
   canAddQuestion,
   language,
+  pictures,
   hasFormulaBar,
   onChange,
   onMove,
@@ -40,6 +43,7 @@ export function QuizPassageEditor({
   canMoveDown: boolean;
   canAddQuestion: boolean;
   language: Language | undefined;
+  pictures: PictureUploads;
   hasFormulaBar: boolean;
   onChange: (changes: Partial<PassageDraft>) => void;
   onMove: (offset: 1 | -1) => void;
@@ -89,7 +93,7 @@ export function QuizPassageEditor({
         </Button>
       </div>
 
-      {hasFormulaBar && <FormulaBar />}
+      <InsertBar pictures={pictures} hasFormulas={hasFormulaBar} />
       <label className="block space-y-1 text-xs font-semibold">
         <span>Tiêu đề (tùy chọn)</span>
         <FieldProblem field="title" markedText={passage.title}>

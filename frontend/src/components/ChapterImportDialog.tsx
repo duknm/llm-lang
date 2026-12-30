@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nhận file zip có hình, tải hình lên trước rồi mới nhập các chương
 // 2026-12-28: tạo file
 
 import { useRef, useState } from 'react';
@@ -8,10 +9,13 @@ import { ConnectionError, apiClient, isEndpointUnavailableError, itemErrorMessag
 import { QueryStatus } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { Button, Modal } from '@/components/ui/primitives';
-import { CHAPTER_ITEM_LABELS, countContent, describeLesson, MAX_CHAPTER_FILE_BYTES, readChapterFile } from '@/lib/chapterFile';
-import type { CourseDetail, ImportChaptersInput, ImportChaptersResult } from '@/types/api';
+import { CHAPTER_ITEM_LABELS, countContent, describeLesson, MAX_CHAPTER_FILE_BYTES } from '@/lib/chapterFile';
+import { MAX_CHAPTER_ZIP_BYTES, readChapterUpload, uploadChapterPictures } from '@/lib/chapterPictures';
+import type { ChapterUpload, ReadyPictures } from '@/lib/chapterPictures';
+import type { CourseDetail, ImportChaptersResult } from '@/types/api';
 
 const MAX_LISTED_ERRORS = 50;
+const MAX_LISTED_NAMES = 10;
 
 const describeCounts = ({ chapters, lessons, words, questions }: ImportChaptersResult) =>
   `${chapters} chương, ${lessons} bài, ${words} từ, ${questions} câu hỏi`;
@@ -53,15 +57,19 @@ export function ChapterImportDialog({
   onDone: (message: string) => void;
 }) {
   const [fileName, setFileName] = useState('');
-  const [input, setInput] = useState<ImportChaptersInput | null>(null);
+  const [upload, setUpload] = useState<ChapterUpload | null>(null);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   /** Counts the files chosen, so that one read slowly does not replace a newer one. */
   const latestFile = useRef(0);
+  const readyPictures = useRef<ReadyPictures>(new Map());
+  const [progress, setProgress] = useState('');
 
   const importChapters = useMutation({
-    mutationFn: async (chosen: ImportChaptersInput) => {
+    mutationFn: async (chosen: ChapterUpload) => {
+      const input = await uploadChapterPictures(chosen, readyPictures.current, setProgress);
+      setProgress('Đang nhập...');
       try {
-        return await apiClient.importChapters(course.id, chosen);
+        return await apiClient.importChapters(course.id, input);
       } catch (error) {
         if (!isEndpointUnavailableError(error)) throw error;
         // Either the course is gone, and this fails in the same way, or the API is older than this page.
@@ -69,6 +77,7 @@ export function ChapterImportDialog({
         throw new Error('Máy chủ đang cập nhật nên chưa nhập được. Vui lòng thử lại sau vài phút.');
       }
     },
+    onMutate: () => setProgress(''),
     onSuccess: (created) => onDone(`Đã nhập ${describeCounts(created)} vào cuối khóa học.`),
     onError: (error) => onError(error),
   });
@@ -77,10 +86,12 @@ export function ChapterImportDialog({
     const number = ++latestFile.current;
     importChapters.reset();
     setFileName(file.name);
-    setInput(null);
+    setUpload(null);
     setFileErrors([]);
-    if (file.size > MAX_CHAPTER_FILE_BYTES) {
-      setFileErrors(['File quá lớn, tối đa 5 MB.']);
+    readyPictures.current = new Map();
+    const isZip = /\.zip$/i.test(file.name);
+    if (file.size > (isZip ? MAX_CHAPTER_ZIP_BYTES : MAX_CHAPTER_FILE_BYTES)) {
+      setFileErrors([`File quá lớn, tối đa ${isZip ? 20 : 5} MB.`]);
       return;
     }
     const bytes = await file.arrayBuffer().catch(() => null);
@@ -89,9 +100,10 @@ export function ChapterImportDialog({
       setFileErrors(['Không đọc được file này.']);
       return;
     }
-    const read = readChapterFile(new Uint8Array(bytes));
-    setInput(read.input);
-    setFileErrors(read.errors ?? []);
+    const read = await readChapterUpload(new Uint8Array(bytes));
+    if (number !== latestFile.current) return;
+    if ('errors' in read) setFileErrors(read.errors);
+    else setUpload(read);
   };
 
   return (
@@ -99,19 +111,27 @@ export function ChapterImportDialog({
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="text-sm text-ink-soft">Các chương trong file được thêm vào cuối khóa học. Chương đã có giữ nguyên.</p>
-          <a
-            href="/chuong-mau.json"
-            download
-            className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline"
-          >
-            <Download className="w-3.5 h-3.5" /> Tải file mẫu
-          </a>
+          <div className="flex flex-wrap gap-x-4">
+            {[
+              { href: '/chuong-mau.json', label: 'Tải file mẫu' },
+              { href: '/chuong-mau.zip', label: 'Tải file mẫu có hình' },
+            ].map(({ href, label }) => (
+              <a
+                key={href}
+                href={href}
+                download
+                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent-text hover:underline md:min-h-0"
+              >
+                <Download className="w-3.5 h-3.5" /> {label}
+              </a>
+            ))}
+          </div>
         </div>
         <label className="block space-y-1 text-xs font-semibold">
-          <span>Chọn file JSON (UTF-8, tối đa 5 MB)</span>
+          <span>Chọn file JSON (UTF-8, tối đa 5 MB), hoặc file ZIP có hình (tối đa 20 MB)</span>
           <input
             type="file"
-            accept=".json,application/json"
+            accept=".json,.zip,application/json,application/zip"
             className="block w-full text-sm font-normal"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -125,12 +145,23 @@ export function ChapterImportDialog({
         {fileName && <p className="break-words text-sm text-ink">File: {fileName}</p>}
         {fileErrors.length > 0 && <ErrorList errors={fileErrors} />}
 
-        {input && (
+        {upload && (
           <section aria-label="Nội dung file" className="space-y-2">
-            <p role="status" className="text-sm font-semibold text-ink">File có {describeCounts(countContent(input))}.</p>
+            <p role="status" className="text-sm font-semibold text-ink">
+              File có {describeCounts(countContent(upload.input))}
+              {upload.pictures.size > 0 && `, ${upload.pictures.size} hình`}.
+            </p>
+            {upload.unused.length > 0 && (
+              <StatusText tone="warning">
+                <p className="break-words">
+                  {upload.unused.length} file trong zip không được nhắc tới nên sẽ bỏ qua: {upload.unused.slice(0, MAX_LISTED_NAMES).join(', ')}
+                  {upload.unused.length > MAX_LISTED_NAMES && ', ...'}
+                </p>
+              </StatusText>
+            )}
             {/* A tab stop, so that the arrow keys can scroll it. */}
             <div tabIndex={0} role="group" aria-label="Danh sách chương và bài" className="max-h-72 space-y-3 overflow-y-auto rounded-xl border border-line p-4">
-              {input.chapters.map((chapter, chapterIndex) => (
+              {upload.input.chapters.map((chapter, chapterIndex) => (
                 <div key={chapterIndex} className="space-y-1">
                   {/* Numbered like in the error messages: by place in the file, whatever the title says. */}
                   <h4 className="break-words text-sm font-semibold text-ink">
@@ -179,10 +210,10 @@ export function ChapterImportDialog({
           <Button type="button" variant="outline" onClick={onClose}>Hủy</Button>
           <Button
             type="button"
-            disabled={!input || importChapters.isPending || isUnconfirmed}
-            onClick={() => input && importChapters.mutate(input)}
+            disabled={!upload || importChapters.isPending || isUnconfirmed}
+            onClick={() => upload && importChapters.mutate(upload)}
           >
-            {importChapters.isPending ? 'Đang nhập...' : 'Nhập vào khóa học'}
+            {importChapters.isPending ? progress || 'Đang nhập...' : 'Nhập vào khóa học'}
           </Button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm mục Hình ảnh cho Admin
 // 2026-12-29: mục Cấp quyền đổi tên thành Tài khoản
 // 2026-12-29: trang soạn quiz cũng thu menu còn icon và bỏ thanh đáy như trang bài học
 // 2026-12-29: đã đăng nhập thì menu là cột bên trái từ md (SideNav); trang nhiều khung cao vừa màn hình, bỏ footer; đăng xuất hỏi trước khi bỏ bài đang soạn
@@ -17,11 +18,11 @@
  * Khung bố cục chung toàn trang:
  * - Đã đăng nhập, từ md: cột menu bên trái (SideNav). Khách: thanh ngang trên đầu.
  * - Dưới md: thanh đầu trang có nút ☰ đủ mọi mục, và thanh đáy cho các trang chính (trang bài học không có thanh này).
- * - Mục "Quản lý" (Author/Admin) và "Tài khoản" (chỉ Admin) hiện theo role.
+ * - Mục "Quản lý" (Author/Admin), "Tài khoản" và "Hình ảnh" (chỉ Admin) hiện theo role.
  */
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
-import { BookOpen, CircleUser, FolderKanban, House, Layers, LogOut, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
+import { BookOpen, CircleUser, FolderKanban, House, Images, Layers, LogOut, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { getStoredToken } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -63,7 +64,12 @@ export function AppLayout() {
   ];
   const teachItems: NavItem[] = [
     ...(user && user.role !== 'Learner' ? [{ to: '/manage', label: 'Quản lý', Icon: FolderKanban }] : []),
-    ...(user?.role === 'Admin' ? [{ to: '/admin/users', label: 'Tài khoản', Icon: ShieldCheck }] : []),
+    ...(user?.role === 'Admin'
+      ? [
+          { to: '/admin/users', label: 'Tài khoản', Icon: ShieldCheck },
+          { to: '/admin/images', label: 'Hình ảnh', Icon: Images },
+        ]
+      : []),
   ];
   const profileItem: NavItem = { to: '/profile', label: 'Hồ sơ', Icon: CircleUser };
 

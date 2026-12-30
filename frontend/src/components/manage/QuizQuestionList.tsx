@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hình hiện là [hình: mô tả]
 // 2026-12-29: tạo file, danh sách câu và bài đọc bên trái trang soạn quiz
 
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { CircleAlert, Plus, Settings2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/primitives';
+import { namePictures } from '@/lib/pictures';
 import { MAX_PASSAGES, MAX_QUESTIONS } from '@/lib/quizPassages';
 import { orderedPassages, quizGroups } from '@/lib/quizForm';
 import type { PassageDraft, QuizForm, QuizItem } from '@/lib/quizForm';
@@ -18,7 +20,7 @@ const FLAGS = {
 };
 
 /** The start of a text without its marks: only to tell the rows apart. */
-const snippet = (text: string) => text.replace(/\[\/?[ub]\]/g, '').slice(0, 80);
+const snippet = (text: string) => namePictures(text).replace(/\[\/?[ub]\]/g, '').slice(0, 80);
 
 export type ItemFlag = keyof typeof FLAGS;
 

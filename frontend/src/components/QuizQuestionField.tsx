@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: lựa chọn có hình: chạm vào hình là chọn, phóng to bằng nút riêng bên cạnh
 // 2026-12-30: hiện lời nhắc câu số ngay khi người học muốn sang câu sau
 // 2026-12-30: ô trả lời bằng số có hướng dẫn và lời nhắc; tên của lựa chọn có công thức
 // 2026-12-29: key của lựa chọn là vị trí, vì bản xem trước có thể có hai lựa chọn còn trống
@@ -7,11 +8,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { Volume2 } from 'lucide-react';
-import { MarkedText, formulaLabel } from '@/components/MarkedText';
+import { MarkedText, formulaLabel, hasDrawings } from '@/components/MarkedText';
+import { PictureZoom } from '@/components/Picture';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input } from '@/components/ui/primitives';
-import { hasFormulas } from '@/lib/formulas';
 import { readNumbers } from '@/lib/numberAnswer';
+import { findPictures } from '@/lib/pictures';
 import { speak, stopSpeaking } from '@/lib/speech';
 import { cn, languageTextProps } from '@/lib/utils';
 import type { Language, QuizQuestion } from '@/types/api';
@@ -175,30 +177,35 @@ export function QuizQuestionField({
       {question.type === 'SingleChoice' ? (
         <div className="space-y-2.5">
           {question.options.map((option, index) => (
-            <label
-              key={index}
-              className={cn(
-                'flex min-h-12 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-ink',
-                isChosen(option) ? 'border-accent-text bg-accent-soft' : 'border-line-strong',
-                disabled ? 'cursor-default' : 'cursor-pointer'
-              )}
-            >
-              <input
-                type="radio"
-                name={question.id}
-                value={option}
-                checked={isChosen(option)}
-                disabled={disabled}
-                onChange={() => onChange(option)}
-                // Instead of the text of the label, which would read a formula twice.
-                aria-label={hasFormulas(option) ? `${optionLetter(index)}. ${formulaLabel(option)}` : undefined}
-                className="h-4 w-4 shrink-0"
-              />
-              <span className="shrink-0 font-semibold text-ink-soft">{optionLetter(index)}.</span>{' '}
-              <span {...languageTextProps(language)} className="min-w-0 break-words">
-                <MarkedText text={option} />
-              </span>
-            </label>
+            <div key={index} className="flex items-center gap-1">
+              <label
+                className={cn(
+                  'flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-ink',
+                  isChosen(option) ? 'border-accent-text bg-accent-soft' : 'border-line-strong',
+                  disabled ? 'cursor-default' : 'cursor-pointer'
+                )}
+              >
+                <input
+                  type="radio"
+                  name={question.id}
+                  value={option}
+                  checked={isChosen(option)}
+                  disabled={disabled}
+                  onChange={() => onChange(option)}
+                  // Instead of the text of the label, which would read a formula twice.
+                  aria-label={hasDrawings(option) ? `${optionLetter(index)}. ${formulaLabel(option)}` : undefined}
+                  className="h-4 w-4 shrink-0"
+                />
+                <span className="shrink-0 font-semibold text-ink-soft">{optionLetter(index)}.</span>{' '}
+                <span {...languageTextProps(language)} className="min-w-0 break-words">
+                  <MarkedText text={option} isPlain />
+                </span>
+              </label>
+              {/* Next to the label: a tap on the picture itself chooses the answer. */}
+              {findPictures(option).map(({ path, alt }, i) => (
+                <PictureZoom key={i} path={path} alt={alt} />
+              ))}
+            </div>
           ))}
         </div>
       ) : (

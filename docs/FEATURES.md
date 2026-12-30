@@ -25,6 +25,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 19. [Khởi động API và database](#19-khởi-động-api-và-database)
 20. [Tài khoản và mật khẩu](#20-tài-khoản-và-mật-khẩu)
 21. [Bài về nhà có hạn nộp](#21-bài-về-nhà-có-hạn-nộp)
+22. [Hình ảnh](#22-hình-ảnh)
 
 ## 1. Khóa học, bài học và tiến độ
 
@@ -101,7 +102,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - **Công thức** `$...$` (trong dòng) và `$$...$$` (đứng riêng dòng) dùng ở cùng những chỗ đó, vẽ bằng KaTeX. Quy tắc nhận ra công thức chặt để không nhầm với tiền: `CONTEXT.md`; `\$` luôn là dấu đô la. Đáp án của câu gõ và câu số hiện nguyên chữ.
   - Công thức viết sai thì người học thấy nguyên mã; trang soạn báo ngay dưới ô, không chặn lưu. Công thức quá rộng thì cuộn trong khung riêng, trang không cuộn ngang.
   - Lựa chọn có công thức vẫn được nộp và so bằng đúng chữ gốc.
-  - **Hàng nút chèn công thức** (`FormulaBar`, 15 mẫu) chèn vào ô được dùng gần nhất, Ctrl+Z lùi lại được. Không bao giờ làm hỏng công thức đang có: công thức đang gõ dở thì tự đóng `$`, chỗ không chèn được thì giữ nguyên chữ và báo lý do. Hiện khi khóa không gắn ngôn ngữ, hoặc quiz có công thức hay câu số. Dính ở đầu phần soạn, trừ khi màn hình thấp hơn 420px.
+  - **Hàng nút chèn** (`InsertBar`) có nút "Chèn hình" luôn hiện ([mục 22](#22-hình-ảnh)) và 15 mẫu công thức; chèn vào ô được dùng gần nhất, Ctrl+Z lùi lại được. Không bao giờ làm hỏng công thức đang có: công thức đang gõ dở thì tự đóng `$`, chỗ không chèn được thì giữ nguyên chữ và báo lý do. Các mẫu công thức chỉ hiện khi khóa không gắn ngôn ngữ, hoặc quiz có công thức hay câu số. Dính ở đầu phần soạn, trừ khi màn hình thấp hơn 420px.
+- **Hình** viết `![mô tả](/images/...)` ở cùng những chỗ đó, kể cả lựa chọn: [mục 22](#22-hình-ảnh).
 - API: đề và trình soạn trả thêm `timeLimitMinutes`, `passages`, `passageId` ở mỗi câu; tóm tắt quiz trong bài học có `timeLimitMinutes`. `PUT` gửi `passages` và `passageIndex` (vị trí trong danh sách). `PUT` **không có** `passages` là giao diện cũ: 409 nếu quiz đang có bài đọc hoặc giới hạn, còn lại lưu như trước.
 - Lùi về bản trước 9A: [DEPLOY.md](DEPLOY.md) mục 9.
 
@@ -163,6 +165,10 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 ## 9. Nhập chương từ file
 
 - Nút "Nhập file" trên mục lục của khóa (khu Quản lý, tab Nội dung): chọn file JSON, xem tóm tắt, bấm nhập. Chương mới luôn nằm **cuối khóa**; chương đã có không bị đụng tới. Cách viết file: [CONTENT-FORMAT.md](CONTENT-FORMAT.md); file mẫu `frontend/public/chuong-mau.json` tải được ngay trong cửa sổ nhập.
+- **Có hình thì nhập file `.zip`** (`lib/chapterPictures.ts`): một file `.json` ở ngoài cùng và thư mục `hinh`, trong bài viết `![mô tả](hinh/ten.png)`. File mẫu: `chuong-mau.zip`. Tối đa 20 MB, bung ra tối đa 50 MB hình, 200 hình.
+  - Trình duyệt mở zip, chuẩn bị **mọi** hình, tải lên (3 hình một lúc), đổi thành đường dẫn thật rồi mới gửi chương. Một hình lỗi thì **không nhập gì**; bấm lại thì không tải lại hình đã xong. API nhập chương không đổi.
+  - Báo lỗi đúng chỗ ("Chương 1, bài 2, câu 3"): thiếu hình, sai chữ hoa chữ thường, hình ở chỗ không nhận hình (từ vựng, đáp án gõ), file không phải hình. Hình thừa trong zip chỉ báo, không tải.
+  - Đọc được zip tạo trên Mac (tên có dấu, `__MACOSX`) và zip dùng `\` trên Windows. Zip có mật khẩu hoặc quá lớn thì báo.
 - API: `POST /api/manage/courses/{id}/chapters/import`, trả 201 `{ chapters, lessons, words, questions }`. **Lưu hết hoặc không lưu gì.** Mỗi lần tối đa 5 MB (quá thì 413), 20 chương, 100 bài mỗi chương, 200 bài.
 - Khóa đã có chương trùng tên (bỏ qua hoa thường, khoảng trắng thừa) thì trả 409. Nhờ vậy nhập lại sau khi mất phản hồi, hoặc hai người nhập cùng một file, không tạo trùng. Trùng tên ngay trong file thì 400.
 - Giao diện kiểm tra **cấu trúc** (`lib/chapterFile.ts`: trường lạ, thiếu, sai kiểu, số ngoài `Int32`, danh sách quá dài), vì API bỏ qua trường lạ và báo sai kiểu bằng tiếng Anh. Danh sách từ, câu hỏi, bài đọc vượt giới hạn thì cả giao diện lẫn validator chỉ báo một lỗi, không kiểm tra từng phần tử. Quy tắc nội dung còn lại chỉ nằm ở backend, dùng lại validator của ba trình soạn. Lỗi ghi rõ chỗ: "Chương 2, bài 1, câu 3: ...".
@@ -424,3 +430,42 @@ Người dạy giao một đề cho cả lớp hoặc vài người, có hạn n
 - **Có thể giao trùng** khi mất phản hồi lúc bấm "Giao bài": API không nhận ra lần gửi lặp. Form tải lại danh sách, thấy bài vừa lưu thì khóa nút và đưa link tới bài đó; chỉ giảm rủi ro.
 - Thu hồi rồi giao lại là một bài mới: câu trả lời dở của bài cũ không chuyển sang.
 - Người học chỉ xem lại được lần gần nhất.
+
+## 22. Hình ảnh
+
+Hình trong bài giảng và quiz. Chỉ Author và Admin tải lên được; **ai có đường dẫn đều xem được hình**, kể cả hình của khóa Riêng tư (đường dẫn dài 32 ký tự, không đoán được).
+
+**Kho** (`frontend/functions/images/[[path]].ts`, Cloudflare Pages Function, chạy trên chính địa chỉ của web):
+
+| Request | Ai | Việc |
+| --- | --- | --- |
+| `GET /images/<tên>` | Mọi người | Trả hình, trình duyệt giữ một năm |
+| `POST /images` | Author, Admin | Nhận PNG, JPEG, WebP tối đa 500 KB (xem byte đầu, không tin `Content-Type`), trả `{ path }` |
+| `GET /images` | Admin | Danh sách hình: dung lượng, ngày tải, có đang dùng không, xóa được không |
+| `DELETE /images` | Admin | Xóa tối đa 100 hình, trả hình đã xóa và hình được giữ kèm lý do |
+
+- Function không đọc token. Nó gửi token đó cho API và hỏi: `GET /api/auth/me` khi tải lên, `GET /api/admin/images/used` khi liệt kê và xóa. API ngủ thì chờ tối đa 100 giây; mọi trường hợp không rõ là 503.
+- Cloudflare báo hết lượt trong ngày thì người dạy thấy "Hôm nay đã hết lượt tải ảnh, mai thử lại." Giới hạn miễn phí: [DEPLOY.md](DEPLOY.md) mục 3.
+
+**Chèn hình** (`lib/pictureUpload.ts`, `InsertBar`): nút "Chèn hình", dán, hoặc kéo thả vào ô câu hỏi, lựa chọn, giải thích, bài đọc, nội dung bài. Mỗi lần tối đa 10 hình.
+- Trình duyệt thu nhỏ trước (`lib/shrinkPicture.ts`): cạnh dài nhất 1600px, khoảng 200 KB, WebP (Safari thì JPEG). PNG nhỏ thì giữ nguyên từng byte để nét vẽ không nhòe, trừ khi có siêu dữ liệu (`eXIf`, `iTXt`, `zTXt`, `tEXt`). Vẽ lại hình nên bỏ luôn vị trí GPS trong ảnh chụp. Từ chối file trên 25 MB hoặc trên 50 triệu điểm ảnh.
+- **Mã hình vào chữ ngay, tải lên chạy nền**: tên hình tính được từ nội dung nên việc tải xong không phải sửa lại chữ. Hình hiện ngay từ máy.
+- Đang tải hoặc tải lỗi thì **khóa mọi đường lưu**. Lỗi thì có "Thử lại" và "Bỏ hình"; xóa mã hình khỏi chữ cũng mở khóa. Mã viết khác kiểu thường (mô tả xuống dòng, có tiêu đề, kiểu tham chiếu) thì "Bỏ hình" không gỡ được: vẫn khóa, và web nói phải tự xóa.
+- Mô tả nhận cặp `[ ]` không lồng nhau, vd `Đoạn [0, 1]`.
+- Nháp còn hình tải dở lúc đóng trang: khi Lưu, web hỏi kho về mọi `/images/<tên>` trong chữ, dù viết kiểu nào (trừ địa chỉ của trang khác); hình nào chắc chắn không có (404) thì báo đúng câu và không lưu.
+- Hình là lựa chọn thì đáp án đổi theo cùng lúc. Chưa viết mô tả thì nhắc, không chặn.
+- Dán từ Word, Excel thì lấy chữ, không lấy ảnh chụp của chữ đó.
+
+**Hiện hình** (`components/Picture.tsx`): luôn trên nền trắng để nét đen thấy rõ ở nền tối. Bấm hình thì mở cửa sổ phóng to, có "Cỡ thật". Lựa chọn có hình thì nút phóng to nằm **ngoài** lựa chọn, để xem không thành chọn. Trong cửa sổ hình, phím ← → không đổi câu. Hình lỗi thì hiện mô tả và "Không tải được hình". Danh sách rút gọn ghi `[hình: mô tả]`.
+
+**Trang Hình ảnh của Admin** (`/admin/images`): tổng số, dung lượng trên 1 GB, lưới hình không còn dùng, chọn rồi xóa. Chỉ xóa được hình **không dùng và tải lên quá 60 ngày** (nháp trên máy người dạy sống 30 ngày). Function xét lại ngay trước khi xóa, không tin danh sách trình duyệt gửi. "Đang dùng" gồm bài giảng, quiz, bài về nhà và lần làm cũ.
+
+**Nợ**
+- Người học chưa nộp được hình (để tới 10B). Ảnh trong đề Word chưa đọc được.
+- Nút Back của điện thoại rời trang chứ không đóng cửa sổ hình.
+- Ảnh chụp màn hình rất dài (vd 1000×8000) bị thu còn cạnh dài 1600px nên chữ khó đọc. Tránh bằng cách cắt thành nhiều hình.
+- Hình cao làm chữ bên dưới nhảy một lần khi tải xong, vì mã hình không có kích thước.
+- Khe hẹp: ai đó dùng lại một hình cũ đúng trong khoảng một phút Admin đang xóa nó thì hình có thể mất.
+- Hình đã xóa có thể còn mở được một thời gian, vì trình duyệt và Cloudflare còn giữ bản sao.
+- Chưa có chỗ chọn lại hình đã tải: muốn dùng lại thì chèn lại từ máy (không tốn thêm chỗ trong kho) hoặc chép mã hình.
+- Mở web bằng địa chỉ `http://` trong mạng nội bộ thì không chèn hình được (trình duyệt không cho tính tên hình); web có báo.

@@ -1,6 +1,6 @@
 # Deploy
 
-Ba phần, đều dùng gói miễn phí: DB ở **Neon** (Singapore), API ở **Render** (Docker, Singapore), frontend ở **Cloudflare Pages**. Làm theo đúng thứ tự dưới đây vì bước sau cần địa chỉ của bước trước.
+Ba phần, đều dùng gói miễn phí: DB ở **Neon** (Singapore), API ở **Render** (Docker, Singapore), frontend ở **Cloudflare Pages**, kèm kho hình ở **Cloudflare KV**. Làm theo đúng thứ tự dưới đây vì bước sau cần địa chỉ của bước trước.
 
 Mọi giá trị trong file này là giả. Chuỗi kết nối, `Jwt__Secret` và mật khẩu chỉ nhập trên trang của Render, không ghi vào repo, chat hay ảnh chụp màn hình.
 
@@ -91,6 +91,22 @@ Tạo project **Pages** (không phải Workers) nối với repo. Trang tạo �
 - Không thêm `404.html` hay `_redirects`: khi không có `404.html`, Pages tự trả `index.html` cho mọi đường dẫn, nhờ vậy F5 ở trang con vẫn chạy.
 - `frontend/public/_headers` chặn trang khác nhúng web này vào khung (`X-Frame-Options: DENY`).
 
+### Kho hình (Cloudflare KV)
+
+Từ giai đoạn 10H2. Hình trong bài giảng và quiz nằm ở KV, do Function `frontend/functions/images` trả ra trên chính địa chỉ của web. **Làm trước khi merge 10H2**: kho chỉ có tác dụng từ lần deploy **sau** khi gắn. Đã merge mà chưa gắn thì gắn rồi bấm deploy lại; trong lúc đó tải hình báo "Kho hình chưa được cài đặt", phần còn lại của web vẫn chạy.
+
+Tên nút dưới đây lấy từ tài liệu của Cloudflare **(kiểm tra lại)**:
+
+1. Trang Cloudflare → **Storage & Databases** → **KV** → tạo một namespace, vd `llmoon-images`.
+2. Project Pages → **Settings** → **Bindings** → **Add** → **KV namespace**. Variable name: `IMAGES` (đúng chữ hoa). Chọn namespace vừa tạo.
+3. **Chỉ gắn cho Production, không gắn cho Preview.** Bản preview tải hình thì báo 503, nên không đụng tới kho thật.
+4. Cũng ở Settings: biến `VITE_API_BASE_URL` của Production phải đang có. Function đọc chính biến này lúc chạy để hỏi API về quyền.
+
+- **Không thêm `wrangler.toml`** vào repo: có file đó thì Pages lấy cấu hình trong file, bỏ qua cấu hình đặt trên trang.
+- **Giới hạn miễn phí** (tra ngày 30/12/2026): KV 1 GB; mỗi ngày 100.000 lượt đọc, 1.000 ghi, 1.000 xóa, 1.000 liệt kê. Function 100.000 request mỗi ngày, 10 ms CPU mỗi request. Vượt thì lỗi tới hôm sau, không mất tiền. Chỉ `/images` gọi Function (`frontend/public/_routes.json`), các trang khác không tốn lượt.
+- **1.000 lượt ghi là của cả web trong một ngày**, mỗi hình tải lên tốn một lượt. 5 file zip đầy 200 hình là hết. Hình được ghi ngay lúc chèn, chưa cần bấm Lưu, nên chèn rồi bỏ cũng tốn lượt.
+- 1 GB là khoảng 5.000 hình 200 KB. Xem đã dùng bao nhiêu và dọn hình thừa ở trang **Hình ảnh** (Admin).
+
 ## 4. Quay lại Render đặt CORS
 
 Đặt `Cors__AllowedOrigins` là địa chỉ của Pages (bản đang chạy: `https://llmoon.pages.dev`), rồi deploy lại API.
@@ -134,6 +150,7 @@ Các bước, làm lại sau mỗi lần đổi hạ tầng:
    - *Trả ngay 502/503 không có header CORS:* trình duyệt chỉ báo lỗi mạng, người dùng thấy "Không kết nối được máy chủ" và phải bấm "Thử lại". Khi đó cần chỉnh cách thử lại ở frontend.
 
    Ghi kết quả vào bảng ở đầu mục này.
+8. **Hình ảnh** (từ 10H2, **chưa thử trên web thật**): đăng nhập bằng Author, chèn một hình vào quiz của khóa thử, lưu, mở quiz ở máy khác: phải thấy hình. Mở thẳng địa chỉ `/images/...` của hình: `Content-Type` là hình, `Cache-Control` có `immutable`. Vào trang Hình ảnh bằng Admin: thấy tổng số và dung lượng.
 
 ## 6. Số proxy trước API
 
@@ -189,6 +206,18 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - Rollback có thể tắt tự deploy (kiểm tra lại trong Settings), nên sửa xong nhớ bật lại.
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
+
+### Quay lại bản trước giai đoạn 10H2 (hình ảnh)
+
+Không có migration. Lùi một bên hay cả hai bên đều được, **không mất gì**: hình vẫn nằm trong KV, mã hình vẫn nằm trong chữ. Lên lại bản mới thì hiện lại. Đừng xóa namespace KV. Đo ngày 30/12/2026 với bản của `main` (commit `dad8300`):
+
+| Trường hợp | Kết quả |
+| --- | --- |
+| Giao diện cũ, quiz có hình | Hiện nguyên mã `![mô tả](/images/...)`, vẫn trả lời được. Câu hỏi về hình thì người học không làm được |
+| Giao diện cũ, bài giảng có hình | Hình không tải được, chỉ còn mô tả (lùi giao diện là lùi luôn Function) |
+| API cũ, giao diện mới | Tải và xem hình bình thường. Trang Hình ảnh báo "Máy chủ đang cập nhật", không xóa được gì |
+
+Tab mở từ trước khi lên bản mới cũng là giao diện cũ cho tới khi tải lại trang.
 
 ### Quay lại bản trước giai đoạn 10H1 (Toán)
 
@@ -376,6 +405,8 @@ Sao lưu xong thì xóa biến:
 Remove-Item Env:NEON_URL -ErrorAction SilentlyContinue
 ```
 
+**Hình ảnh không nằm trong bản sao lưu này.** Database chỉ có đường dẫn, hình nằm ở Cloudflare KV và KV không có lịch sử để lấy lại. Vì vậy giữ file gốc: hình đã vẽ và file `.zip` của từng chương. Mất kho thì chèn hoặc nhập lại đúng file gốc: PNG nhỏ thì ra lại đúng đường dẫn cũ; hình phải nén lại thì trình duyệt khác có thể ra đường dẫn khác, khi đó phải sửa chữ. Khôi phục DB về bản cũ thì hình cũ vẫn hiện, trừ hình đã bị dọn sau lúc sao lưu.
+
 **Khôi phục từ file**, đúng thứ tự này. Mọi thay đổi sau lúc sao lưu sẽ mất. Chỉ muốn thử file sao lưu thì làm bước 2 và 3.
 
 1. Dừng ghi thêm: Render → Suspend service.
@@ -415,4 +446,7 @@ Remove-Item Env:NEON_URL -ErrorAction SilentlyContinue
 | Đường dẫn API báo không tồn tại | `VITE_API_BASE_URL` có `/api` ở cuối |
 | Render báo không thấy cổng | Thiếu `PORT=8080` |
 | API dừng ngay khi khởi động | Đọc dòng `InvalidOperationException` đầu tiên trong log: có tên biến bị sai |
+| Tải hình báo "Kho hình chưa được cài đặt" | Chưa gắn KV tên `IMAGES` cho Production, hoặc gắn rồi mà chưa deploy lại. Bản preview thì luôn vậy |
+| Tải hình báo "Kho hình chưa biết địa chỉ máy chủ" | Thiếu `VITE_API_BASE_URL` ở Production |
+| Mọi hình mất, `/images/...` ra trang web | Function không chạy: `_routes.json` bị đổi, hoặc hết 100.000 request trong ngày |
 | Không có bộ từ HSK, không có Admin | Log có `Database has pending migrations`: chưa đặt `Database__AutoMigrate=true` |

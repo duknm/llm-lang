@@ -23,7 +23,7 @@ Sau mở rộng lên 15–20 ngôn ngữ. Ngôn ngữ là dữ liệu trong bả
 | Frontend | React, Vite, TypeScript, Tailwind CSS, TanStack Query |
 | Flashcard | FSRS-6 qua thư viện `ts-fsrs` |
 | AI | Gemini API, chỉ gọi từ backend (dự kiến) |
-| Deploy | Cloudflare Pages (frontend), Render (API), Neon (PostgreSQL) |
+| Deploy | Cloudflare Pages (frontend), Cloudflare KV (hình), Render (API), Neon (PostgreSQL) |
 
 ## Chạy local
 
@@ -56,6 +56,19 @@ npm run dev
 ```
 
 Trong `frontend/.env`, giữ `VITE_PROXY_TARGET=http://localhost:5000` để Vite chuyển các yêu cầu `/api` sang backend. Mở [http://localhost:5173](http://localhost:5173).
+
+**Cửa sổ 3 (chỉ khi thử hình ảnh): kho hình**
+
+Vite không chạy Function `frontend/functions/`, nên thiếu cửa sổ này thì web vẫn chạy nhưng không tải và không hiện hình. Kho nằm trên máy, trong `frontend/.wrangler/`, không cần tài khoản Cloudflare. Lần đầu `npx` tải `wrangler` về bộ nhớ đệm của npm.
+
+```powershell
+cd frontend
+$env:WRANGLER_SEND_METRICS = 'false'
+$env:CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
+npx wrangler@4.177.0 pages dev public --port 8788 --ip 127.0.0.1 --kv IMAGES --binding VITE_API_BASE_URL=http://127.0.0.1:5000 --compatibility-date=2026-12-23
+```
+
+Giữ dòng `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV`: theo tài liệu, `wrangler` tự đọc `frontend/.env`, nơi `VITE_API_BASE_URL` để trống. Mở web bằng `localhost`, không bằng địa chỉ mạng nội bộ: trên `http` trình duyệt không cho chèn hình.
 
 ## Kiểm thử
 

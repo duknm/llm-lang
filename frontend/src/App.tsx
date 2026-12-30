@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm trang Hình ảnh của Admin
 // 2026-12-30: thêm các trang bài về nhà của người học và người dạy
 // 2026-12-29: thêm tab Bài tập và trang kết quả của một bài
 // 2026-12-29: /manage luôn đưa tới danh sách khóa
@@ -58,6 +59,7 @@ import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
 import { QuizEditorPage } from '@/pages/manage/QuizEditorPage';
 import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
+import { AdminImagesPage } from '@/pages/AdminImagesPage';
 import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { AssignmentPage } from '@/pages/AssignmentPage';
@@ -221,6 +223,14 @@ const routes = createRoutesFromElements(
         element={
           <ProtectedRoute roles={['Admin']}>
             <AdminUsersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/images"
+        element={
+          <ProtectedRoute roles={['Admin']}>
+            <AdminImagesPage />
           </ProtectedRoute>
         }
       />
