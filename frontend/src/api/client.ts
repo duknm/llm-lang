@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm uploadPicture, getPictures, deletePictures: gọi /images của chính web, không phải API
 // 2026-12-29: thêm API bài tập về nhà, ApiError.code; submitQuiz nhận clientId
 // 2026-12-29: thêm resetUserPassword, deleteUser, changePassword; 401 trong lúc đang đổi mật khẩu thì chờ token mới rồi gửi lại
 // 2026-12-29: thêm getCourseQuizzes, getCourseQuiz
@@ -51,11 +52,13 @@ import type {
   ManageQuiz,
   MyAssignment,
   MyAssignmentResult,
+  PictureDeletion,
   Quiz,
   QuizAttemptResult,
   ReviewCard,
   ReviewCourse,
   StartWordListResult,
+  StoredPicture,
   SubmitQuizAnswer,
   SubmitReviewInput,
   UpsertAssignmentInput,
@@ -284,6 +287,9 @@ async function fetchText(url: string, init: RequestInit, isWrite: boolean): Prom
   }
 }
 
+/** Not part of the API: the store of pictures belongs to the web page itself (functions/images). */
+const PICTURES_PATH = '/images';
+
 /**
  * Fetch wrapper:
  * - adds `Authorization: Bearer <accessToken>` when logged in;
@@ -302,9 +308,10 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  // Logging in changes nothing on the server, so its message must not talk about saving.
-  const isWrite = (init?.method ?? 'GET') !== 'GET' && path !== '/api/auth/login';
-  const { res, text } = await fetchText(`${API_BASE}${path}`, { ...init, headers }, isWrite);
+  const isPictures = path === PICTURES_PATH;
+  // Logging in changes nothing on the server, and an upload can simply be done again: no message about saving.
+  const isWrite = (init?.method ?? 'GET') !== 'GET' && path !== '/api/auth/login' && !isPictures;
+  const { res, text } = await fetchText(`${isPictures ? '' : API_BASE}${path}`, { ...init, headers }, isWrite);
 
   if (res.status === 204) {
     return undefined as T;
@@ -325,6 +332,9 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
   const problem =
     data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+
+  // Without the Function the web answers with its start page, also with status 200.
+  if (isPictures && !problem) throw new ApiError(res.status, 'Kho hình chưa chạy trên bản web này. Vui lòng thử lại sau.');
 
   if (!res.ok) {
     if (
@@ -821,5 +831,24 @@ export const apiClient = {
   /** Deletes everything the person did; their courses go to the calling Admin. 404 also from an API older than this route. */
   deleteUser(userId: string): Promise<void> {
     return requestJson<void>(`/api/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+  },
+
+  /** Teachers only. Doing it again gives the same path and does no harm. */
+  uploadPicture(picture: Blob): Promise<{ path: string }> {
+    return requestJson<{ path: string }>(PICTURES_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': picture.type },
+      body: picture,
+    });
+  },
+
+  /** Every picture in the store, for an Admin. */
+  getPictures(): Promise<{ pictures: StoredPicture[] }> {
+    return requestJson<{ pictures: StoredPicture[] }>(PICTURES_PATH);
+  },
+
+  /** At most 100 at once. The store checks each one again and keeps those that are used or recent. */
+  deletePictures(paths: string[]): Promise<PictureDeletion> {
+    return requestJson<PictureDeletion>(PICTURES_PATH, { method: 'DELETE', body: JSON.stringify({ paths }) });
   },
 };

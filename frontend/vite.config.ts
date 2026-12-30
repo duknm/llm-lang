@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chuyển /images sang Function chạy bằng wrangler ở máy
 // 2026-12-18: gỡ chunk monaco-vendor và giới hạn cảnh báo chunk 900 kB
 
 import path from 'path';
@@ -37,6 +38,8 @@ export default defineConfig(({ mode }) => ({
         target: loadEnv(mode, process.cwd()).VITE_PROXY_TARGET || 'http://localhost:5000',
         changeOrigin: true,
       },
+      // The Function in functions/, run with wrangler: see README.
+      '/images': 'http://127.0.0.1:8788',
     },
   },
 }));

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nút chèn hình; tên bài đọc có hình hiện là [hình: mô tả]
 // 2026-12-30: nhắc khi câu số có nhiều dòng đáp án
 // 2026-12-30: loại "Trả lời bằng số"; hàng nút chèn công thức; ẩn ô chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-29: lời báo chưa có đáp án đúng nối vào nút chọn đầu tiên
@@ -7,9 +8,11 @@
 import { useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
-import { FormulaBar } from '@/components/manage/FormulaBar';
+import { InsertBar } from '@/components/manage/InsertBar';
 import { StatusText } from '@/components/StatusText';
 import { Button, Input, Select, Textarea } from '@/components/ui/primitives';
+import { namePictures } from '@/lib/pictures';
+import type { PictureUploads } from '@/lib/pictureUpload';
 import { MAX_OPTIONS, MIN_OPTIONS, answerLines } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizProblem } from '@/lib/quizForm';
 import { languageTextProps } from '@/lib/utils';
@@ -33,6 +36,7 @@ export function QuizQuestionEditor({
   canDelete,
   language,
   hasNoLanguage,
+  pictures,
   hasFormulaBar,
   onChange,
   onAssign,
@@ -53,6 +57,7 @@ export function QuizQuestionEditor({
   language: Language | undefined;
   /** Of the course: hides what only language courses need. `language` alone may just not be loaded yet. */
   hasNoLanguage: boolean;
+  pictures: PictureUploads;
   hasFormulaBar: boolean;
   onChange: (changes: Partial<QuestionDraft>) => void;
   onAssign: (passageKey: number | null) => void;
@@ -133,7 +138,7 @@ export function QuizQuestionEditor({
               {passages.map((passage, index) => (
                 <option key={passage.key} value={passage.key}>
                   Bài đọc {index + 1}
-                  {passage.title && `: ${passage.title}`}
+                  {passage.title && `: ${namePictures(passage.title)}`}
                 </option>
               ))}
             </Select>
@@ -141,7 +146,7 @@ export function QuizQuestionEditor({
         )}
       </div>
 
-      {hasFormulaBar && <FormulaBar />}
+      <InsertBar pictures={pictures} hasFormulas={hasFormulaBar} />
       <label className="block space-y-1 text-xs font-semibold">
         <span>Câu hỏi</span>
         <FieldProblem field="prompt" problems={problems} markedText={draft.prompt}>

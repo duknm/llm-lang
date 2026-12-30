@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm StoredPicture, PictureDeletion (của functions/images, không phải của API)
 // 2026-12-30: thêm loại câu NumberAnswer; languageCode rỗng là khóa không gắn ngôn ngữ
 // 2026-12-30: MyAssignment và MyAssignmentResult có thêm serverNow
 // 2026-12-29: thêm type bài tập về nhà, mã lỗi QuizErrorCode; kết quả nộp quiz có submittedAt, isRepeat, answersOpenAt
@@ -856,4 +857,22 @@ export interface DueCards {
 export interface SubmitReviewInput extends ReviewCardState {
   rating: ReviewRating;
   reviewedAt: string;
+}
+
+/** From functions/images of the web itself, not from the API. */
+export interface StoredPicture {
+  /** "/images/<id>.png" */
+  path: string;
+  size: number;
+  /** Null when nobody knows. Such a picture is never deleted. */
+  uploadedAt: string | null;
+  isUsed: boolean;
+  /** Not used, and uploaded long enough ago. */
+  canDelete: boolean;
+}
+
+/** Also from functions/images. */
+export interface PictureDeletion {
+  deleted: string[];
+  kept: { path: string; reason: 'used' | 'recent' | 'missing' | 'failed' }[];
 }

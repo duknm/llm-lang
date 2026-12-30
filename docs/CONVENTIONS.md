@@ -38,6 +38,7 @@ Những chỗ cố ý **làm khác** dự án cũ được ghi rõ ở từng m�
 │   └── tests/
 │       └── Application.Tests/ # xUnit
 ├── frontend/
+│   ├── functions/             # Cloudflare Pages Function, chỉ có kho hình /images
 │   └── src/                   # test Vitest trong src/test/
 ├── scripts/                   # script Node sinh dữ liệu tham chiếu, kèm test (node --test)
 ├── deploy/
@@ -289,12 +290,14 @@ frontend/src/
 - **Trang nhiều khung** dùng `SplitView`, route khai `handle={SPLIT_PAGE}` (trang cao bằng màn hình từ `md`, không có footer), mọi thẻ ở giữa có `md:flex md:min-h-0 md:flex-1 md:flex-col`. Khung tự cuộn phải có `relative`. Dưới `md` mỗi lúc một khung và cuộn theo trang.
   - Danh sách chỉ nên hiện từ `lg` thì truyền `from="lg"`. Khung thứ ba (xem trước) truyền `aside`: hiện từ `xl`, hẹp hơn thì thay chỗ nội dung khi `isAsideOpen`.
   - Trang soạn toàn màn hình khai `handle={EDITOR_PAGE}`: như `SPLIT_PAGE`, cột trái luôn chỉ icon, không có thanh đáy. Đầu trang dính ghi chiều cao vào `--page-bar-height`.
-- **`Modal` là nơi duy nhất giữ bẫy focus.** Cần nút ở đầu cửa sổ thì truyền `actions`; cửa sổ chia khung tự cuộn, đầy màn hình dưới `lg`, thì `hasPanes` (thêm `fitsContent` nếu từ `lg` chỉ cần cao bằng nội dung); đóng lại mà focus phải về chỗ khác nút đã mở thì `getReturnFocus`.
+- **`Modal` là nơi duy nhất giữ bẫy focus.** Nhiều cửa sổ chồng nhau thì chỉ cửa sổ trên cùng nhận Esc và Tab. Bấm ra ngoài không đóng, trừ khi truyền `closesOutside` (chỉ dùng cho cửa sổ xem, không có gì để mất). Cần nút ở đầu cửa sổ thì truyền `actions`; cửa sổ chia khung tự cuộn, đầy màn hình dưới `lg`, thì `hasPanes` (thêm `fitsContent` nếu từ `lg` chỉ cần cao bằng nội dung); đóng lại mà focus phải về chỗ khác nút đã mở thì `getReturnFocus`.
 - **Nút Trước / Sau ở hai đầu** dùng `aria-disabled`, không dùng `disabled`: nút bị `disabled` làm mất focus.
 - **Lỗi của từng mục** lấy bằng `itemErrors` trong `client.ts` (kèm vị trí, để bấm tới đúng mục); chỉ cần câu chữ thì `itemErrorMessages`.
 - **Chừa chỗ cho thanh trên đầu** bằng `--header-height` (0 khi trang có cột trái) và `--notice-height`, không viết cứng `4rem`.
 - **Đổi query mà vẫn ở nguyên trang** thì truyền `preventScrollReset`, nếu không trang nhảy lên đầu. Link `#...` tới một chỗ trong trang thì dùng `<Link>` của router, không dùng `<a>`: để trình duyệt tự đổi hash thì router trả trang về chỗ cũ.
 - **Mọi trang có đủ 3 trạng thái:** đang tải, lỗi, không có dữ liệu.
+- **`frontend/functions/`** chạy trên Cloudflare, không nằm trong bundle của web. Mỗi file ở đó là một đường dẫn, nên không để file phụ hay test trong đó (test ở `src/test/`). Import bằng đường dẫn tương đối, không dùng `@/`. Code dùng chung với web nằm ở `src/lib/` và không được đụng tới DOM. Chỉ đường dẫn có trong `public/_routes.json` mới gọi Function; thêm đường dẫn thì sửa file đó.
+- **Ô nhận hình và công thức** đi qua `FieldProblem`/`data-takes-inserts` để `InsertBar` tìm thấy; màn soạn nào cho chèn hình thì khóa nút Lưu theo `isBlocking` của `usePictureUploads`.
 - **Biến môi trường:** chỉ `VITE_API_BASE_URL`. Không đưa bí mật nào vào frontend.
 
 ## 5. Git và PR

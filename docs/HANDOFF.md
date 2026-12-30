@@ -13,21 +13,21 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10H1 (khóa không gắn ngôn ngữ, công thức trong quiz, câu trả lời bằng số), nhánh `feat/math`. Bản đầu đã commit (`4f4373f`); đợt sửa sau review đã xong code, **chưa commit**. Không có migration, không thêm package.
-- **`main`:** tới hết giai đoạn 10E (PR #23, merge 30/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
+- **Đang ở:** giai đoạn 10H2 (hình trong bài giảng và quiz, nhập chương kèm hình, trang dọn hình), nhánh `feat/images`. Code xong, **chưa commit**. Không có migration, không thêm package. **Phải tạo kho hình trên Cloudflare trước khi merge** ([DEPLOY.md](DEPLOY.md) mục 3).
+- **`main`:** tới hết giai đoạn 10H1 (PR #24, merge 30/12/2026). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
-- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số. Chi tiết: [FEATURES.md](FEATURES.md).
+- **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số; hình trong bài giảng và quiz. Chi tiết: [FEATURES.md](FEATURES.md).
 
 **Kết quả kiểm tra mới nhất** (Windows):
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10H1 |
-| `dotnet test backend/App.sln` | 749 passed, 0 failed (chạy thành ba phần bằng `dotnet vstest`) | 10H1 |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10H2 |
+| `dotnet test backend/App.sln` | 759 passed, 0 failed | 10H2 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10H1 |
-| `npx vitest run --maxWorkers=10` (frontend) | 38 file, 1627 passed, 0 failed | 10H1 |
-| `npm run build` (frontend) | Thành công | 10H1 |
+| `npm run lint` (frontend) | Không lỗi | 10H2 |
+| `npx vitest run --maxWorkers=10` (frontend) | 43 file, 1761 passed, 0 failed | 10H2 |
+| `npm run build` (frontend) | Thành công | 10H2 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -51,6 +51,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 **Deploy, việc cần nhớ** (chi tiết: [DEPLOY.md](DEPLOY.md)):
 - PR có migration thì **sao lưu Neon trước khi merge** (mục 8, 10).
+- Trên Pages phải gắn kho KV tên `IMAGES`, chỉ cho Production (mục 3). Hình không nằm trong bản sao lưu Neon (mục 10).
 - Trên Render phải có `Proxy__ForwardLimit=3` (mục 6).
 - Lùi về bản cũ: đọc mục 9 trước. Lùi API về trước 10H1 thì quiz có câu số lỗi 500. Lùi API về trước 8C mà không chuẩn bị là **lộ khóa Riêng tư**. Không chạy Down của migration trên web thật.
 
@@ -74,6 +75,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 | `backend/tests/Application.Tests/` | Test backend (EF InMemory) |
 | `frontend/src/api/client.ts`, `frontend/src/types/api.ts` | **Hợp đồng API**: đổi API thì sửa cả hai |
 | `frontend/src/pages/`, `components/`, `lib/`, `test/` | Trang, component, logic thuần, test |
+| `frontend/functions/` | Kho hình `/images`, chạy trên Cloudflare Pages |
 | `scripts/` | Sinh dữ liệu HSK; nghĩa tiếng Việt ở `hsk3-2026-1.vi.tsv` |
 
 ## 4. Đã thay đổi
@@ -107,7 +109,8 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 | 10L4 | Tab Bài tập: kết quả theo từng bài, câu lớp hay sai, tỉ lệ đúng theo chương | #21 |
 | 10D1 | Admin đặt lại mật khẩu, xóa tài khoản; tự đổi mật khẩu; đổi mật khẩu là đăng xuất phiên cũ | #22 |
 | 10E | Bài về nhà có hạn nộp, hạn riêng, nộp trễ, giấu đáp án tới hạn; nộp lại không ra hai lần làm; quiz không giới hạn giờ có bản nháp | #23 |
-| 10H1 | Khóa không gắn ngôn ngữ, công thức `$...$` trong quiz và hàng nút chèn, câu trả lời bằng số chấm theo giá trị | chưa merge |
+| 10H1 | Khóa không gắn ngôn ngữ, công thức `$...$` trong quiz và hàng nút chèn, câu trả lời bằng số chấm theo giá trị | #24 |
+| 10H2 | Hình trong bài giảng và quiz (chèn, dán, kéo thả), nhập chương từ file zip kèm hình, trang Hình ảnh của Admin | chưa merge |
 
 ## 5. Đã hỏng và lý do
 
@@ -129,24 +132,24 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
 - **Đếm "còn bao lâu" bằng `dueAt` trừ giờ của máy, và dùng `now` cũ hơn lúc tải** → chữ "Còn 1 giờ 21 phút" lệch một phút, máy sai giờ thì lệch cả hạn → đổi mốc của API sang giờ máy bằng `serverNow` (`deviceTime`), và không cho `now` nhỏ hơn lúc tải. Chỉ dựa vào `closesInSeconds` là chưa đủ: bài cho nộp trễ thì nó là `null`.
 - **Cho công thức trong dòng một khung cuộn vừa khít** → mọi căn bậc hai hiện một thanh cuộn thừa, vì KaTeX vẽ căn dài hơn khung khoảng 2px; chụp ảnh bằng trình duyệt không giao diện với `--hide-scrollbars` thì không thấy → `.formula` chừa thêm 4px, và khi đo phải để thanh cuộn hiện.
+- **Lấy mô tả hình làm tiêu đề cửa sổ phóng to** → mô tả dài đẩy nút đóng xuống dòng hai ở màn 360px, jsdom không bắt được → tiêu đề cố định "Hình phóng to".
 - **Menu ⋯ nằm bên trái trên điện thoại** → danh sách của `PopupMenu` mở sang trái nên thò ra ngoài màn hình; jsdom không bắt được → nút ⋯ phải nằm sát bên phải.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem đợt sửa của 10H1, commit rồi merge (không có migration). Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem 10H2, tạo kho KV và gắn `IMAGES` cho Production (`DEPLOY.md` mục 3), **rồi mới** commit và merge; sau đó thử theo `DEPLOY.md` mục 5, bước 8. Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
-Thứ tự làm, chốt ngày 29/12/2026. Việc 5 trở đi làm sau kỳ thi vào 10:
+Thứ tự làm, chốt ngày 29/12/2026. Từ 10D trở đi làm sau kỳ thi vào 10:
 
 | # | Việc | Ghi chú |
 | --- | --- | --- |
-| 1 | **10H2** Hình vẽ và ảnh | Tải ảnh lên, ảnh để ở kho riêng, database chỉ lưu đường dẫn |
-| 2 | **10H3** Công thức từ Word | Đọc công thức của Word khi nhập đề, đổi thành `$...$` |
-| 3 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz và bài về nhà. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
-| 4 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
-| 5 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
-| 6 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
-| 7 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
-| 8 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
+| 1 | **10H3** Công thức từ Word | Đọc công thức của Word khi nhập đề, đổi thành `$...$` |
+| 2 | **10B** Chi tiết bài làm và trang tiến độ của người học | Nhận xét của người dạy, người học nộp ảnh bài làm, chụp lại câu hỏi và đáp án lúc làm bài; từ đã thuộc, chuỗi ngày học, kết quả quiz và bài về nhà. Chỗ đã chừa ở 10L: "Tuần này" ở trang chủ, "Bài làm gần đây", nhận xét và thời gian từng câu |
+| 3 | **10C** Sổ câu sai | Kèm tự ghép đề, in đề, bài kiểm tra đầu vào. Lúc đó thêm mục "Sổ câu sai" vào menu trái |
+| 4 | **10D** Admin quản lý tài khoản | Phần còn lại sau 10D1: khóa tài khoản, tạo tài khoản, đổi tên, đổi email, nhật ký thao tác |
+| 5 | **10G** Gemini | Chỉ gọi từ backend (D11). Việc đầu tiên: nút "Giải thích thêm" ở câu sai |
+| 6 | **10F** Công cụ chữ Hán | Đổi nhanh giản thể / phồn thể trên thẻ, chọn từ từ kho, tự điền pinyin và chữ phồn thể, tập viết |
+| 7 | **Giai đoạn 11** Thêm ngôn ngữ | Tiếng Nhật, tiếng Hàn trước |
 
 - **Soạn khóa học (giai đoạn 9)** làm xen kẽ: đủ 6 khóa, Trung (mới bắt đầu, HSK, TOCFL) và Anh (mới bắt đầu, TOEIC, IELTS). Claude soạn, Gemini soát, người dùng duyệt.
 - **Phần nghe có file âm thanh:** tạm gác, chưa xếp lịch.
@@ -183,6 +186,7 @@ Muốn đổi điểm nào thì sửa bảng này cùng tài liệu liên quan. 
 | D24 | **Khóa Riêng tư chỉ vào được bằng mã mời**, không thu phí, không hết hạn, không giới hạn số người, không duyệt từng người. `Status` và `Visibility` độc lập. Người ngoài nhận 404 như khóa không tồn tại. Mỗi khóa một mã, chỉ chủ khóa và Admin xem được; muốn chặn ai thì xóa khỏi lớp **và** đổi mã. Xóa khỏi lớp chỉ xóa `Enrollment`, giữ tiến độ và thẻ ôn |
 | D25 | **Khóa học có thể không gắn ngôn ngữ** (Toán, môn khác). Không tạo `Language` giả cho môn học. Người soạn phải chọn rõ; khóa đã có từ vựng thì không bỏ ngôn ngữ được |
 | D26 | **Đáp án số so theo giá trị, chấm ở backend**, bằng phân số chính xác, không có sai số. Frontend đọc số chỉ để nhắc và báo lỗi khi soạn |
+| D27 | **Hình nằm ở Cloudflare KV**, trả ra bằng Pages Function trên chính địa chỉ của web. Database chỉ giữ đường dẫn, nằm ngay trong chữ. **Quyền do API quyết định**, Function chỉ hỏi lại. Chỉ Author và Admin tải lên; ai có đường dẫn đều xem được. Hình không xóa theo bài, chỉ Admin dọn hình thừa quá 60 ngày |
 
 **Chưa chốt:** hiện không có câu hỏi nào đang chờ. Thứ tự ở [mục 6](#6-bước-tiếp-theo) còn có thể đổi; phần nghe có file âm thanh chưa có lịch.
 
@@ -211,6 +215,7 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - **`npm audit` còn 4 mức low**, cùng gốc `katex` 0.16 (GHSA-238p-pmpm-9mq7): `katex`, `rehype-katex`, `remark-math`, `micromark-extension-math`. Chỉ khai thác được khi trang đã bị prototype pollution từ lỗi khác. Cách xử lý: mục 5.
 
 **Chưa thử trên web thật**
+- Kho hình: gắn KV, giới hạn 10 ms CPU, lúc hết lượt trong ngày: `DEPLOY.md` mục 5, bước 8.
 - Người ở mạng khác (vd 4G) có đăng nhập được khi một máy đang bị chặn không: `DEPLOY.md` mục 6, bước 3.
 - API ngủ: Render giữ request hay trả 502/503: `DEPLOY.md` mục 5, bước 7.
 - Điện thoại thật, Safari và Firefox. Trình đọc màn hình. Giọng đọc tiếng Trung.
@@ -227,6 +232,7 @@ Chỉ gồm nợ chung. Nợ riêng của từng tính năng nằm ở cuối m�
 - **Ca sinh quiz "for every seed"** mất khoảng 6 giây, giới hạn 15 giây. Máy bận thì có thể đỏ vì quá giờ: chạy lại một mình.
 - **`examImport.test.tsx` chạy khoảng 45 giây**, có thể đỏ vì quá giờ khi máy bận (chưa kịp đọc xong file). Chạy lại một mình thì xanh.
 - **Đừng chạy nhiều `vitest` cùng lúc** (vd ba `--shard` song song): mỗi tiến trình mở đủ luồng, trang hiện chậm hơn mốc chờ 1 giây nên vài ca đỏ ngẫu nhiên. Một lệnh `npm test` mất khoảng 1 phút.
+- **`quiz.test.tsx` thỉnh thoảng đỏ một ca** ("completes the lesson when the quiz is passed", "... leads to the quiz instead of calling /complete"; mỗi ca từng đỏ một lần): hai ca này xét kết quả ngay sau một lần chờ, không chờ tiếp. Chạy lại thì xanh.
 - **`quizEditorPage` "gives the focus back … after saving"** từng đỏ một lần khi chạy cùng lúc với build và test backend, vì trang chưa kịp hiện trong 1 giây. Chạy lại một mình thì xanh.
 
 **Máy dev**

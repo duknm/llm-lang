@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: Admin có thêm mục Hình ảnh
 // 2026-12-29: mỗi khóa một thẻ có mô tả; tìm khóa không cần gõ dấu; /manage chuyển sang danh sách khóa
 // 2026-12-29: trang khóa học có danh sách chương và bài của chương đang chọn; danh sách khóa mỗi khóa một dòng; link không chứa nút
 // 2026-12-29: lần làm của người học là cả trang, mở thì lên đầu, về thì đúng chỗ cũ
@@ -570,7 +571,7 @@ describe('Menu', () => {
   it.each([
     ['Learner', ['/', '/courses', '/review']],
     ['Author', ['/', '/courses', '/review', '/manage']],
-    ['Admin', ['/', '/courses', '/review', '/manage', '/admin/users']],
+    ['Admin', ['/', '/courses', '/review', '/manage', '/admin/users', '/admin/images']],
   ] as const)('shows a %s their pages in the side menu, and four in the bottom bar', async (role, expected) => {
     openApp('/profile', { user: person(role) });
     await screen.findAllByTitle('Đăng xuất');
@@ -595,7 +596,7 @@ describe('Menu', () => {
     expect(screen.getAllByTitle(/Chuyển sang giao diện/)).toHaveLength(2);
 
     await actor.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
-    expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/manage', '/admin/users', '/profile']);
+    expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/manage', '/admin/users', '/admin/images', '/profile']);
     await actor.click(region('Tất cả các mục').getByRole('link', { name: 'Quản lý' }));
     await waitFor(() => expect(window.location.pathname).toBe('/manage/courses'));
     expect(screen.queryByRole('navigation', { name: 'Tất cả các mục' })).not.toBeInTheDocument();

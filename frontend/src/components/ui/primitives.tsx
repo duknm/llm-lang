@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: Modal mở chồng nhau: chỉ cửa sổ trên cùng nhận phím, cửa sổ mở sau nằm trên; closesOutside
 // 2026-12-29: Modal nhiều khung có kiểu cao vừa nội dung (fitsContent), mép trên đứng yên
 // 2026-12-29: Modal có nút ở đầu cửa sổ (actions), kiểu nhiều khung tự cuộn (hasPanes) và nơi trả focus khi đóng (getReturnFocus)
 // 2026-12-29: lớp nền của Modal luôn phủ kín, dù trang cha có space-y
@@ -192,6 +193,9 @@ export function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
+/** The open dialogs, the last one on top. Only that one listens to the keys. */
+const openModals: string[] = [];
+
 export function Modal({
   open,
   onClose,
@@ -200,6 +204,7 @@ export function Modal({
   maxWidth = 'max-w-3xl',
   isBusy = false,
   isSheet = false,
+  closesOutside = isSheet,
   hasPanes = false,
   fitsContent = false,
   actions,
@@ -212,8 +217,10 @@ export function Modal({
   maxWidth?: string;
   /** While something is being saved: the dialog cannot be closed and nothing in it can be changed. */
   isBusy?: boolean;
-  /** Slides up from the bottom of the screen, for something to pick on a phone. A click outside closes it. */
+  /** Slides up from the bottom of the screen, for something to pick on a phone. */
   isSheet?: boolean;
+  /** A click next to it closes it. For something to look at, never for a form. */
+  closesOutside?: boolean;
   /** Always as high as it may be, and the whole screen below `lg`. The children fill it and scroll on their own. */
   hasPanes?: boolean;
   /** With `hasPanes`, from `lg` on: only as high as what is in it. Its top stays where it is without this. */
@@ -230,6 +237,15 @@ export function Modal({
   const titleId = React.useId();
   const panelRef = React.useRef<HTMLDivElement>(null);
 
+  // Before the effects below, and before anything is painted.
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    // Over the ones that are open already, wherever it is in the page.
+    if (openModals.length > 0) panelRef.current!.parentElement!.style.zIndex = String(50 + openModals.length);
+    openModals.push(titleId);
+    return () => void openModals.splice(openModals.indexOf(titleId), 1);
+  }, [open, titleId]);
+
   React.useEffect(() => {
     if (!open) return;
     const opener = document.activeElement;
@@ -245,7 +261,7 @@ export function Modal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const panel = panelRef.current;
-      if (!panel) return;
+      if (!panel || openModals[openModals.length - 1] !== titleId) return;
 
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -275,14 +291,14 @@ export function Modal({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, isBusy]);
+  }, [open, onClose, isBusy, titleId]);
 
   if (!open) return null;
 
   return (
     <div
       onClick={(event) => {
-        if (isSheet && event.target === event.currentTarget) onClose();
+        if (closesOutside && event.target === event.currentTarget) onClose();
       }}
       className={cn(
         // A `space-y-*` on the parent must not push it down.

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: chèn hình vào mọi ô nhận công thức; không lưu được khi hình chưa tải xong; báo hình trong nháp chưa có trên web
 // 2026-12-30: hàng nút chèn công thức; ẩn phần chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
 // 2026-12-30: màn hỏi khôi phục nháp của bài về nhà viết "Đề"
 // 2026-12-30: soạn được đề của bài về nhà
@@ -12,6 +13,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { apiClient, isAccessLost, itemErrors } from '@/api/client';
 import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
+import { PictureNotices } from '@/components/manage/PictureNotices';
 import { QuizItemPreview } from '@/components/manage/QuizItemPreview';
 import { QuizPassageEditor } from '@/components/manage/QuizPassageEditor';
 import { QuizQuestionEditor } from '@/components/manage/QuizQuestionEditor';
@@ -31,6 +33,8 @@ import { useHeightVariable } from '@/lib/heightVariable';
 import { NO_ANSWER } from '@/lib/importedExam';
 import type { ImportedExam } from '@/lib/importedExam';
 import { useLeaveGuard } from '@/lib/leaveGuard';
+import { checkPictures, usePictureUploads } from '@/lib/pictureUpload';
+import { removePicture } from '@/lib/pictures';
 import {
   findProblems,
   hasAnswer,
@@ -40,6 +44,8 @@ import {
   isSameBase,
   isSameQuiz,
   itemOrder,
+  mapMarkedTexts,
+  markedTextPlaces,
   newQuestion,
   orderedPassages,
   quizGroups,
@@ -178,11 +184,16 @@ function QuizForms({
     (find(target.field) ?? find('heading'))?.focus();
   }, [target]);
 
+  const text = useMemo(() => JSON.stringify([form.questions, form.passages]), [form.questions, form.passages]);
+  const pictures = usePictureUploads(text, (path) => setForm((prev) => mapMarkedTexts(prev, (t) => removePicture(t, path))));
+
   const isChanged = useMemo(() => !isSameQuiz(form, server), [form, server]);
   const draft = useAuthorDraft(draftKey, start, base, form, isChanged);
   const release = useLeaveGuard(isChanged || hasPendingImport, () => {
     if (!isChanged) return 'File Word, Excel đang mở chưa đưa vào quiz, rời trang là mất. Vẫn rời đi?';
-    const lostFile = hasPendingImport ? ' File Word, Excel chưa đưa vào bản nháp thì không giữ được.' : '';
+    const lostFile =
+      (hasPendingImport ? ' File Word, Excel chưa đưa vào bản nháp thì không giữ được.' : '') +
+      (pictures.isBlocking ? ' Hình chưa tải xong thì có thể phải chèn lại.' : '');
     return draft.flush()
       ? `Quiz chưa lưu. Bản nháp được giữ trên máy này, mở lại quiz để soạn tiếp.${lostFile} Rời đi?`
       : `Quiz chưa lưu và trình duyệt không giữ được bản nháp: rời trang là mất phần vừa sửa.${lostFile} Vẫn rời đi?`;
@@ -202,7 +213,10 @@ function QuizForms({
     saved.passages !== undefined || (form.passages.length === 0 && form.timeLimit === null);
   const save = useMutation({
     mutationKey: changeKey(owner.id),
-    mutationFn: ({ input }: SentQuiz) => owner.save(input),
+    mutationFn: async ({ input }: SentQuiz) => {
+      await checkPictures(markedTextPlaces(input), JSON.stringify(server));
+      return owner.save(input);
+    },
     onSuccess: (saved) => {
       if (isWholeSaved(saved)) return finish(owner.isHomework ? 'Đã lưu đề.' : 'Đã lưu quiz.');
       // An older API has left out the passages and the limit. Leaving now would lose them.
@@ -227,6 +241,7 @@ function QuizForms({
   }, [error]);
 
   const submit = () => {
+    if (pictures.isBlocking) return;
     setIsImportForgotten(hasPendingImport);
     if (hasPendingImport) return goTo('settings', 'import');
     const problems = findProblems(form);
@@ -354,6 +369,7 @@ function QuizForms({
           canDelete={form.questions.length > 1}
           language={language}
           hasNoLanguage={hasNoLanguage}
+          pictures={pictures}
           hasFormulaBar={hasFormulaBar}
           onChange={(changes) => update((prev) => prev.map((d) => (d.key === question.key ? { ...d, ...changes } : d)))}
           onAssign={(passageKey) => update((prev) => assignPassage(prev, question.key, passageKey))}
@@ -385,6 +401,7 @@ function QuizForms({
         canMoveDown={movePassage(form.questions, passage.key, 1) !== form.questions}
         canAddQuestion={form.questions.length < MAX_QUESTIONS}
         language={language}
+        pictures={pictures}
         hasFormulaBar={hasFormulaBar}
         onChange={(changes) => updatePassage(passage.key, changes)}
         onMove={(offset) => {
@@ -420,11 +437,12 @@ function QuizForms({
           >
             Hủy
           </Button>
-          <Button ref={saveRef} className="h-11 md:h-9" disabled={isPending || isOutdated} onClick={submit}>
+          <Button ref={saveRef} className="h-11 md:h-9" disabled={isPending || isOutdated || pictures.isBlocking} onClick={submit}>
             {save.isPending ? 'Đang lưu...' : owner.isHomework ? 'Lưu đề' : 'Lưu quiz'}
           </Button>
         </div>
         <div className="max-h-[30dvh] space-y-2 overflow-y-auto empty:hidden">
+          <PictureNotices pictures={pictures} text={text} />
           {isOutdated && (
             <StatusText tone="warning" role="status">
               Bản nháp này soạn từ bản cũ của quiz nên không lưu được. Hãy chép phần cần giữ ra ngoài, rồi bấm "Hủy" và mở

@@ -1,13 +1,17 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: hình ![mô tả](/images/...) là một phần riêng: dấu $ trong mô tả không thành công thức, không chèn công thức vào giữa hình
 // 2026-12-30: chèn mẫu không làm hỏng công thức nào, tự đóng công thức đang gõ hoặc báo lý do; công thức không vượt dòng; nhắc chữ số sát dấu $; hết chậm với nhiều dấu $ lẻ
 // 2026-12-30: tạo file, tìm và vẽ công thức trong chữ của quiz; chèn mẫu công thức vào ô đang gõ
 
 import katex from 'katex';
+import { findPictures } from '@/lib/pictures';
+import type { Picture } from '@/lib/pictures';
 
-/** A piece of a quiz text. `start` and `end` are where it stands in that text, with its `$` signs. */
+/** A piece of a quiz text. `start` and `end` are where it stands in that text, with its `$` signs or as `![...](...)`. */
 export interface TextPiece {
-  /** Null for a formula. */
+  /** Null for a formula and for a picture. */
   text: string | null;
+  picture?: Picture;
   /** What is between the `$` signs; empty for a text. */
   tex: string;
   /** On a line of its own. */
@@ -18,11 +22,15 @@ export interface TextPiece {
 
 const isDigit = (char: string | undefined) => char !== undefined && char >= '0' && char <= '9';
 const isInk = (char: string | undefined) => char !== undefined && /\S/.test(char);
+/** Stands for every character of a picture while formulas are looked for: none can begin, end or go on in one. */
+const HOLE = '\uFFFC';
+/** No formula goes on after it, except one between `$$`. */
+const END = /[\n\uFFFC]/;
 const isBlankText = (text: string) => !/\S/.test(text);
 
 /** Where the formula that begins with the `$` at `start` ends, or -1. */
 function findClosing(source: string, start: number): number {
-  for (let i = start + 1; i < source.length && source[i] !== '\n'; i++) {
+  for (let i = start + 1; i < source.length && source[i] !== '\n' && source[i] !== HOLE; i++) {
     // An escaped line break is still one.
     if (source[i] === '\\' && source[i + 1] !== '\n') i++;
     else if (source[i] === '$' && isInk(source[i - 1]) && !isDigit(source[i + 1])) return i;
@@ -36,17 +44,20 @@ function readBlock(source: string, start: number): string | null {
     if (isInk(source[i])) return null;
   }
   const tex = /^(?:\\[^]|[^$\\])+/.exec(source.slice(start + 2))?.[0];
-  if (!tex || isBlankText(tex) || /\n[^\S\n]*\n/.test(tex)) return null;
+  if (!tex || tex.includes(HOLE) || isBlankText(tex) || /\n[^\S\n]*\n/.test(tex)) return null;
   const end = start + 2 + tex.length;
   return /^\$\$[^\S\n]*(?:\n|$)/.test(source.slice(end)) ? tex : null;
 }
 
 /**
- * Finds `$...$` and `$$...$$`. Strict, because quizzes also have prices: no digit before the opening `$` or after the
- * closing one, no space inside next to them, all on one line. Everything else stays as it was written, except that `\$`
- * is always a dollar sign.
+ * Finds pictures, `$...$` and `$$...$$`. Pictures come first: a `$` in a description is only a sign. Formulas are strict,
+ * because quizzes also have prices: no digit before the opening `$` or after the closing one, no space inside next to
+ * them, all on one line. Everything else stays as it was written, except that `\$` is always a dollar sign.
  */
-export function splitFormulas(source: string): TextPiece[] {
+export function splitFormulas(original: string): TextPiece[] {
+  const pictures = findPictures(original);
+  let source = original;
+  for (const { start, end } of pictures) source = source.slice(0, start) + HOLE.repeat(end - start) + source.slice(end);
   const pieces: TextPiece[] = [];
   let text = '';
   let textStart = 0;
@@ -59,7 +70,12 @@ export function splitFormulas(source: string): TextPiece[] {
   let unpairedUntil = 0;
   let i = 0;
   while (i < source.length) {
-    if (source.startsWith('\\$', i)) {
+    if (pictures[0]?.start === i) {
+      const { path, alt, start, end } = pictures.shift()!;
+      addText(i);
+      pieces.push({ text: null, picture: { path, alt }, tex: '', isBlock: false, start, end });
+      textStart = i = end;
+    } else if (source.startsWith('\\$', i)) {
       text += '$';
       i += 2;
     } else if (source.startsWith('$$', i)) {
@@ -82,8 +98,8 @@ export function splitFormulas(source: string): TextPiece[] {
       const closing = canOpen ? findClosing(source, i) : -1;
       if (closing < 0) {
         if (canOpen) {
-          const lineEnd = source.indexOf('\n', i);
-          unpairedUntil = lineEnd < 0 ? source.length : lineEnd;
+          const length = source.slice(i).search(END);
+          unpairedUntil = length < 0 ? source.length : i + length;
         }
         text += source[i++];
         continue;
@@ -98,7 +114,7 @@ export function splitFormulas(source: string): TextPiece[] {
   return pieces;
 }
 
-const formulasOf = (source: string) => splitFormulas(source).filter(({ text }) => text === null);
+const formulasOf = (source: string) => splitFormulas(source).filter(({ text, picture }) => text === null && !picture);
 
 export const hasFormulas = (source: string) => source.includes('$') && formulasOf(source).length > 0;
 
@@ -134,7 +150,7 @@ const isTooCloseToDigit = (text: string) =>
 export function findFormulaProblem(source: string): string | null {
   if (!source.includes('$')) return null;
   const pieces = splitFormulas(source);
-  const broken = pieces.find((piece) => piece.text === null && !isDrawable(piece));
+  const broken = pieces.find((piece) => piece.text === null && !piece.picture && !isDrawable(piece));
   if (broken) {
     const tex = broken.tex.trim();
     return `Công thức "${tex.length > 40 ? `${tex.slice(0, 40)}…` : tex}" viết chưa đúng, người học sẽ thấy nguyên mã.`;
@@ -178,6 +194,7 @@ export const FORMULA_TEMPLATES: FormulaTemplate[] = [
 export type TemplateChange = { from: number; to: number; insert: string; cursor: number } | { refusal: string };
 
 const REFUSALS = {
+  picture: 'Không chèn được công thức vào giữa hình. Hãy đặt con trỏ trước hoặc sau hình.',
   cut: 'Phần bôi đen cắt ngang hoặc gồm cả công thức khác. Hãy bôi đen chữ thường, hoặc đúng một công thức.',
   lines: 'Công thức trong dòng không xuống dòng được. Hãy bôi đen chữ trong một dòng.',
   dollar: 'Dấu $ phía trước chưa có cặp. Nếu là giá tiền thì viết \\$ rồi chèn lại.',
@@ -206,7 +223,7 @@ function fillTemplate(tex: string, base: string) {
  */
 export function insertTemplate(value: string, start: number, end: number, { tex, needsBase }: FormulaTemplate): TemplateChange {
   const pieces = splitFormulas(value);
-  const formulas = pieces.filter(({ text }) => text === null);
+  const formulas = pieces.filter(({ text, picture }) => text === null && !picture);
   const trimSelection = () => {
     const selected = value.slice(start, end);
     if (isBlankText(selected)) return;
@@ -214,6 +231,10 @@ export function insertTemplate(value: string, start: number, end: number, { tex,
     end -= selected.length - selected.trimEnd().length;
   };
   trimSelection();
+
+  if (pieces.some((p) => p.picture && (start === end ? p.start < start && start < p.end : p.start < end && start < p.end))) {
+    return { refusal: REFUSALS.picture };
+  }
 
   /** The formula that is changed, if there already is one. */
   const own = formulas.find((f) => (start === end ? f.start < start && start < f.end : f.start < end && start < f.end));

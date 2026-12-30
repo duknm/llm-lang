@@ -22,6 +22,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 | Bài đọc | `QuizPassage` | có | Đoạn văn dùng chung cho nhiều câu **liền nhau** của một quiz. Không có thứ tự riêng: đứng ở câu đầu tiên của nó. Bài đọc không còn câu nào thì không trả ra, lần lưu sau xóa luôn. |
 | Giới hạn thời gian | `Quiz.TimeLimitMinutes` | có | Số phút làm bài, `null` là không giới hạn. Trình duyệt giữ đồng hồ, backend không kiểm tra. |
 | Hai dấu và công thức | `MarkedText`, `lib/formulas.ts` | có | `[u]...[/u]` gạch chân, `[b]...[/b]` in đậm, `$...$` công thức LaTeX trong dòng, `$$...$$` công thức đứng riêng, trong chữ của quiz. Lưu nguyên dấu trong DB; thiếu cặp hoặc công thức viết sai thì hiện nguyên chữ. |
+| Hình | `lib/pictureFile.ts`, `lib/pictures.ts`, `Picture` | có | Ảnh hoặc hình vẽ trong bài giảng và quiz, viết `![mô tả](/images/<32 ký tự hex>.png)` ngay trong chữ. File nằm ở kho **Cloudflare KV**, database chỉ có đường dẫn. Tên là 32 ký tự đầu của SHA-256 của nội dung, nên một hình chỉ có một đường dẫn và nội dung sau đường dẫn không bao giờ đổi. |
 | Lần làm quiz | `QuizAttempt`, `QuizAttemptAnswer` | có | Mỗi lần nộp một dòng, kèm từng câu trả lời và **bản chụp** đề bài lúc nộp. Xóa câu hỏi thì `QuestionId` thành `null`, lịch sử còn; xóa cả quiz thì mất hết lần làm. |
 | Bài về nhà | `Assignment` | có | Một đề giao cho người học của **một khóa**, có hạn nộp. Có `Quiz` riêng (bản chép hoặc soạn riêng), không thuộc bài học nào, không tính vào tiến độ. `AssignedAt` là `null` khi còn nháp. Khác "tab Bài tập": tab đó gồm cả quiz trong chương. |
 | Người được giao | `AssignmentLearner`, `AssignedLearners` | có | `AssignmentLearner` chỉ có dòng cho người được **chọn riêng** hoặc có **hạn riêng**; giao cả lớp thì không có dòng nào. Ai phải làm bài nào, hạn nào: luôn hỏi qua `AssignedLearners`. |
@@ -94,6 +95,15 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **Thống kê câu số gom theo giá trị** (`QuizGrading.GroupKey`): `0,3` và `3/10` là một nhóm. Câu trả lời nhiều nghĩa gom theo cả tập nghĩa, không nhập vào nhóm `1234` hay `1,234`.
 - **`$` trong quiz không phải lúc nào cũng là công thức**, vì có đề nói về tiền. Chỉ là công thức khi trước `$` mở và sau `$` đóng không phải chữ số, sát bên trong hai dấu không có khoảng trắng, và cả hai ở cùng một dòng. `$$...$$` phải đứng riêng dòng. Vì vậy `2$x$` không phải công thức; trang soạn nhắc đưa chữ số vào trong: `$2x$`. Bài giảng Markdown dùng `remark-math`, quy tắc **khác**.
 - **Mọi chỗ gọi KaTeX trong quiz đi qua `formulaHtml`.** `throwOnError: false` không đủ: công thức lồng hàng nghìn dấu ngoặc vẫn ném `RangeError`, làm trắng cả trang nếu không có `try/catch`.
+- **Quiz chỉ hiện hình của chính web** (`/images/<tên>`), không nhận địa chỉ của trang khác: người học mở quiz là gửi IP cho trang đó. Tên hình chỉ khai báo ở `lib/pictureFile.ts`, dùng chung cho Function và giao diện.
+- **Tìm hình trước, tìm công thức sau.** Mô tả hình có thể có `$`; tìm công thức trước thì mã hình bị cắt đôi.
+- **Function `/images` chỉ trả 401 khi chính API trả 401.** API ngủ, lỗi, trả HTML hay chưa có đường dẫn thì là 503: 401 làm người dạy bị đăng xuất. Ngoài một phản hồi 200 đọc được thì không cho ai qua.
+- **Không xóa hình khi xóa bài hay sửa chữ.** Cùng một hình có thể đang ở bài khác, bài về nhà, lần làm cũ, hay nháp chưa lưu trên máy người dạy. Chỉ dọn ở trang Hình ảnh của Admin: không còn dùng **và** tải lên quá 60 ngày.
+- **Thêm cột chữ hiện được hình thì thêm vào `ImageService.GetUsedAsync`.** Thiếu cột nào thì hình trong cột đó bị coi là thừa và bị xóa.
+- **Dùng lại một hình thì vẫn phải `POST`**, kể cả khi biết hình đã có trong kho: ngày tải được ghi lại, nhờ vậy hình không bị dọn trước khi bài được lưu.
+- **Không thử đọc KV trước khi ghi.** KV nhớ cả lần "không có" khoảng một phút. Trong tab vừa chèn thì hình hiện từ máy (`setLocalPicture`).
+- **Xét hình đã có trên web chưa thì chỉ tin 404.** `/images/...` không vào Function (bản cũ, hết lượt) thì Pages trả `index.html` với mã 200.
+- **Không tạo `wrangler.toml` hay `wrangler.jsonc`.** Có file đó thì Pages lấy cấu hình trong file thay cho cấu hình đặt trên trang của Cloudflare.
 - **`languageCode` là `""` khác với `null`.** `""` là "không gắn ngôn ngữ"; `null` hoặc thiếu là chưa chọn, API trả 400. API trả ra thì luôn là `null`.
 - **Khóa đã có từ vựng thì không bỏ ngôn ngữ được** (409): thẻ ôn lấy ngôn ngữ và giọng đọc từ khóa. `ReviewService.VisibleCards` vẫn ẩn thẻ của khóa không có ngôn ngữ, nhưng điều kiện đó chỉ áp dụng cho thẻ có `LessonWord`: thẻ của kho HSK phải còn.
 - **Mọi số liệu quiz của một lớp phải bắt đầu từ `CourseProgressService.ClassAttempts`** (đúng khóa, đã ghi danh, không phải chủ khóa). Truy vấn thẳng `QuizAttempts` sẽ lẫn lần làm thử của Author/Admin.

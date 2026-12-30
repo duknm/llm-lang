@@ -1,9 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: phần đọc zip chuyển sang zipFile
 // 2026-12-29: từ chối file có hai mục trùng tên; chặn DOCTYPE ở mọi phần XML
 // 2026-12-29: OfficeFileError có tên, để giao diện nhận ra mà không phải tải phần đọc file
 // 2026-12-28: tạo file
 
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
+import { isZip, openZip, ZipError } from '@/lib/zipFile';
 
 /** Why a file cannot be used, in words for the author. */
 export class OfficeFileError extends Error {
@@ -29,33 +31,20 @@ export function openOfficeFile(bytes: Uint8Array): OfficeFile {
       'File này là Word, Excel đời cũ (.doc, .xls) hoặc có đặt mật khẩu nên không đọc được. Hãy mở file, bỏ mật khẩu nếu có, rồi lưu lại dạng .docx hoặc .xlsx.'
     );
   }
-  if (!startsWith(bytes, [0x50, 0x4b])) throw new OfficeFileError('Đây không phải file Word (.docx) hay Excel (.xlsx).');
+  if (!isZip(bytes)) throw new OfficeFileError('Đây không phải file Word (.docx) hay Excel (.xlsx).');
 
-  const sizes = new Map<string, number>();
-  const unzip = (filter: (file: { name: string; originalSize: number }) => boolean) => {
+  const read = <T,>(action: () => T): T => {
     try {
-      return unzipSync(bytes, { filter });
-    } catch {
-      throw new OfficeFileError(DAMAGED);
+      return action();
+    } catch (error) {
+      const isTooLarge = error instanceof ZipError && error.reason === 'tooLarge';
+      throw new OfficeFileError(isTooLarge ? 'Nội dung file quá lớn. Hãy chia thành nhiều file nhỏ hơn.' : DAMAGED);
     }
   };
-  unzip((file) => {
-    // Office never writes a part twice, and only one of the sizes would count below.
-    if (sizes.has(file.name)) throw new Error();
-    sizes.set(file.name, file.originalSize);
-    return false;
-  });
-
+  const zip = read(() => openZip(bytes));
   return {
-    names: [...sizes.keys()],
-    unpack(names, maxBytes) {
-      // fflate never writes more than the size the file states, so a false size cannot get past this.
-      const total = names.reduce((sum, name) => sum + (sizes.get(name) ?? 0), 0);
-      if (total > maxBytes) {
-        throw new OfficeFileError('Nội dung file quá lớn. Hãy chia thành nhiều file nhỏ hơn.');
-      }
-      return unzip((file) => names.includes(file.name));
-    },
+    names: [...zip.sizes.keys()],
+    unpack: (names, maxBytes) => read(() => zip.unpack(names, maxBytes)),
   };
 }
 

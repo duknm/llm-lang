@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm mapMarkedTexts, markedTextPlaces cho hình trong quiz
 // 2026-12-30: answerLines dùng được ở trang soạn
 // 2026-12-30: loại câu NumberAnswer; thêm isAboutNumbers
 // 2026-12-29: thêm hasText để hỏi trước khi xóa câu đã có nội dung
@@ -189,6 +190,28 @@ export function toQuizInput(form: QuizForm, version: number | null, knowsPassage
     questions: toQuestionInputs(form.questions, knowsPassages ? passages.map((p) => p.key) : null),
   };
 }
+
+/** Changes every text that can hold a picture. */
+export const mapMarkedTexts = (form: QuizForm, change: (text: string) => string): QuizForm => ({
+  ...form,
+  passages: form.passages.map((p) => ({ ...p, title: change(p.title), content: change(p.content) })),
+  questions: form.questions.map((d) => ({
+    ...d,
+    prompt: change(d.prompt),
+    options: d.options.map(change),
+    explanation: change(d.explanation),
+  })),
+});
+
+/** The texts of what is sent that can hold a picture, by where they are. */
+export const markedTextPlaces = ({ questions, passages = [] }: UpsertQuizInput): Record<string, string[]> =>
+  Object.fromEntries([
+    ...questions.map((q, index) => [
+      `questions[${index}]`,
+      [q.prompt, ...(q.type === 'SingleChoice' ? q.options : []), q.explanation ?? ''],
+    ]),
+    ...passages.map((p, index) => [`passages[${index}]`, [p.title ?? '', p.content]]),
+  ]);
 
 /** What the API would store of it, without ids. */
 const storedText = (form: QuizForm) =>

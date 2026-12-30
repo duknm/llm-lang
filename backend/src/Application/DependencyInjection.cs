@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: đăng ký ImageService
 // 2026-12-29: đăng ký AssignmentService, AssignmentManageService
 // 2026-12-23: đăng ký CourseProgressService
 // 2026-12-23: đăng ký LessonWordManageService
@@ -12,6 +13,7 @@ using Llm.Application.Assignments;
 using Llm.Application.Auth;
 using Llm.Application.Courses;
 using Llm.Application.Dashboard;
+using Llm.Application.Images;
 using Llm.Application.Lessons;
 using Llm.Application.Quizzes;
 using Llm.Application.Reviews;
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<UserProfileService>();
         services.AddScoped<VocabularyService>();
         services.AddScoped<ReviewService>();
+        services.AddScoped<ImageService>();
 
         return services;
     }
