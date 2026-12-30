@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: mọi mốc giờ của API đổi sang giờ máy bằng serverNow (deviceTime), không so thẳng với đồng hồ của máy
 // 2026-12-29: tạo file, bài về nhà của người học: tải dữ liệu, chữ về hạn nộp, tải lại đúng lúc đến hạn, nguồn quiz
 
 import { useEffect, useRef, useState } from 'react';
@@ -54,20 +55,23 @@ export function formatDue(iso: string): string {
 }
 
 /** For a small space: the day of the week is enough when there is only one it can be. */
-function shortDue(iso: string): string {
-  const date = new Date(iso);
-  const isThisWeek = date.getTime() - Date.now() < 6 * DAY_MINUTES * 60_000;
+function shortDue({ dueAt, serverNow }: MyAssignment): string {
+  const date = new Date(dueAt);
+  const isThisWeek = date.getTime() - Date.parse(serverNow) < 6 * DAY_MINUTES * 60_000;
   return `${clockText(date)} ${isThisWeek ? weekdayText(date) : `${date.getDate()}/${date.getMonth() + 1}`}`;
 }
 
-/** The due time by the clock of this device, which may be wrong. `loadedAt`: when the API said how long it takes. */
-export const localDue = ({ dueAt, closesInSeconds }: MyAssignment, loadedAt: number) =>
-  closesInSeconds ? loadedAt + closesInSeconds * 1000 : Date.parse(dueAt);
+/**
+ * What the clock of this device, which may be hours off, will show at a moment that the API has named. Compare no time of
+ * the API with `Date.now()` without this. `loadedAt`: when the answer with this `serverNow` arrived.
+ */
+export const deviceTime = (iso: string, { serverNow }: Pick<MyAssignment, 'serverNow'>, loadedAt: number) =>
+  Date.parse(iso) + (loadedAt - Date.parse(serverNow));
 
 /** Of an assignment that is still to do. */
 export function dueNote(assignment: MyAssignment, loadedAt: number, now: number) {
   // `now` is up to 30 seconds old, and must not be older than what the API said.
-  const left = localDue(assignment, loadedAt) - Math.max(now, loadedAt);
+  const left = deviceTime(assignment.dueAt, assignment, loadedAt) - Math.max(now, loadedAt);
   if (assignment.status === 'Overdue') return { text: 'Quá hạn, vẫn nộp được', isUrgent: true };
   if (left <= 0) return { text: 'Đã đến hạn', isUrgent: true };
   return { text: `Còn ${durationText(left)}`, isUrgent: left <= DAY_MINUTES * 60_000 };
@@ -90,7 +94,7 @@ export function useNow(): number {
 
 /** The API works out what is allowed when it is asked. These are the moments at which that changes. */
 export const changesOf = (assignment: MyAssignment, loadedAt: number) => {
-  const due = localDue(assignment, loadedAt);
+  const due = deviceTime(assignment.dueAt, assignment, loadedAt);
   return [due, due + GRACE_MS];
 };
 
@@ -122,13 +126,14 @@ export function useClosing(assignment: MyAssignment, loadedAt: number): QuizClos
   const last = useRef<number | null>(null);
   const at = closesInSeconds === null ? null : loadedAt + closesInSeconds * 1000;
   if (at === null || last.current === null || Math.abs(at - last.current) > 5000) last.current = at;
-  return last.current === null ? null : { at: last.current, dueAt: Date.parse(dueAt), text: `Hạn nộp ${shortDue(dueAt)}` };
+  return last.current === null ? null : { at: last.current, dueAt: Date.parse(dueAt), text: `Hạn nộp ${shortDue(assignment)}` };
 }
 
 /** The due time comes before the time limit would be over: said before the clock starts. */
-export function cutNote({ closesInSeconds, timeLimitMinutes, dueAt }: MyAssignment): string | undefined {
+export function cutNote(assignment: MyAssignment): string | undefined {
+  const { closesInSeconds, timeLimitMinutes } = assignment;
   if (!closesInSeconds || timeLimitMinutes === null || closesInSeconds >= timeLimitMinutes * 60) return undefined;
-  return `Còn chưa tới ${timeLimitMinutes} phút là đến hạn nộp. Đồng hồ sẽ dừng lúc ${shortDue(dueAt)} và bài được tự nộp.`;
+  return `Còn chưa tới ${timeLimitMinutes} phút là đến hạn nộp. Đồng hồ sẽ dừng lúc ${shortDue(assignment)} và bài được tự nộp.`;
 }
 
 export const assignmentQuizSource = (

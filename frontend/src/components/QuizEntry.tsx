@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: bài về nhà đến hạn mà chưa trả lời câu nào thì báo đã đến hạn nộp
 // 2026-12-29: tạo file (tách từ QuizIntro) để trang bài về nhà dùng chung; bài dở không giới hạn giờ, hạn nộp cắt ngang
 
 import { useEffect, useState } from 'react';
@@ -122,7 +123,7 @@ export function QuizEntry({
     <>
       {ranOutBlank && (
         <StatusText tone="warning" role="alert">
-          Đã hết giờ, bạn chưa trả lời câu nào nên bài không được nộp.
+          {closing !== null && closing.at <= Date.now() ? 'Đã đến hạn nộp' : 'Đã hết giờ'}, bạn chưa trả lời câu nào nên bài không được nộp.
         </StatusText>
       )}
 

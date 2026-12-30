@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm serverNow
 // 2026-12-29: tạo file, bài tập về nhà phía người học
 
 using Llm.Application.Assignments;
@@ -43,6 +44,7 @@ public class AssignmentServiceTests
         Assert.Equal((3, 1, AssignmentStatus.OnTime), (b.MaxAttempts, b.AttemptCount, b.Status));
         Assert.Equal((2, 3, 66, true, home.Now), (b.Latest!.CorrectCount, b.Latest.TotalCount, b.Latest.ScorePercent, b.Latest.Passed, b.Latest.SubmittedAt));
         Assert.Equal(home.Due.AddDays(1).AddMinutes(2), b.AnswersOpenAt);
+        Assert.All(list, item => Assert.Equal(home.Now, item.ServerNow));
     }
 
     [Theory]
@@ -252,11 +254,13 @@ public class AssignmentServiceTests
         home.Clock.Now = opens;
         Assert.Empty((await home.SubmitAsync(id, Learner, "ABA", code)).Results);
         var hidden = await home.ResultAsync(id, Learner);
+        Assert.Equal(opens, hidden.ServerNow);
         Assert.Equal((opens, 66, 0, 0), (hidden.AnswersOpenAt, hidden.Attempt.ScorePercent, hidden.Answers.Count, hidden.Passages.Count));
 
         home.Clock.Now = opens.AddSeconds(1);
         var open = await home.ResultAsync(id, Learner);
         Assert.Null(open.AnswersOpenAt);
+        Assert.Equal(opens.AddSeconds(1), open.ServerNow);
         Assert.Equal([true, false, true], open.Answers.Select(a => a.IsCorrect));
         Assert.Equal(("SecretExplanation1", "Passage"), (open.Answers[0].Explanation, open.Passages.Single().Content));
         Assert.Equal(3, (await home.SubmitAsync(id, Learner, "AAA", code)).Results.Count);

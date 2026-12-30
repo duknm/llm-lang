@@ -1,11 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: ca lỗi của lượt sửa: danh sách bài chưa tải xong, người đã rời lớp, tải bản mới lỗi, focus, nháp đề
 // 2026-12-29: tạo file, bài về nhà phía người dạy: tab Bài tập, form giao và sửa, theo dõi, gia hạn, thu hồi, soạn đề, xem bài làm
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { AUTH_UNAUTHORIZED_EVENT, setStoredToken } from '@/api/client';
+import { quizFormDraftKey } from '@/lib/authorDraft';
 import { findDueProblem, toDueAt, toDueInput } from '@/lib/dueTime';
+import { toQuizBase, toQuizForm } from '@/lib/quizForm';
 import { fakeApi } from '@/test/fakeApi';
 import type { FakeRoute } from '@/test/fakeApi';
 import type {
@@ -119,6 +122,11 @@ const pressTwice = (element: HTMLElement) =>
   act(() => {
     element.click();
     element.click();
+  });
+const goTo = (path: string) =>
+  act(() => {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   });
 const chooseQuiz = async () => {
   await screen.findByRole('option', { name: 'Đọc hiểu' });
@@ -352,7 +360,177 @@ describe('Giving homework', () => {
   });
 });
 
+describe('When the answer got lost and it is not known which assignments were there before', () => {
+  const lost = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const old = item('a-old', { title: 'Đọc hiểu', dueAt: evening(31).toISOString() });
+  const WARNING = /Không chắc bài đã được lưu. Hãy xem danh sách bài tập trước khi giao lại\./;
+
+  it.each<[string, (settle: Promise<void>) => unknown]>([
+    ['was still loading', (settle) => settle.then(() => [old])],
+    ['could not be loaded', () => refuse(400)()],
+  ])('does not take an old one for the new one: the list %s', async (_, first) => {
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => (settle = resolve));
+    let count = 0;
+    const page = open(`${EXERCISES}/new?lesson=l-1`, { [LIST]: () => (count++ === 0 ? first(settled) : [old]), [CREATE]: lost });
+    await waitFor(async () => expect(await field('Tên bài')).toHaveValue('Đọc hiểu'));
+    await pass(500);
+    click('Giao bài');
+    await waitFor(() => expect(page.sent(CREATE)).toHaveLength(1));
+    await act(async () => settle());
+    const warning = await screen.findByText(WARNING);
+    expect(within(warning).getByRole('link', { name: 'Xem danh sách bài tập' })).toHaveAttribute('href', EXERCISES);
+    await waitFor(() => expect(button('Giao bài')).toBeEnabled());
+    expect(screen.queryByRole('link', { name: 'Mở bài vừa lưu' })).not.toBeInTheDocument();
+  });
+
+  it('does not trust a list from earlier that is just being loaded again', async () => {
+    let list: () => unknown = () => [];
+    const page = open(EXERCISES, { [LIST]: () => list(), [CREATE]: lost });
+    await waitFor(() => expect(page.sent(LIST)).toHaveLength(1));
+    await pass(15_000);
+    let finish!: (value: AssignmentSummary[]) => void;
+    list = () => new Promise((resolve) => (finish = resolve));
+    goTo(`${EXERCISES}/new?lesson=l-1`);
+    await waitFor(async () => expect(await field('Tên bài')).toHaveValue('Đọc hiểu'));
+    await waitFor(() => expect(page.sent(LIST)).toHaveLength(2));
+    const finishFirst = finish;
+    click('Giao bài');
+    await waitFor(() => expect(page.sent(LIST)).toHaveLength(3));
+    await act(async () => (finishFirst([old]), finish([old])));
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mở bài vừa lưu' })).not.toBeInTheDocument();
+  });
+
+  it('says nothing about it when the API has refused', async () => {
+    open(`${EXERCISES}/new?lesson=l-1`, { [LIST]: refuse(400), [CREATE]: refuse(400, 'Hạn nộp sai.') });
+    await waitFor(async () => expect(await field('Tên bài')).toHaveValue('Đọc hiểu'));
+    click('Giao bài');
+    expect((await screen.findAllByText('Hạn nộp sai.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+});
+
+describe('When someone who was chosen has left the class', () => {
+  const CLASS = 'GET /api/manage/courses/c-1/learners';
+  const forTwo = (extra: Partial<Assignment> = {}) => assignment({ isForWholeClass: false, learnerIds: ['id-An', 'id-Binh'], ...extra });
+  const refusal = 'Có người không còn trong lớp. Vui lòng chọn lại học viên.';
+  const comeBack = async () => {
+    await pass(2 * 60_000);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  };
+
+  it('says so, does not save, and takes them off only when told to', async () => {
+    let names = ['An', 'Binh'];
+    const page = open(`${PAGE}/edit`, { [ONE]: forTwo(), [CLASS]: () => classOf(names) });
+    expect(await screen.findByRole('checkbox', { name: /^Binh/ })).toBeChecked();
+    expect(screen.getByText('Đã chọn 2 người')).toBeInTheDocument();
+    expect(screen.queryByText(/không còn trong lớp/)).not.toBeInTheDocument();
+    names = ['An'];
+    await comeBack();
+    expect(await screen.findByText('1 người đã chọn không còn trong lớp.')).toBeInTheDocument();
+    expect(screen.getByText('Đã chọn 1 người')).toBeInTheDocument();
+
+    click('Lưu thay đổi');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Có người đã chọn không còn trong lớp');
+    expect(page.sent(SAVE)).toEqual([]);
+
+    click('Bỏ khỏi danh sách');
+    expect(screen.queryByText(/không còn trong lớp/)).not.toBeInTheDocument();
+    expect(screen.getByText('Đã chọn 1 người')).toHaveFocus();
+    click('Lưu thay đổi');
+    await waitFor(() => expect(page.sent(SAVE)).toHaveLength(1));
+    expect(page.sent(SAVE)[0]).toMatchObject({ learnerIds: ['id-An'] });
+  });
+
+  it('finds out from the refusal of the API, also when nobody is left', async () => {
+    let names = ['An', 'Binh'];
+    const page = open(`${PAGE}/edit`, { [ONE]: forTwo(), [CLASS]: () => classOf(names), [SAVE]: refuse(400, refusal) });
+    await screen.findByRole('checkbox', { name: /^Binh/ });
+    names = [];
+    click('Lưu thay đổi');
+    expect(await screen.findByText('2 người đã chọn không còn trong lớp.')).toBeInTheDocument();
+    expect(screen.getByText('Đã chọn 0 người')).toBeInTheDocument();
+    expect(page.sent(CLASS)).toHaveLength(2);
+    click('Bỏ khỏi danh sách');
+    click('Lưu thay đổi');
+    expect(await screen.findByText(/Hãy chọn ít nhất một người\./)).toBeInTheDocument();
+    expect(page.sent(SAVE)).toHaveLength(1);
+  });
+
+  it('does not go by a list from earlier that is just being loaded again', async () => {
+    let list: () => unknown = () => classOf(['An']);
+    let chosen = ['id-An'];
+    const page = open(`${PAGE}/edit`, { [ONE]: () => forTwo({ learnerIds: chosen }), [CLASS]: () => list() });
+    await screen.findByRole('checkbox', { name: /^An/ });
+    goTo(EXERCISES);
+    await pass(15_000);
+    // Meanwhile Binh has joined and was chosen in another tab.
+    chosen = ['id-An', 'id-Binh'];
+    let finish!: (value: unknown) => void;
+    list = () => new Promise((resolve) => (finish = resolve));
+    goTo(`${PAGE}/edit`);
+    await screen.findByText('Đã chọn 2 người');
+    await waitFor(() => expect(page.sent(CLASS)).toHaveLength(2));
+    expect(screen.queryByText(/không còn trong lớp/)).not.toBeInTheDocument();
+    await act(async () => finish(classOf(['An', 'Binh'])));
+    expect(await screen.findByRole('checkbox', { name: /^Binh/ })).toBeChecked();
+    expect(screen.queryByText(/không còn trong lớp/)).not.toBeInTheDocument();
+  });
+
+  it('does not guess when the API has not listed the whole class', async () => {
+    const page = open(`${PAGE}/edit`, { [ONE]: forTwo(), [CLASS]: { ...classOf(['An']), total: 501 } });
+    await screen.findByRole('checkbox', { name: /^An/ });
+    expect(screen.getByText('Đã chọn 2 người')).toBeInTheDocument();
+    expect(screen.queryByText(/không còn trong lớp/)).not.toBeInTheDocument();
+    click('Lưu thay đổi');
+    await waitFor(() => expect(page.sent(SAVE)).toHaveLength(1));
+  });
+
+  it('does not hold up an assignment that is for the whole class now', async () => {
+    const page = open(`${PAGE}/edit`, { [ONE]: forTwo(), [CLASS]: classOf(['An']) });
+    await screen.findByText('1 người đã chọn không còn trong lớp.');
+    pick(/^Cả lớp/);
+    click('Lưu thay đổi');
+    await waitFor(() => expect(page.sent(SAVE)).toHaveLength(1));
+  });
+});
+
 describe('Changing it', () => {
+  it('says that it is loading while an old copy is brought up to date', async () => {
+    let answer: () => unknown = () => assignment();
+    open(PAGE, { [ONE]: () => answer() });
+    const edit = await screen.findByRole('link', { name: 'Sửa' });
+    await pass(15_000);
+    let finish!: (value: Assignment) => void;
+    answer = () => new Promise<Assignment>((resolve) => (finish = resolve));
+    fireEvent.click(edit);
+    expect(await screen.findByText('Đang tải bài tập...')).toBeInTheDocument();
+    await act(async () => finish(assignment({ title: 'Bản mới' })));
+    expect(await field('Tên bài')).toHaveValue('Bản mới');
+  });
+
+  it('keeps what was typed, and still asks, when the newer version cannot be loaded', async () => {
+    let isBroken = false;
+    open(`${PAGE}/edit`, {
+      [ONE]: () => (isBroken ? refuse(400, 'Máy chủ đang bận.')() : assignment()),
+      [SAVE]: refuse(409, 'Bài tập vừa được sửa ở nơi khác.'),
+    });
+    await fill('Tên bài', 'Tên của tôi');
+    click('Lưu thay đổi');
+    const reload = await screen.findByRole('button', { name: 'Bỏ phần vừa sửa, tải bản mới' });
+    isBroken = true;
+    fireEvent.click(reload);
+    expect(await screen.findByText('Máy chủ đang bận.')).toBeInTheDocument();
+    expect(await field('Tên bài')).toHaveValue('Tên của tôi');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('link', { name: 'Hủy' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe(`${PAGE}/edit`);
+  });
+
   it('sends the due time back as it came when that was not touched, with the version', async () => {
     const page = open(`${PAGE}/edit`);
     await fill('Tên bài', 'Tên mới');
@@ -412,6 +590,31 @@ describe('Following it', () => {
     open(PAGE, { [RESULTS]: results({ learnerCount: 0, submittedLearners: 0, lateLearners: 0, overdueLearners: 0, learners: [] }) });
     expect(await screen.findByText('Lớp chưa có người học nào. Ai vào lớp trước hạn nộp sẽ thấy bài này.')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Tóm tắt' })).toHaveTextContent('Chưa nộp 0 Chưa giao cho ai');
+  });
+
+  it('goes to the heading of the list when someone who joined later has moved into it', async () => {
+    const DUE = 'PUT /api/manage/assignments/a-1/learners/id-Em/due';
+    let isExtended = false;
+    open(PAGE, {
+      [RESULTS]: () =>
+        isExtended ? results({ learners: [learner('Em', { hasOwnDueAt: true })] }) : results({ joinedAfterDue: [{ userId: 'id-Em', displayName: 'Em', email: 'em@example.test' }] }),
+      [DUE]: () => void (isExtended = true),
+    });
+    await rows();
+    const dialog = async () => {
+      button('Gia hạn cho Em').focus();
+      click('Gia hạn cho Em');
+      return within(await screen.findByRole('dialog', { name: 'Gia hạn cho Em' }));
+    };
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Hủy' }));
+    expect(button('Gia hạn cho Em')).toHaveFocus();
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Lưu hạn riêng' }));
+    await waitFor(() => expect(screen.queryByText(/^Vào lớp sau hạn/)).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: /^Học viên được giao/ })).toHaveFocus();
+    // Now it is a row like any other, and stays.
+    fireEvent.click((await dialog()).getByRole('button', { name: 'Lưu hạn riêng' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(button('Gia hạn cho Em')).toHaveFocus();
   });
 
   it('gives one learner more time, and takes it back', async () => {
@@ -526,6 +729,23 @@ describe('Its questions', () => {
     expect(page.sent(SAVE_QUIZ)).toHaveLength(1);
     expect(page.sent(SAVE_QUIZ)[0]).toMatchObject({ passPercent: 70, version: 4 });
     expect(await screen.findByText('Đã lưu đề.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['has changed', manageQuiz, 'Đề đã được sửa ở nơi khác sau khi bạn soạn nháp.'],
+    ['is gone', refuse(404), 'Đề đã bị xóa ở nơi khác sau khi bạn soạn nháp.'],
+  ])('are not called a quiz when there is a draft of them and the saved version %s', async (_, server, text) => {
+    const older = { ...manageQuiz, version: 1, questions: [{ ...manageQuiz.questions[0], prompt: 'Đang soạn' }] };
+    localStorage.setItem(
+      quizFormDraftKey('u-1', 'hw_a-1'),
+      JSON.stringify({ savedAt: START, owner: 'earlier page', base: toQuizBase(older), content: toQuizForm(older) })
+    );
+    open(EDITOR, { [QUIZ]: server });
+    const box = await screen.findByRole('region', { name: 'Bản nháp chưa lưu' });
+    expect(box).toHaveTextContent('Đề này có bản nháp chưa lưu trên máy này');
+    expect(box).toHaveTextContent(text);
+    expect(within(box).getByRole('heading')).toHaveTextContent('Đề: Đọc hiểu');
+    expect(box).not.toHaveTextContent(/quiz/i);
   });
 
   it('say that the assignment is gone', async () => {

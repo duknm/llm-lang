@@ -1,10 +1,12 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: không nhận nhầm bài cũ là bài vừa lưu; báo và bỏ được người đã rời lớp; tải bản mới lỗi thì giữ form; báo đang tải thay vì trang trắng
 // 2026-12-29: tạo file, form giao bài về nhà, dùng cho cả giao mới và sửa
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { ApiError, apiClient, getUserErrorMessage } from '@/api/client';
 import { AssignmentFacts, AssignmentNote } from '@/components/AssignmentFacts';
@@ -19,7 +21,7 @@ import { STAYS_HERE, useLeaveGuard } from '@/lib/leaveGuard';
 import { searchText } from '@/lib/utils';
 import { KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
-import type { Assignment, CourseQuizSummary, UpsertAssignmentInput } from '@/types/api';
+import type { Assignment, CourseLearners, CourseQuizSummary, UpsertAssignmentInput } from '@/types/api';
 
 const MAX_TITLE = 200;
 const MAX_NOTE = 500;
@@ -86,13 +88,25 @@ function Choice({ name, isChosen, onChoose, children }: {
   );
 }
 
-function LearnerPicker({ courseId, chosen, onChange }: {
-  courseId: string;
+/** Those of `chosen` who have left the class. Nobody while that is not certain: the API lists only the first of a big class. */
+function findGone(query: UseQueryResult<CourseLearners>, chosen: string[]): string[] {
+  const list = shownData(query);
+  // What was kept from an earlier page may lack someone who has joined since.
+  const isLoaded = !query.isFetching || query.isFetchedAfterMount;
+  if (!list || !isLoaded || list.total > list.learners.length) return [];
+  const present = new Set(list.learners.map(({ userId }) => userId));
+  return chosen.filter((id) => !present.has(id));
+}
+
+function LearnerPicker({ query, chosen, gone, onChange }: {
+  query: UseQueryResult<CourseLearners>;
   chosen: string[];
+  /** See `findGone`. */
+  gone: string[];
   onChange: (ids: string[]) => void;
 }) {
   const [search, setSearch] = useState('');
-  const query = useQuery({ queryKey: ['manage-course-learners', courseId], queryFn: () => apiClient.getCourseLearners(courseId) });
+  const countRef = useRef<HTMLParagraphElement>(null);
   const learners = shownData(query)?.learners;
   const wanted = searchText(search.trim());
   const found = learners?.filter(({ displayName, email }) => searchText(`${displayName}\n${email}`).includes(wanted));
@@ -132,7 +146,28 @@ function LearnerPicker({ courseId, chosen, onChange }: {
           </ul>
         </>
       )}
-      <p role="status" className="text-sm text-ink-soft">Đã chọn {chosen.length} người</p>
+      {gone.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <StatusText tone="warning" role="status">
+            {gone.length} người đã chọn không còn trong lớp.
+          </StatusText>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 md:h-9"
+            onClick={() => {
+              // This button goes away.
+              countRef.current?.focus();
+              onChange(chosen.filter((id) => !gone.includes(id)));
+            }}
+          >
+            Bỏ khỏi danh sách
+          </Button>
+        </div>
+      )}
+      <p ref={countRef} tabIndex={-1} role="status" className="text-sm text-ink-soft">
+        Đã chọn {chosen.length - gone.length} người
+      </p>
     </div>
   );
 }
@@ -166,7 +201,11 @@ function QuizChoice({ quizzes, value, onChange }: {
 }
 
 /** Both for a new assignment and for a change to `assignment`, which is the one that was loaded when the page opened. */
-function AssignmentForm({ assignment, onReload }: { assignment: Assignment | null; onReload?: () => void }) {
+function AssignmentForm({ assignment, onReloaded }: {
+  assignment: Assignment | null;
+  /** The author has given up the changes for this newer version. */
+  onReloaded?: (assignment: Assignment) => void;
+}) {
   const manage = useManagedCourse();
   const { course, showSuccess, showWriteError, isUnconfirmed, refreshAll } = manage;
   const navigate = useNavigate();
@@ -195,6 +234,14 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
   });
   const quiz = lesson ? shownData(quizQuery) : undefined;
 
+  const classKey = ['manage-course-learners', course.id];
+  const classQuery = useQuery({
+    queryKey: classKey,
+    queryFn: () => apiClient.getCourseLearners(course.id),
+    enabled: !form.isForWholeClass,
+  });
+  const gone = form.isForWholeClass ? [] : findGone(classQuery, form.learnerIds);
+
   const title = form.title ?? lesson?.title ?? '';
   const stored = assignment?.dueAt;
   const dueProblem = findDueProblem(form.due, stored);
@@ -216,8 +263,8 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
   const mutationKey = ['change-assignment', course.id];
   const save = useMutation({
     mutationKey,
-    // The assignments that were there before: after a lost answer, a new one shows that it was saved.
-    mutationFn: ({ sent }: { sent: UpsertAssignmentInput; knownIds: string[] }) =>
+    // The assignments that were there before: after a lost answer, a new one shows that it was saved. Null if not known.
+    mutationFn: ({ sent }: { sent: UpsertAssignmentInput; knownIds: string[] | null }) =>
       assignment ? apiClient.updateAssignment(assignment.id, sent) : apiClient.createAssignment(course.id, sent),
     onSuccess: (saved) => {
       showSuccess(
@@ -229,13 +276,27 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
       );
       void refreshAll();
     },
-    onError: (error) => showWriteError(error, 'Không lưu được bài tập.'),
+    onError: (error) => {
+      showWriteError(error, 'Không lưu được bài tập.');
+      // Perhaps someone has left the class.
+      if (error instanceof ApiError && error.status === 400) void queryClient.invalidateQueries({ queryKey: classKey });
+    },
+  });
+  // Not a refetch, which would wait for the network to come back.
+  const reload = useMutation({
+    mutationFn: () => apiClient.getAssignment(assignment!.id),
+    onSuccess: (fresh) => {
+      release();
+      queryClient.setQueryData(['manage-assignment', fresh.id], fresh);
+      onReloaded?.(fresh);
+    },
   });
 
   const problems = [
     !assignment && !source && 'Hãy chọn làm bài gì.',
     !title.trim() && 'Hãy nhập tên bài.',
     !form.isForWholeClass && form.learnerIds.length === 0 && 'Hãy chọn ít nhất một người.',
+    gone.length > 0 && 'Có người đã chọn không còn trong lớp, hãy bỏ họ khỏi danh sách.',
     dueProblem,
   ].filter((problem): problem is string => Boolean(problem));
 
@@ -246,7 +307,11 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
     // A second click can come before the button is drawn as locked.
     if (queryClient.isMutating({ mutationKey }) > 0) return;
     save.mutate(
-      { sent: input(), knownIds: assignmentsQuery.data?.map(({ id }) => id) ?? [] },
+      {
+        sent: input(),
+        knownIds:
+          assignmentsQuery.isSuccess && !assignmentsQuery.isFetching ? assignmentsQuery.data.map(({ id }) => id) : null,
+      },
       {
         onSuccess: (saved) => {
           release();
@@ -259,11 +324,12 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
 
   const sent = save.isError ? save.variables : undefined;
   const isLost = save.isError && !(save.error instanceof ApiError);
+  const knownIds = !assignment && isLost && sent ? sent.knownIds : undefined;
   const twin =
-    !assignment && isLost && sent
+    sent && knownIds
       ? assignmentsQuery.data?.find(
           (item) =>
-            !sent.knownIds.includes(item.id) &&
+            !knownIds.includes(item.id) &&
             item.title === sent.sent.title &&
             Date.parse(item.dueAt) === Date.parse(sent.sent.dueAt)
         )
@@ -279,7 +345,7 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-12">
       <form aria-label="Bài tập về nhà" noValidate onSubmit={submit} className="min-w-0 max-w-2xl">
-        <fieldset disabled={save.isPending} className="min-w-0 space-y-6">
+        <fieldset disabled={save.isPending || reload.isPending} className="min-w-0 space-y-6">
           {course.status === 'Draft' && (
             <StatusText tone="warning">Khóa đang là bản nháp: học viên chưa thấy bài tập cho tới khi khóa được xuất bản.</StatusText>
           )}
@@ -328,7 +394,7 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
               Chọn từng người
             </Choice>
             {!form.isForWholeClass && (
-              <LearnerPicker courseId={course.id} chosen={form.learnerIds} onChange={(learnerIds) => change({ learnerIds })} />
+              <LearnerPicker query={classQuery} chosen={form.learnerIds} gone={gone} onChange={(learnerIds) => change({ learnerIds })} />
             )}
           </Field>
 
@@ -407,20 +473,24 @@ function AssignmentForm({ assignment, onReload }: { assignment: Assignment | nul
             </div>
           )}
           {save.error && !twin && (
-            <div role="alert">
-              <StatusText tone="danger">{getUserErrorMessage(save.error, 'Không lưu được bài tập.')}</StatusText>
-              {isConflict && onReload && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mt-2 h-11 md:h-9"
-                  onClick={() => {
-                    release();
-                    onReload();
-                  }}
-                >
-                  Bỏ phần vừa sửa, tải bản mới
+            <div role="alert" className="space-y-2">
+              {knownIds !== null ? (
+                <StatusText tone="danger">{getUserErrorMessage(save.error, 'Không lưu được bài tập.')}</StatusText>
+              ) : (
+                <StatusText tone="warning">
+                  Không chắc bài đã được lưu. Hãy xem danh sách bài tập trước khi giao lại.{' '}
+                  <Link to={exercisesLink} className="font-semibold underline">
+                    Xem danh sách bài tập
+                  </Link>
+                </StatusText>
+              )}
+              {isConflict && onReloaded && (
+                <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => reload.mutate()}>
+                  {reload.isPending ? 'Đang tải bản mới...' : 'Bỏ phần vừa sửa, tải bản mới'}
                 </Button>
+              )}
+              {reload.error && (
+                <StatusText tone="danger">{getUserErrorMessage(reload.error, 'Không tải được bản mới.')}</StatusText>
               )}
             </div>
           )}
@@ -469,15 +539,9 @@ function EditForm({ assignmentId }: { assignmentId: string }) {
   /** Loading it again in the background must not replace what is being typed. */
   const [opened, setOpened] = useState<Assignment | null>(null);
   if (!opened && loaded && !query.isFetching) setOpened(loaded);
-  if (opened) {
-    return (
-      <AssignmentForm
-        key={opened.version}
-        assignment={opened}
-        onReload={() => void query.refetch().then(({ data }) => data && setOpened(data))}
-      />
-    );
-  }
+  if (opened) return <AssignmentForm key={opened.version} assignment={opened} onReloaded={setOpened} />;
+  // An old copy is being brought up to date.
+  if (loaded) return <p role="status" className="py-6 text-center text-sm text-ink-muted">Đang tải bài tập...</p>;
   return (
     <QueryStatus
       query={query}

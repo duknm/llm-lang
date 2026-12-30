@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: tự mở đáp án đúng lúc cả khi máy sai giờ
 // 2026-12-29: tạo file, xem lại lần làm gần nhất của một bài về nhà
 
 import { Link, useParams } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { buttonClass } from '@/components/ui/primitives';
 import { useAuth } from '@/context/AuthContext';
-import { assignmentQuizId, formatDue, hasArrived, useMyAssignment, useReloadAt } from '@/lib/assignments';
+import { assignmentQuizId, deviceTime, formatDue, hasArrived, useMyAssignment, useReloadAt } from '@/lib/assignments';
 import { quizDraftKey, removeQuizDraft } from '@/lib/quizDraft';
 
 export function AssignmentResultPage() {
@@ -19,7 +20,7 @@ export function AssignmentResultPage() {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ['my-assignment-result', id], queryFn: () => apiClient.getMyAssignmentResult(id) });
   const data = shownData(query);
-  useReloadAt(query, data?.answersOpenAt ? [Date.parse(data.answersOpenAt)] : []);
+  useReloadAt(query, data?.answersOpenAt ? [deviceTime(data.answersOpenAt, data, query.dataUpdatedAt)] : []);
 
   const assignment = shownData(useMyAssignment(id));
   const draftKey = quizDraftKey(user?.id ?? '', assignmentQuizId(id));

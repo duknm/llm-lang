@@ -82,7 +82,7 @@ Cột "Trạng thái": **có** = đã có trong code; **dự kiến** = đã ch�
 - **409 khi nộp bài có ba nghĩa**, phân biệt bằng `code`: `QuizChanged` (tải lại đề), `AttemptsUsedUp`, `AssignmentClosed` (giữ câu trả lời, không mời nộp lại). Không có `code` là API cũ, tức là `QuizChanged`.
 - **Mọi quy tắc hạn nộp xét theo một thời điểm: lúc nhận request**, đọc trước khi làm gì tốn thời gian. `QuizAttempt.CreatedAt` là đúng thời điểm đó, không phải lúc lưu. Trùng số lần làm thì thử lại, và mỗi vòng xét lại **cả** hạn lẫn số lần.
 - **Giấu đáp án là việc của API.** Khi `answersOpenAt` khác `null` thì không trả `isCorrect`, câu trả lời hay đáp án, kể cả lúc nộp lại cùng mã.
-- **Hạn hiện theo giờ thiết bị, đếm lùi theo máy chủ.** Đồng hồ máy người học có thể sai, nên đồng hồ tới hạn tính từ `closesInSeconds`, không trừ `dueAt` với giờ của máy.
+- **Hạn hiện theo múi giờ của thiết bị, nhưng không so thẳng với đồng hồ của nó.** Đồng hồ máy người học có thể sai hàng giờ. API trả `serverNow`, là lúc nó xét quy tắc; mọi mốc của API (`dueAt`, `answersOpenAt`) phải qua `deviceTime()` trong `lib/assignments.ts` rồi mới so với `Date.now()`: nhãn "Còn x", hai lần tải lại quanh hạn, lúc mở đáp án. Riêng đồng hồ của bài đang làm tính từ `closesInSeconds`. Giờ hiện ra thì giữ nguyên `dueAt`, không cộng độ lệch.
 - **Sửa bài về nhà mà không đụng ô hạn thì gửi lại đúng chuỗi `dueAt` cũ.** Ô nhập chỉ có tới phút: đổi qua lại là hạn lệch đi vài giây, và hạn đã qua sẽ bị từ chối.
 - **Đếm quiz của khóa phải bỏ bài về nhà** (`Quiz.LessonId` khác `null`), trừ "Lần học gần nhất".
 - **Lựa chọn gửi đi nguyên chuỗi có dấu `[u]`, `[b]`**, vì backend so chính xác. Không dùng `MarkedText` cho `WordText`, từ của bài và chữ để đọc thành tiếng.

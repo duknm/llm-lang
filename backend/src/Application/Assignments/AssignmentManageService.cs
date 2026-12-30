@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: cấp Id của người được chọn theo thứ tự cố định, tránh deadlock
 // 2026-12-29: tạo file
 
 using System.Data.Common;
@@ -322,8 +323,12 @@ public class AssignmentManageService(IAppDbContext db, ICurrentUser user, TimePr
 
         foreach (var row in rows.Where(r => classIds.Contains(r.UserId)))
             row.IsAssigned = chosen.Contains(row.UserId);
-        db.AssignmentLearners.AddRange(chosen.Except(rows.Select(r => r.UserId))
-            .Select(userId => new AssignmentLearner { AssignmentId = assignment.Id, UserId = userId, IsAssigned = true }));
+        // EF inserts in Id order. The same order for the same people, or requests at the same moment could deadlock.
+        var now = clock.GetUtcNow();
+        db.AssignmentLearners.AddRange(chosen.Except(rows.Select(r => r.UserId)).Order().Select((userId, index) => new AssignmentLearner
+        {
+            Id = Guid.CreateVersion7(now.AddMilliseconds(index)), AssignmentId = assignment.Id, UserId = userId, IsAssigned = true,
+        }));
     }
 
     private void EnsureAhead(DateTime dueAt)

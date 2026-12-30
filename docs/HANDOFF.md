@@ -13,7 +13,7 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10E (bài về nhà có hạn nộp), nhánh `feat/homework`. Đợt 1 (database, API) đã commit; đợt 2 (giao diện, tài liệu) xong code, **chưa commit**. Có một migration, `AddAssignments`: sao lưu Neon trước khi merge.
+- **Đang ở:** giai đoạn 10E (bài về nhà có hạn nộp), nhánh `feat/homework`. Cả hai đợt (database và API; giao diện và tài liệu) đã commit. Đợt sửa sau review (nhận nhầm bài vừa lưu, kẹt khi người được chọn rời lớp, máy sai giờ, vài lỗi nhỏ) xong code, **chưa commit**; API có thêm `serverNow`. Có một migration, `AddAssignments`: sao lưu Neon trước khi merge.
 - **`main`:** tới hết giai đoạn 10D1 (PR #22, merge 29/12/2026, đang chạy trên web thật). Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -22,12 +22,12 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10E |
-| `dotnet test backend/App.sln` | 590 passed, 0 failed | 10E |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10E, đợt sửa |
+| `dotnet test backend/App.sln` | 591 passed, 0 failed | 10E, đợt sửa |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10E |
-| `npm test` (frontend) | 35 file, 1319 passed, 0 failed | 10E |
-| `npm run build` (frontend) | Thành công | 10E |
+| `npm run lint` (frontend) | Không lỗi | 10E, đợt sửa |
+| `npm test` (frontend) | 35 file, 1355 passed, 0 failed | 10E, đợt sửa |
+| `npm run build` (frontend) | Thành công | 10E, đợt sửa |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -126,12 +126,12 @@ Cập nhật: 30/12/2026. Đọc file này trước khi bắt đầu một phiê
 - **Dùng `<a href="#...">` trong trang** → bấm chú thích trong bài không cuộn, vì router trả trang về chỗ cũ → dùng `<Link>` của router.
 - **Đọc file Word bằng `mammoth`** → bỏ màu chữ mà không báo, và mất "Câu 1.", "A." khi Word đánh số tự động, tức là mất đáp án → tự đọc XML bằng `fflate` + `DOMParser` (`frontend/src/lib/docxFile.ts`).
 - **Vá `katex` bằng `npm audit fix --force`** → đừng chạy: bản vá là `katex` >= 0.18.2, còn `rehype-katex` và `micromark-extension-math` mới nhất vẫn yêu cầu `^0.16` → chờ hai gói đó hỗ trợ.
-- **Đếm "còn bao lâu" bằng `dueAt` trừ giờ của máy, và dùng `now` cũ hơn lúc tải** → chữ "Còn 1 giờ 21 phút" lệch một phút, máy sai giờ thì lệch cả hạn → tính từ `closesInSeconds` của máy chủ, và không cho `now` nhỏ hơn lúc tải.
+- **Đếm "còn bao lâu" bằng `dueAt` trừ giờ của máy, và dùng `now` cũ hơn lúc tải** → chữ "Còn 1 giờ 21 phút" lệch một phút, máy sai giờ thì lệch cả hạn → đổi mốc của API sang giờ máy bằng `serverNow` (`deviceTime`), và không cho `now` nhỏ hơn lúc tải. Chỉ dựa vào `closesInSeconds` là chưa đủ: bài cho nộp trễ thì nó là `null`.
 - **Menu ⋯ nằm bên trái trên điện thoại** → danh sách của `PopupMenu` mở sang trái nên thò ra ngoài màn hình; jsdom không bắt được → nút ⋯ phải nằm sát bên phải.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10E, commit, **sao lưu Neon** rồi merge. Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt sửa của 10E, commit, **sao lưu Neon** rồi merge. Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 29/12/2026. Việc 4 trở đi làm sau kỳ thi vào 10:
 

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nút chọn nhanh đang chọn có nền nhạt
 // 2026-12-29: tạo file, ô hạn nộp kèm nút chọn nhanh, dùng cho form giao bài và hộp gia hạn
 
 import { useId } from 'react';
@@ -42,7 +43,7 @@ export function DueField({ label, value, stored, onChange }: {
             variant="outline"
             type="button"
             aria-pressed={quick.value === value}
-            className="h-11 px-3 aria-pressed:border-accent-text aria-pressed:text-accent-text md:h-9"
+            className="h-11 px-3 aria-pressed:border-accent-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text md:h-9"
             onClick={() => onChange(quick.value)}
           >
             {quick.label}

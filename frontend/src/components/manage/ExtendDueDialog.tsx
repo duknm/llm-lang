@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: nơi trả focus khi đóng do trang gọi quyết định
 // 2026-12-29: tạo file, hộp đặt hạn nộp riêng cho một người
 
 import { useState } from 'react';
@@ -15,13 +16,15 @@ import type { Assignment, AssignmentLearner } from '@/types/api';
 /** `learner`: someone of the assignment, or who joined the class after the due time and has none yet. */
 export type ExtendedLearner = Pick<AssignmentLearner, 'userId' | 'displayName'> & Partial<AssignmentLearner>;
 
-export function ExtendDueDialog({ assignment, learner, onClose, onSaved, onLost }: {
+export function ExtendDueDialog({ assignment, learner, onClose, onSaved, onLost, getReturnFocus }: {
   assignment: Assignment;
   learner: ExtendedLearner;
   onClose: () => void;
   onSaved: (message: string) => void;
   /** Without an answer it may have been saved: what is on screen is loaded again. */
   onLost: (error: unknown) => void;
+  /** See `Modal`. */
+  getReturnFocus: () => HTMLElement | null;
 }) {
   const [due, setDue] = useState(() => quickDues()[0].value);
   const save = useMutation({
@@ -42,7 +45,14 @@ export function ExtendDueDialog({ assignment, learner, onClose, onSaved, onLost 
   const hasSeenAnswers =
     showAnswersAfterDue && Boolean(learner.submittedAt) && Date.parse(learner.dueAt ?? assignment.dueAt) <= Date.now();
   return (
-    <Modal open onClose={onClose} title={`Gia hạn cho ${learner.displayName}`} maxWidth="max-w-lg" isBusy={save.isPending}>
+    <Modal
+      open
+      onClose={onClose}
+      title={`Gia hạn cho ${learner.displayName}`}
+      maxWidth="max-w-lg"
+      isBusy={save.isPending}
+      getReturnFocus={getReturnFocus}
+    >
       <form noValidate onSubmit={submit} className="space-y-4">
         <p className="text-sm text-ink-soft">
           {learner.hasOwnDueAt ? 'Hạn riêng hiện tại' : 'Hạn hiện tại'}: {formatDue(learner.dueAt ?? assignment.dueAt)}

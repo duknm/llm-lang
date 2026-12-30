@@ -1,7 +1,9 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: gia hạn cho người vào lớp sau hạn xong thì focus về tiêu đề danh sách
 // 2026-12-29: tạo file, theo dõi một bài về nhà: ai nộp đúng hạn, trễ, chưa nộp; gia hạn, giao, thu hồi
 
 import { useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, ArrowLeft, CheckCircle2, CircleAlert, Clock, Pencil, Send, Trash2, TriangleAlert } from 'lucide-react';
@@ -108,16 +110,17 @@ function LearnerRow({ learner, link, onExtend }: {
   );
 }
 
-function Learners({ results, assignment, courseId, onExtend }: {
+function Learners({ results, assignment, courseId, headingRef, onExtend }: {
   results: AssignmentResults;
   assignment: Assignment;
   courseId: string;
+  headingRef: RefObject<HTMLHeadingElement>;
   onExtend: (learner: ExtendedLearner) => void;
 }) {
   const { learners, learnerCount, joinedAfterDue } = results;
   return (
     <section aria-labelledby="learners-heading" className="min-w-0 space-y-3">
-      <h2 id="learners-heading" className="text-lg font-bold text-ink">
+      <h2 ref={headingRef} tabIndex={-1} id="learners-heading" className="text-lg font-bold text-ink">
         Học viên được giao ({learnerCount})
       </h2>
       {learnerCount > learners.length && (
@@ -194,6 +197,9 @@ function Tracking({ assignment }: { assignment: Assignment }) {
   const hasQuestions = Boolean(results && results.submittedLearners > 0);
   const questions = useClassQuestions(results, hasQuestions, titleRef);
   const [extended, setExtended] = useState<ExtendedLearner | null>(null);
+  const learnersRef = useRef<HTMLHeadingElement>(null);
+  /** The button that opened the dialog is about to go: that learner moves into the list. */
+  const movesUp = useRef(false);
 
   const mutationKey = ['change-assignment', course.id];
   const ifFree = (action: () => void) => {
@@ -304,7 +310,7 @@ function Tracking({ assignment }: { assignment: Assignment }) {
             hasAttempts={hasQuestions}
             onOpen={(questionId) => questions.open(questionId, true)}
           />
-          <Learners results={results} assignment={assignment} courseId={course.id} onExtend={setExtended} />
+          <Learners results={results} assignment={assignment} courseId={course.id} headingRef={learnersRef} onExtend={setExtended} />
           {questions.section}
         </>
       )}
@@ -314,11 +320,17 @@ function Tracking({ assignment }: { assignment: Assignment }) {
           learner={extended}
           onClose={() => setExtended(null)}
           onSaved={(message) => {
+            movesUp.current = extended.status === undefined;
             setExtended(null);
             showSuccess(message);
             void refreshAll();
           }}
           onLost={reloadIfUnconfirmed}
+          getReturnFocus={() => {
+            const next = movesUp.current ? learnersRef.current : null;
+            movesUp.current = false;
+            return next;
+          }}
         />
       )}
     </>

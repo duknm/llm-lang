@@ -279,7 +279,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
   - Bài chưa có quiz thì trang hỏi lại máy chủ xem bài còn trong khóa không rồi mới cho soạn, vì API trả 404 giống nhau cho "chưa có quiz" và "bài không còn". Đã mở để soạn thì không gỡ ra nữa, dù khóa tải lại bị lỗi, 403 hay 404.
   - Lưu, Hủy hoặc "Để sau" thì về tab Quiz của bài, con trỏ bàn phím ở nút "Sửa quiz" (`FROM_QUIZ`).
 - **Rời màn đang soạn dở thì được hỏi** (`useLeaveGuard`, `useLogout`): đổi mục, đổi tab, menu, Back, Forward, đăng xuất, tải lại trang. Câu hỏi nói đúng điều sẽ xảy ra: bài giảng và quiz còn nháp trên máy (trừ khi trình duyệt không ghi được); từ vựng, Cài đặt và file Word / Excel đang chờ thì mất. Hết phiên hoặc đăng xuất ở tab khác thì không hỏi.
-- **Nháp trên máy** (`lib/authorDraft.ts`) của bài giảng và quiz: khóa `llm_author_draft_<userId>_lesson_<lessonId>`, bài mới là `new-<chapterId>`; quiz là `llm_author_draft_<userId>_quiz_<lessonId>`, đề của bài về nhà cũng vậy với id của bài. Chỉ ghi khi đã sửa thật, theo người mở màn soạn. Mở lại thì mời "Soạn tiếp" / "Bỏ", báo thêm nếu bài trên máy chủ đã khác bản mà nháp bắt đầu từ đó; soạn tiếp thì nháp vẫn giữ bản gốc ấy, nên lần mở sau còn báo. Riêng nháp quiz giữ `version` nó bắt đầu từ đó: quiz trên máy chủ đã khác thì nháp chỉ mở ra xem được, nút Lưu và nút Xóa quiz bị khóa. Xóa khi lưu xong, xóa quiz, sửa về y như cũ, bấm "Bỏ", hoặc bấm "Hủy" rồi đồng ý: chỉ xóa bản do tab này ghi hoặc đúng bản đã nhận lại (cùng `owner` và `savedAt`), bản tab khác ghi sau đó thì còn; quá 30 ngày thì tự dọn. Nháp còn lại sau khi đăng xuất.
+- **Nháp trên máy** (`lib/authorDraft.ts`) của bài giảng và quiz: khóa `llm_author_draft_<userId>_lesson_<lessonId>`, bài mới là `new-<chapterId>`; quiz là `llm_author_draft_<userId>_quiz_<lessonId>`, đề của bài về nhà là `llm_author_draft_<userId>_quiz_hw_<id của bài>`. Chỉ ghi khi đã sửa thật, theo người mở màn soạn. Mở lại thì mời "Soạn tiếp" / "Bỏ", báo thêm nếu bài trên máy chủ đã khác bản mà nháp bắt đầu từ đó; soạn tiếp thì nháp vẫn giữ bản gốc ấy, nên lần mở sau còn báo. Riêng nháp quiz giữ `version` nó bắt đầu từ đó: quiz trên máy chủ đã khác thì nháp chỉ mở ra xem được, nút Lưu và nút Xóa quiz bị khóa. Xóa khi lưu xong, xóa quiz, sửa về y như cũ, bấm "Bỏ", hoặc bấm "Hủy" rồi đồng ý: chỉ xóa bản do tab này ghi hoặc đúng bản đã nhận lại (cùng `owner` và `savedAt`), bản tab khác ghi sau đó thì còn; quá 30 ngày thì tự dọn. Nháp còn lại sau khi đăng xuất.
 - Đang lưu thì form hoặc cửa sổ bị khóa: không sửa, không đóng được. Lỗi thì mở khóa và giữ chữ đang soạn.
 - Đường dẫn (slug) của khóa học gõ tự do, tự dọn khi rời ô và khi lưu. Không sửa thì giữ nguyên slug cũ.
 
@@ -309,7 +309,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Chỉ 401 mới đăng xuất. Lỗi khác khi kiểm tra phiên thì giữ token, hiện khung báo có nút "Thử lại", "Đăng xuất" (`SessionErrorNotice`, `sessionError` trong `AuthContext`), không chuyển về `/login`.
 - Phiên theo kịp tab khác (sự kiện `storage`): tab kia đăng xuất thì tab này cũng ra; cùng người đăng nhập lại thì trang và nháp giữ nguyên; người khác thì gỡ trang, xóa cache rồi mới hiện người mới.
 - Bấm "Đăng xuất" thì sang `/login` trước rồi mới xóa phiên, để người đăng nhập kế tiếp không bị đưa về trang của người trước.
-- Bị đăng xuất khi đang làm quiz thì về `/login`, đăng nhập lại là quay lại đúng quiz đó. Bài đang làm **chỉ còn với quiz tính giờ**, vì chỉ quiz đó có nháp trên máy ([mục 6](#6-thi-tính-giờ)).
+- Bị đăng xuất khi đang làm quiz thì về `/login`, đăng nhập lại là quay lại đúng quiz đó. Bài đang làm vẫn còn, có giới hạn giờ hay không, vì cả hai đều có nháp trên máy ([mục 6](#6-thi-tính-giờ)).
 - `localStorage` bị chặn hoặc đầy thì token nằm trong bộ nhớ của tab (`getStoredToken` / `setStoredToken`), F5 là phải đăng nhập lại. Token đó được dùng tới khi đăng xuất, gặp 401, hoặc tới lần ghi thành công kế tiếp; ghi được rồi thì trong tab không còn token.
 - Ô mật khẩu (`PasswordInput`) có nút hiện chữ; gửi form thì ẩn lại **trước khi** gửi, để trình duyệt lưu mật khẩu đúng cách.
 
@@ -374,7 +374,7 @@ LLMoon không gửi được email nên không có "quên mật khẩu": ai quê
 
 Người dạy giao một đề cho cả lớp hoặc vài người, có hạn nộp. Bài về nhà thuộc **khóa học**, không thuộc chương hay bài học nào, và **không tính vào tiến độ khóa**.
 
-**Quy tắc** (`AssignmentTerms`, chỉ máy chủ xét; giao diện dùng `refusalCode`, `closesInSeconds`, `answersOpenAt` chứ không tự tính lại):
+**Quy tắc** (`AssignmentTerms`, chỉ máy chủ xét; giao diện dùng `refusalCode`, `closesInSeconds`, `answersOpenAt` chứ không tự tính lại; máy sai giờ thì chỉnh theo `serverNow`):
 - Đề là **bản chép** của một quiz trong chương, hoặc đề soạn riêng. Sửa quiz trong chương sau đó thì đề đã giao không đổi.
 - Trễ tối đa 2 phút sau hạn vẫn tính là đúng hạn (mạng chậm). Sau đó: bài cho nộp trễ thì người **chưa nộp lần nào** được nộp đúng một lần, ghi "Nộp trễ"; bài không cho thì đóng.
 - Số lần làm: đếm số lần **nộp**, không giới hạn hoặc 1 đến 20 (form cho chọn 1, 2, 3, không giới hạn). Điểm tính theo lần gần nhất.
@@ -394,6 +394,8 @@ Người dạy giao một đề cho cả lớp hoặc vài người, có hạn n
 **Người dạy** (tab Bài tập):
 - Nhóm "Bài về nhà": bài còn hạn theo thứ tự hạn, rồi bài nháp, rồi bài đã qua hạn. Nút "Giao bài", và "Giao bài này" ở từng quiz.
 - Form: mặc định cả lớp, 21:00 sau 3 ngày, 1 lần, cho nộp trễ, đáp án ngay sau khi nộp. Có khung "Học viên sẽ thấy". Chọn "Soạn đề riêng" thì lưu nháp rồi mở trang soạn; nháp có đề mới giao được.
+- Người được chọn đã rời lớp thì form báo số người, có nút "Bỏ khỏi danh sách", chưa bỏ thì chưa lưu được. Lớp trên 500 người thì API không trả đủ danh sách nên form không kết luận.
+- Mất phản hồi khi giao: tìm được bài vừa lưu thì dẫn tới bài đó. Lúc bấm mà danh sách bài chưa tải xong thì không đoán, chỉ nhắc xem lại danh sách.
 - Form cảnh báo, không chặn: cho làm lại sau khi đã xem đáp án; đáp án "Sau hạn nộp" mà đề lấy từ quiz trong chương; dời hạn khi hạn cũ đã qua.
 - Trang theo dõi: ai nộp, ai trễ, ai quá hạn; gia hạn từng người, bỏ hạn riêng; mở bài làm rồi đi "Người trước / Người sau" trong bài đó; câu lớp hay sai; người vào lớp sau hạn. Quá hạn tính sau 2 phút châm chước.
 - "Thu hồi" xóa luôn đề và bài đã nộp, câu hỏi nói rõ số người đã nộp (`learnersWithAttempts`, gồm cả người đã rời lớp).

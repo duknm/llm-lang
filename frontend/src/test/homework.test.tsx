@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: đồng hồ của máy nhanh hoặc chậm; API giả trả serverNow
 // 2026-12-29: tạo file, bài về nhà phía người học: trang chủ, danh sách, trước khi làm, làm bài, hạn nộp cắt ngang, mất phản hồi, kết quả
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { durationText, formatDue } from '@/lib/assignments';
 import { quizDraftKey } from '@/lib/quizDraft';
 import type { QuizDraft } from '@/lib/quizDraft';
 import { fakeApi } from '@/test/fakeApi';
-import type { FakeRoute } from '@/test/fakeApi';
+import type { FakeRequest, FakeRoute } from '@/test/fakeApi';
 import type { CourseDetail, MyAssignment, MyAssignmentResult, Quiz, QuizAttemptResult } from '@/types/api';
 
 const MINUTE = 60_000;
@@ -18,6 +19,9 @@ const DAY = 24 * HOUR;
 // By the clock of this device, wherever the tests run. A Monday.
 const START = new Date(2026, 11, 28, 8, 0).getTime();
 const at = (ms: number) => new Date(START + ms).toISOString();
+/** How much too fast the clock of this device is. */
+let clockError = 0;
+const serverNow = () => Date.now() - clockError;
 const KEY = quizDraftKey('u-1', 'hw_a-1');
 
 const course: CourseDetail = {
@@ -33,7 +37,8 @@ const course: CourseDetail = {
 const homework = (extra: Partial<MyAssignment> = {}): MyAssignment => ({
   id: 'a-1', courseId: 'c-1', courseSlug: 'hsk', courseTitle: 'Khóa HSK', title: 'Đọc hiểu', note: null, questionCount: 2,
   passPercent: 50, timeLimitMinutes: null, dueAt: at(3 * DAY + 13 * HOUR), allowLate: false, maxAttempts: 2, attemptCount: 0,
-  status: 'Waiting', refusalCode: null, closesInSeconds: (3 * DAY + 13 * HOUR) / 1000, answersOpenAt: null, latest: null, ...extra,
+  status: 'Waiting', refusalCode: null, closesInSeconds: (3 * DAY + 13 * HOUR) / 1000, answersOpenAt: null, latest: null,
+  serverNow: at(0), ...extra,
 });
 const latest = (extra = {}) => ({
   submittedAt: at(-HOUR), correctCount: 1, totalCount: 2, scorePercent: 50, passed: true, clientId: null, ...extra,
@@ -54,7 +59,7 @@ const graded: QuizAttemptResult = {
   ],
 };
 const resultOf = (extra: Partial<MyAssignmentResult> = {}): MyAssignmentResult => ({
-  language: null, answersOpenAt: null,
+  language: null, answersOpenAt: null, serverNow: at(0),
   attempt: {
     id: 't-1', lessonId: null, lessonTitle: 'Đọc hiểu', submittedAt: at(-HOUR), correctCount: 1, totalCount: 2, scorePercent: 50,
     passed: true, isLatest: true,
@@ -73,15 +78,22 @@ const LOAD = 'GET /api/assignments/a-1/quiz';
 const POST = 'POST /api/assignments/a-1/quiz/attempts';
 const RESULT = 'GET /api/assignments/a-1/result';
 
+/** Like the API, which says what time it was when it answered. */
+const stamp = (data: unknown): unknown =>
+  data instanceof Response ? data : Array.isArray(data) ? data.map(stamp) : { ...(data as object), serverNow: new Date(serverNow()).toISOString() };
+const stamped = (route: FakeRoute): FakeRoute => async (request: FakeRequest) =>
+  stamp(await (typeof route === 'function' ? route(request) : route));
+
 function open(path: string, routes: Record<string, FakeRoute> = {}) {
   setStoredToken('jwt');
-  const calls = fakeApi({
+  const all: Record<string, FakeRoute> = {
     'GET /api/auth/me': { id: 'u-1', email: 'u@example.test', displayName: 'Moi', role: 'Learner', createdAt: at(-DAY) },
     'GET /api/courses': [course],
     'GET /api/courses/hsk': course,
     [LIST]: [homework()], [ONE]: homework(), [LOAD]: quiz, [POST]: graded, [RESULT]: resultOf(),
     ...routes,
-  });
+  };
+  const calls = fakeApi({ ...all, [LIST]: stamped(all[LIST]), [ONE]: stamped(all[ONE]), [RESULT]: stamped(all[RESULT]) });
   window.history.pushState({}, '', path);
   render(<App />);
   const count = (route: string) => calls.filter(({ method, path: called }) => `${method} ${called}` === route).length;
@@ -109,6 +121,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
   vi.setSystemTime(START);
+  clockError = 0;
 });
 afterEach(() => {
   // App keeps one query cache for the whole file, see exercises.test.tsx.
@@ -266,12 +279,122 @@ describe('Before the start', () => {
     expect(screen.queryByRole('link', { name: 'Làm bài' })).not.toBeInTheDocument();
   });
 
+  it('says that the due time has come when nothing was answered until then', async () => {
+    store({ answers: {} });
+    const page = open('/assignments/a-1', { [ONE]: () => dueIn(5 - (Date.now() - START) / MINUTE, { dueAt: at(5 * MINUTE) }) });
+    await screen.findByRole('link', { name: 'Làm tiếp' });
+    // First it leaves some time to the tab that may have the attempt open.
+    await pass(5 * MINUTE + 2000);
+    await pass(6000);
+    expect(screen.getByRole('alert')).toHaveTextContent('Đã đến hạn nộp, bạn chưa trả lời câu nào nên bài không được nộp.');
+    expect(page.sent()).toEqual([]);
+  });
+
   it('says that it was taken back, and that the answers are still here', async () => {
     store();
     open('/assignments/a-1', { [ONE]: refuse(404, undefined, 'Không tìm thấy bài tập này. Có thể bài đã được thu hồi.') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Có thể bài đã được thu hồi.');
     expect(screen.getByText(/Câu trả lời của bạn vẫn được giữ trên máy này/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tải lại' })).not.toBeInTheDocument();
+  });
+});
+
+describe.each([
+  ['5 minutes fast', 5 * MINUTE],
+  ['3 hours fast', 3 * HOUR],
+  ['3 hours slow', -3 * HOUR],
+])('With a device clock that is %s', (_, error) => {
+  const due = 80 * MINUTE;
+  /** What the API answers now. `late`: may be submitted late. */
+  const current = (late: boolean) => {
+    const now = serverNow() - START;
+    const isOver = now > due + 2 * MINUTE;
+    return homework({
+      dueAt: at(due), allowLate: late, status: isOver ? 'Overdue' : 'Waiting', refusalCode: isOver && !late ? 'AssignmentClosed' : null,
+      closesInSeconds: late ? null : Math.max(0, Math.floor((due - now) / 1000)),
+    });
+  };
+  beforeEach(() => {
+    clockError = error;
+    vi.setSystemTime(START + error);
+  });
+
+  it.each([
+    ['cuts it off', false],
+    ['does not cut it off', true],
+  ])('says how long is really left when the due time %s, and names the due time as the API does', async (_name, late) => {
+    const page = open('/', { [LIST]: () => [current(late)] });
+    expect(await screen.findByText('Còn 1 giờ 20 phút')).toBeInTheDocument();
+    expect(screen.getByText('Hạn: 09:20 Thứ Hai, 28/12')).toBeInTheDocument();
+    await pass(10 * MINUTE);
+    expect(screen.getByText('Còn 1 giờ 10 phút')).toBeInTheDocument();
+    expect(page.count(LIST)).toBe(1);
+  });
+
+  it.each([
+    ['cuts it off', false, 'Đã hết hạn nộp, bạn chưa nộp bài này.'],
+    ['does not cut it off', true, 'Quá hạn, vẫn nộp được'],
+  ])('loads again at the due time and two minutes later when that %s, and only then', async (_name, late, text) => {
+    const page = open('/assignments/a-1', { [ONE]: () => current(late) });
+    await screen.findByRole('link', { name: 'Làm bài' });
+    await pass(due - MINUTE);
+    expect(page.count(ONE)).toBe(1);
+    await pass(MINUTE + 2000);
+    expect(page.count(ONE)).toBe(2);
+    expect(screen.getByText('Đã đến hạn')).toBeInTheDocument();
+    await pass(MINUTE);
+    expect(page.count(ONE)).toBe(2);
+    await pass(MINUTE + 2000);
+    expect(page.count(ONE)).toBe(3);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    await pass(4 * HOUR);
+    expect(page.count(ONE)).toBe(3);
+  });
+
+  it('knows in the two minutes after the due time that it has come', async () => {
+    vi.setSystemTime(START + error + due + MINUTE);
+    const page = open('/assignments/a-1', { [ONE]: () => current(false) });
+    expect(await screen.findByText('Đã đến hạn')).toBeInTheDocument();
+    expect(screen.getByText('Đã đến hạn nộp, không bắt đầu lượt mới được nữa.')).toBeInTheDocument();
+    await pass(MINUTE + 2000);
+    expect(screen.getByText('Đã hết hạn nộp, bạn chưa nộp bài này.')).toBeInTheDocument();
+    expect(page.count(ONE)).toBe(2);
+  });
+
+  it('opens the answers by itself, once', async () => {
+    const opens = 10 * MINUTE;
+    const page = open('/assignments/a-1/result', {
+      [RESULT]: () => (serverNow() <= START + opens ? resultOf({ answersOpenAt: at(opens), answers: [] }) : resultOf()),
+    });
+    expect(await screen.findByText(/08:10 Thứ Hai, 28\/12/)).toBeInTheDocument();
+    await pass(opens - MINUTE);
+    expect(page.count(RESULT)).toBe(1);
+    await pass(MINUTE + 2000);
+    expect(screen.getByRole('button', { name: /^Câu 1/ })).toBeInTheDocument();
+    await pass(4 * HOUR);
+    expect(page.count(RESULT)).toBe(2);
+  });
+
+  it('stays calm when every answer takes another time to arrive', async () => {
+    let answers = 0;
+    // The answer of the API is up to 800 ms old when it gets here.
+    const slow = () => {
+      const seen = current(false);
+      return new Promise((resolve) => setTimeout(() => resolve(seen), (answers++ % 3) * 400));
+    };
+    const page = open('/assignments/a-1/quiz', { [ONE]: slow });
+    await type('a');
+    for (let i = 2; i <= 6; i++) {
+      await pass(11 * MINUTE + 30_000);
+      await comeBack();
+      await pass(1000);
+      expect(page.count(ONE)).toBe(i);
+    }
+    // 57 minutes and 35 seconds have passed.
+    expect(screen.getByRole('timer')).toHaveTextContent(/22:[12]\d/);
+    expect(page.sent()).toEqual([]);
+    await pass(23 * MINUTE);
+    expect(page.sent()).toHaveLength(1);
   });
 });
 
@@ -452,6 +575,8 @@ describe('The due time during an attempt', () => {
     await pass(15_000);
     await comeBack();
     await pass(1000);
+    // It is not true any more.
+    expect(screen.queryByText(/Bài tập này đã hết hạn nộp/)).not.toBeInTheDocument();
     submit();
     expect(await screen.findByText(/Đúng 1\/2 câu/)).toBeInTheDocument();
     const [first, second] = page.sent();

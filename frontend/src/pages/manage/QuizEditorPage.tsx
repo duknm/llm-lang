@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: màn hỏi khôi phục nháp của bài về nhà viết "Đề"
 // 2026-12-30: soạn được đề của bài về nhà
 // 2026-12-29: không mở trang soạn cho bài đã bị xóa, mất quyền thì bỏ dữ liệu cũ; khóa "Xóa quiz" ở nháp cũ; đọc tên mục khi bấm Trước / Sau
 // 2026-12-29: hỏi trước khi xóa câu đã có nội dung; đầu trang và hàng nút trên điện thoại gọn lại, năm nút một hàng
@@ -654,17 +655,20 @@ function QuizEditor({ owner, ownerLink, quiz, language, draftKey, userId }: {
   }
 
   const isOutdated = !isSameBase(found.base, server.base);
+  const name = owner.isHomework ? 'Đề' : 'Quiz';
   return (
     <div className="p-4 sm:p-6">
       <section aria-label="Bản nháp chưa lưu" className="max-w-xl space-y-3 rounded-xl border border-line bg-surface p-4">
-        <h1 className="break-words font-bold text-ink">Quiz: {owner.title}</h1>
+        <h1 className="break-words font-bold text-ink">
+          {name}: {owner.title}
+        </h1>
         <p className="text-sm text-ink">
-          Quiz này có bản nháp chưa lưu trên máy này, soạn lúc {formatDateTime(new Date(found.savedAt).toISOString())}, gồm{' '}
+          {name} này có bản nháp chưa lưu trên máy này, soạn lúc {formatDateTime(new Date(found.savedAt).toISOString())}, gồm{' '}
           {found.content.questions.length} câu.
         </p>
         {isOutdated && (
           <StatusText tone="warning">
-            {quiz ? 'Quiz đã được sửa ở nơi khác' : 'Quiz đã bị xóa ở nơi khác'} sau khi bạn soạn nháp. Bạn mở bản nháp ra để
+            {name} {quiz ? 'đã được sửa ở nơi khác' : 'đã bị xóa ở nơi khác'} sau khi bạn soạn nháp. Bạn mở bản nháp ra để
             chép lại được, nhưng không lưu đè lên được.
           </StatusText>
         )}

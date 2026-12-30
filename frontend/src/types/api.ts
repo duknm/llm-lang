@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: MyAssignment và MyAssignmentResult có thêm serverNow
 // 2026-12-29: thêm type bài tập về nhà, mã lỗi QuizErrorCode; kết quả nộp quiz có submittedAt, isRepeat, answersOpenAt
 // 2026-12-29: thêm AdminUser; ghi chú lỗi 429 của đổi mật khẩu
 // 2026-12-29: thêm type kết quả của lớp theo từng bài quiz
@@ -614,6 +615,8 @@ export interface MyAssignment {
   closesInSeconds: number | null;
   /** null when the answers are not hidden, or not any more. */
   answersOpenAt: string | null;
+  /** The time by which the API worked all of this out: the clock of the device may be wrong. */
+  serverNow: string;
   /** The attempt that counts; null before the first one. */
   latest: {
     submittedAt: string;
@@ -629,6 +632,8 @@ export interface MyAssignment {
 /** The latest attempt. `answers` and `passages` are empty until `answersOpenAt`. */
 export interface MyAssignmentResult extends LearnerAttemptDetail {
   answersOpenAt: string | null;
+  /** See `MyAssignment`. */
+  serverNow: string;
 }
 
 export interface UpsertAssignmentInput {

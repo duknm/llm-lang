@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: được gia hạn thì xóa dòng lỗi hết hạn của lần nộp trước
 // 2026-12-30: nhận nguồn quiz (bài học hoặc bài về nhà); gửi mã lượt làm; hạn nộp cắt ngang; bài không giới hạn giờ có nháp
 // 2026-12-28: đánh dấu "đã nộp" trước mọi lần gửi, bỏ dấu khi gửi lỗi mà còn giờ; mỗi lúc một hộp thoại; bấm đúp "Thoát quiz" chỉ lùi một trang; thu lề chân trang để chữ không xuống dòng ở 360px
 // 2026-12-28: tạo file từ QuizSection: làm từng câu, đánh dấu, bảng số câu thay cho bấm nộp hai lần, hỏi trước khi rời; phần nộp, hết giờ, 409 và hai tab giữ nguyên logic
@@ -257,6 +258,8 @@ export function QuizAttempt({
 
   // Homework: the learner has got more time, or may be late now.
   useEffect(() => {
+    const isOpen = closesAt === null || closesAt > Date.now();
+    if (isOpen && submit.error instanceof ApiError && submit.error.code === ('AssignmentClosed' satisfies QuizErrorCode)) submit.reset();
     if (!isExpired || (end !== null && end <= Date.now())) return;
     setIsExpired(false);
     if (!submit.isPending) draft.save({ sent: false });

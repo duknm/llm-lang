@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thêm serverNow
 // 2026-12-29: tạo file, bài tập về nhà qua HTTP: JSON thật, mã lỗi, quyền
 
 using System.Net;
@@ -81,6 +82,8 @@ public class AssignmentApiTests
         });
         Assert.All(seen.Skip(1), text => Assert.Contains("\"scorePercent\":66", text));
         Assert.Contains("\"isRepeat\":true", seen[2]);
+        // In UTC and marked as such, or the browser would take it for local time.
+        Assert.All(seen.Skip(3), text => Assert.Matches("\"serverNow\":\"[^\"]+Z\"", text));
 
         // The attempt is used up; the due time passes, and the answers open.
         body = body with { clientId = Guid.NewGuid() };

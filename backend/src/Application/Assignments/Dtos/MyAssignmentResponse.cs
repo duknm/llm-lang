@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: trả thêm serverNow, cùng thời điểm dùng để xét quy tắc
 // 2026-12-29: tạo file
 
 namespace Llm.Application.Assignments.Dtos;
@@ -8,6 +9,7 @@ namespace Llm.Application.Assignments.Dtos;
 /// <param name="RefusalCode">Why nothing can be submitted now, one of ErrorCodes; null when it can.</param>
 /// <param name="ClosesInSeconds">Until the due time cuts off an attempt under way; null when it does not.</param>
 /// <param name="AnswersOpenAt">Null when the answers are not hidden, or not any more.</param>
+/// <param name="ServerNow">The time by which all of this was worked out, for a browser whose clock may be wrong.</param>
 /// <param name="Latest">Null before the first attempt.</param>
 public record MyAssignmentResponse(
     Guid Id,
@@ -27,4 +29,5 @@ public record MyAssignmentResponse(
     string? RefusalCode,
     long? ClosesInSeconds,
     DateTime? AnswersOpenAt,
+    DateTime ServerNow,
     MyLatestAttempt? Latest);

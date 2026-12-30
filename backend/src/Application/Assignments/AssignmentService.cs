@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: trả thêm serverNow, cùng thời điểm dùng để xét quy tắc
 // 2026-12-29: tạo file
 
 using Llm.Application.Abstractions;
@@ -65,9 +66,10 @@ public class AssignmentService(IAppDbContext db, ICurrentUser user, QuizService 
         var language = await db.Courses.Where(c => c.Id == row.CourseId)
             .Select(c => c.Language == null ? null : LanguageResponse.From(c.Language)).SingleOrDefaultAsync(ct);
 
-        var answersOpenAt = row.Terms.AnswersOpenAt(Now());
+        var now = Now();
+        var answersOpenAt = row.Terms.AnswersOpenAt(now);
         var (answers, passages) = answersOpenAt is null ? await QuizResults.ReadAnswersAsync(db, attempt, ct) : ([], []);
-        return new MyAssignmentResultResponse(language, attempt with { IsLatest = true }, answers, passages, answersOpenAt);
+        return new MyAssignmentResultResponse(language, attempt with { IsLatest = true }, answers, passages, answersOpenAt, now);
     }
 
     private async Task<Row> RequireAsync(Guid id, CancellationToken ct) =>
@@ -96,7 +98,7 @@ public class AssignmentService(IAppDbContext db, ICurrentUser user, QuizService 
             row.Id, row.CourseId, row.CourseSlug, row.CourseTitle, row.Title, row.Note,
             row.QuestionCount, row.PassPercent, row.TimeLimitMinutes, row.DueAt, row.AllowLate, row.MaxAttempts, row.AttemptCount,
             terms.StatusOf(row.Latest?.SubmittedAt, now), terms.RefusalCode(now, row.AttemptCount),
-            terms.ClosesInSeconds(now, row.AttemptCount), terms.AnswersOpenAt(now), row.Latest);
+            terms.ClosesInSeconds(now, row.AttemptCount), terms.AnswersOpenAt(now), now, row.Latest);
     }
 
     private Guid UserId() => user.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);

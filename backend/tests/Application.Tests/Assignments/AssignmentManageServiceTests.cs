@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-30: thứ tự Id của người được chọn
 // 2026-12-29: tạo file, bài tập về nhà phía người dạy
 
 using Llm.Application.Assignments;
@@ -175,6 +176,21 @@ public class AssignmentManageServiceTests
         await home.EnrollAsync(SeedIds.Author, home.Now);
         foreach (var stranger in new[] { SeedIds.Author2, SeedIds.Author })
             await BadRequestAsync(ErrorMessages.AssignmentLearnerUnknown, () => home.GiveAsync(f => f with { IsForWholeClass = false, LearnerIds = [Minh, stranger] }));
+    }
+
+    [Fact]
+    public async Task ChosenLearners_GetIdsInAFixedOrder()
+    {
+        var home = await CreateAsync();
+        // EF inserts in Id order: two requests that insert the same people in another order could wait for each other.
+        foreach (var chosen in new[] { new[] { Linh, Minh, Learner }, [Learner, Linh, Minh] })
+        {
+            var id = await home.GiveAsync(f => f with { IsForWholeClass = false, LearnerIds = chosen });
+            await using var db = home.Db();
+            var rows = (await db.AssignmentLearners.Where(l => l.AssignmentId == id).ToListAsync()).OrderBy(l => l.Id).ToList();
+            Assert.Equal(chosen.Order(), rows.Select(l => l.UserId));
+            Assert.All(rows, row => Assert.Equal(7, row.Id.Version));
+        }
     }
 
     [Fact]
