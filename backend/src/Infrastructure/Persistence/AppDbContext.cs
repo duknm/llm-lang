@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm DbSet lượt làm lại câu sai
 // 2026-12-29: thêm DbSet bài tập về nhà
 // 2026-12-28: LockCourseAsync đóng transaction khi khóa dòng bị lỗi
 // 2026-12-28: thêm LockCourseAsync
@@ -41,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider c
     public DbSet<QuizPassage> QuizPassages => Set<QuizPassage>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<QuizAttemptAnswer> QuizAttemptAnswers => Set<QuizAttemptAnswer>();
+    public DbSet<MistakeAnswer> MistakeAnswers => Set<MistakeAnswer>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<AssignmentLearner> AssignmentLearners => Set<AssignmentLearner>();
     public DbSet<UserWordForm> UserWordForms => Set<UserWordForm>();

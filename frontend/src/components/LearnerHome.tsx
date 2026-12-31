@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm dòng số câu sai cần làm lại
 // 2026-12-30: thêm khung Bài cần nộp
 // 2026-12-29: khóa khác là các thẻ (CourseCards)
 // 2026-12-29: Học tiếp và Ôn tập cạnh nhau từ md, cao bằng nhau, dùng hết chiều ngang; khóa khác mỗi khóa một dòng
@@ -6,7 +7,7 @@
 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, KeyRound, Layers, PlayCircle } from 'lucide-react';
+import { BookOpen, ChevronRight, KeyRound, Layers, NotebookPen, PlayCircle } from 'lucide-react';
 import { apiClient, isEndpointUnavailableError } from '@/api/client';
 import { AssignmentsToDo } from '@/components/AssignmentsToDo';
 import { Cat } from '@/components/Cat';
@@ -14,7 +15,9 @@ import { CourseCards } from '@/components/CourseCards';
 import { PrivateBadge } from '@/components/PrivateBadge';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Card, ProgressBar, buttonClass } from '@/components/ui/primitives';
+import { deviceTime, useReloadAt } from '@/lib/assignments';
 import { canOpenLessons, findNextLesson, isFinished, readLastCourseId } from '@/lib/courseProgress';
+import { useMistakesSummary } from '@/lib/mistakes';
 import { useReviewSources } from '@/lib/reviewSources';
 import type { CourseSummary, User } from '@/types/api';
 
@@ -150,6 +153,24 @@ function ReviewToday({ user }: { user: User }) {
   );
 }
 
+/** Nothing at all when no question is due, while loading, or with an older API: the menu leads to the book as well. */
+function MistakesToDo() {
+  const query = useMistakesSummary();
+  const summary = shownData(query);
+  useReloadAt(query, summary?.nextDueAt ? [deviceTime(summary.nextDueAt, summary, query.dataUpdatedAt)] : []);
+  if (!summary?.dueCount) return null;
+  return (
+    <Link
+      to="/mistakes"
+      className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 font-medium text-ink hover:bg-raised"
+    >
+      <NotebookPen aria-hidden="true" className="h-5 w-5 shrink-0 text-accent-text" />
+      <span className="min-w-0 flex-1">Bạn có {summary.dueCount} câu sai cần làm lại</span>
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-muted" />
+    </Link>
+  );
+}
+
 /** Home page of a logged in user. Its parts load on their own: when one fails, the others still show. */
 export function LearnerHome({ user }: { user: User }) {
   const query = useQuery({ queryKey: ['courses'], queryFn: () => apiClient.getCourses() });
@@ -162,6 +183,7 @@ export function LearnerHome({ user }: { user: User }) {
       <h1 className="break-words text-2xl font-bold text-ink">Chào {user.displayName}</h1>
 
       <AssignmentsToDo />
+      <MistakesToDo />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">

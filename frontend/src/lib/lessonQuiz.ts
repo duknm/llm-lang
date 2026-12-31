@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: kết quả quiz dẫn tới Sổ câu sai; nộp xong thì làm mới sổ
 // 2026-12-30: thêm lessonQuizSource
 // 2026-12-28: bấm đúp nút thoát chỉ lùi một trang
 // 2026-12-28: tạo file, phần dùng chung của trang bài học và trang làm quiz
@@ -7,10 +8,14 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { refreshMistakes } from '@/lib/mistakes';
 import type { QuizSource } from '@/lib/quizSource';
-import type { LessonDetail } from '@/types/api';
+import type { LessonDetail, UserRole } from '@/types/api';
 
-export const lessonQuizSource = (lesson: Pick<LessonDetail, 'id' | 'title' | 'courseSlug' | 'nextLessonId'>): QuizSource => ({
+export const lessonQuizSource = (
+  lesson: Pick<LessonDetail, 'id' | 'title' | 'courseSlug' | 'nextLessonId'>,
+  role: UserRole | undefined
+): QuizSource => ({
   id: lesson.id,
   title: lesson.title,
   heading: 'Quiz cuối bài',
@@ -19,6 +24,8 @@ export const lessonQuizSource = (lesson: Pick<LessonDetail, 'id' | 'title' | 'co
   closing: null,
   keepsDraftWhenGone: false,
   canRestart: true,
+  // Not for the owner of the course, and who that is the lesson does not say.
+  fillsMistakeBook: role === 'Learner',
   backLabel: 'Về bài học',
   next: lesson.nextLessonId
     ? { label: 'Bài tiếp theo', to: `/lessons/${lesson.nextLessonId}` }
@@ -55,5 +62,6 @@ export function useLessonRefresh(lessonId: string) {
     for (const queryKey of [['lesson', lessonId], ['course'], ['courses'], ['my-profile']]) {
       void queryClient.invalidateQueries({ queryKey });
     }
+    refreshMistakes(queryClient);
   };
 }

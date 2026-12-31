@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm fillsMistakeBook
 // 2026-12-29: tạo file, nơi chứa quiz mà trang làm bài đang mở: bài học hoặc bài về nhà
 
 import { useEffect, useState } from 'react';
@@ -32,6 +33,8 @@ export interface QuizSource {
   keepsDraftWhenGone: boolean;
   /** Whether "Làm lại" may be offered after an attempt. */
   canRestart: boolean;
+  /** Wrong answers go into the learner's book of mistakes, which the result then says. */
+  fillsMistakeBook: boolean;
   backLabel: string;
   /** Where to go after passing. */
   next: { label: string; to: string } | null;

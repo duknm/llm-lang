@@ -578,6 +578,57 @@ namespace Llm.Infrastructure.Persistence.Migrations
                     b.ToTable("lesson_word_sets", (string)null);
                 });
 
+            modelBuilder.Entity("Llm.Domain.Entities.MistakeAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GivenAnswer")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("given_answer");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_correct");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("prompt");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mistake_answers");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_mistake_answers_question_id");
+
+                    b.HasIndex("UserId", "QuestionId")
+                        .HasDatabaseName("ix_mistake_answers_user_id_question_id");
+
+                    b.ToTable("mistake_answers", (string)null);
+                });
+
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1442,6 +1493,27 @@ namespace Llm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_lesson_word_sets_lessons_lesson_id");
 
                     b.Navigation("Lesson");
+                });
+
+            modelBuilder.Entity("Llm.Domain.Entities.MistakeAnswer", b =>
+                {
+                    b.HasOne("Llm.Domain.Entities.QuizQuestion", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mistake_answers_quiz_questions_question_id");
+
+                    b.HasOne("Llm.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mistake_answers_users_user_id");
+
+                    b.Navigation("Question");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Llm.Domain.Entities.Quiz", b =>

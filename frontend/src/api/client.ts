@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm API của Sổ câu sai
 // 2026-12-30: thêm uploadPicture, getPictures, deletePictures: gọi /images của chính web, không phải API
 // 2026-12-29: thêm API bài tập về nhà, ApiError.code; submitQuiz nhận clientId
 // 2026-12-29: thêm resetUserPassword, deleteUser, changePassword; 401 trong lúc đang đổi mật khẩu thì chờ token mới rồi gửi lại
@@ -33,6 +34,8 @@ import type {
   AssignmentResults,
   AssignmentSummary,
   AuthResponse,
+  CheckMistakeInput,
+  CheckMistakeResult,
   CourseDetail,
   CourseLearners,
   CourseQuiz,
@@ -50,6 +53,8 @@ import type {
   ManageDashboardStats,
   ManageLessonWords,
   ManageQuiz,
+  Mistakes,
+  MistakesSummary,
   MyAssignment,
   MyAssignmentResult,
   PictureDeletion,
@@ -476,6 +481,29 @@ export const apiClient = {
   /** 404 before the first attempt. */
   getMyAssignmentResult(id: string): Promise<MyAssignmentResult> {
     return requestJson<MyAssignmentResult>(`/api/assignments/${encodeURIComponent(id)}/result`);
+  },
+
+  // The learner's book of mistakes. An older API answers 404.
+
+  getMistakes(): Promise<Mistakes> {
+    return requestJson<Mistakes>('/api/mistakes');
+  },
+
+  getMistakesSummary(): Promise<MistakesSummary> {
+    return requestJson<MistakesSummary>('/api/mistakes/summary');
+  },
+
+  /** At most 20 questions that can be answered now, in the order to ask them. */
+  getMistakePractice(courseId: string | null): Promise<Mistakes> {
+    return requestJson<Mistakes>(`/api/mistakes/practice${courseId ? `?${new URLSearchParams({ courseId })}` : ''}`);
+  },
+
+  /** 404 when the question is not in the book any more, 409 when it was edited after it was loaded. */
+  checkMistake(questionId: string, input: CheckMistakeInput): Promise<CheckMistakeResult> {
+    return requestJson<CheckMistakeResult>(`/api/mistakes/${encodeURIComponent(questionId)}/answers`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   enrollCourse(slug: string): Promise<{ enrolled: boolean }> {
