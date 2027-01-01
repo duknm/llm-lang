@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: chỉ báo ở ô gõ sai; lỗi nhận được focus; hai chương trùng tên
 // 2027-01-01: tạo file, khung "Lấy câu từ khóa này" của trang soạn quiz
 
 import { useId, useState } from 'react';
@@ -36,13 +37,14 @@ function CountRow({ label, available, value, lockedSum, onChange }: {
   label: string;
   available: number;
   value: string;
-  /** Chosen on the other level instead: shown, but not to be changed here. Null when nothing is. */
+  /** Chosen on the other level instead: shown, but not to be changed here. Null when nothing is, NaN when it is no count. */
   lockedSum: number | null;
   onChange: (value: string) => void;
 }) {
   const noteId = useId();
-  const count = lockedSum ?? readCount(value);
-  const problem = Number.isNaN(count) ? 'Nhập số nguyên.' : lockedSum === null && count > available ? `Chỉ có ${available} câu.` : null;
+  const count = readCount(value);
+  const isWrong = lockedSum === null && Number.isNaN(count);
+  const problem = isWrong ? 'Nhập số nguyên.' : lockedSum === null && count > available ? `Chỉ có ${available} câu.` : null;
   return (
     <div className="flex items-center gap-2">
       <div id={noteId} className="text-right text-xs text-ink-muted">
@@ -56,11 +58,11 @@ function CountRow({ label, available, value, lockedSum, onChange }: {
         max={MAX_QUESTIONS}
         aria-label={`Số câu lấy từ ${label}`}
         aria-describedby={noteId}
-        aria-invalid={Number.isNaN(count) || undefined}
+        aria-invalid={isWrong || undefined}
         className="h-11 w-20 shrink-0 md:h-9"
         placeholder="0"
         disabled={lockedSum !== null || (available === 0 && !value)}
-        value={lockedSum ?? value}
+        value={lockedSum === null ? value : Number.isNaN(lockedSum) ? '' : lockedSum}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -304,7 +306,7 @@ export function QuizMixPanel({
         </form>
       )}
       {error && (
-        <StatusText tone="danger" role="alert">
+        <StatusText tone="danger" role="alert" data-field="mix-notice" tabIndex={-1}>
           {error}
         </StatusText>
       )}
@@ -318,8 +320,9 @@ export function QuizMixPanel({
                   : 'Không lấy được câu nào.'}
               </StatusText>
               <ul className="space-y-1">
-                {result.map((row) => (
-                  <li key={row.name} className="break-words">{mixRowText(row)}</li>
+                {/* Two chapters can have the same name. */}
+                {result.map((row, index) => (
+                  <li key={index} className="break-words">{mixRowText(row)}</li>
                 ))}
               </ul>
             </>

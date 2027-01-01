@@ -518,15 +518,18 @@ Người dạy lấy câu ngẫu nhiên từ quiz của các bài trong khóa, c
 - Chọn số câu theo chương, hoặc theo từng bài trong chương, không cả hai cùng lúc. Lọc được theo loại câu.
 - **Bài đọc đi cả cụm.** Chỉ lấy khi mọi câu của nó đúng loại đã lọc, và không bao giờ vượt số câu xin: "xin 10, lấy được 8, vì bài đọc đi cả cụm". Trong một bài đọc có hai câu giống hệt nhau thì chỉ giữ một.
 - **Không lấy câu trùng**, cũng không trùng với câu đang có trong đề. Trùng hay không là theo `RevisionOf`, cùng cách với Sổ câu sai.
-- Mọi câu có cơ hội như nhau. Bật "Ưu tiên câu lớp hay sai" thì câu sai nhiều dễ được lấy hơn; bài đọc tính theo tỉ lệ sai trung bình của các câu. Chỉ tính câu trả lời có đề bài còn giống đề hiện tại. Số câu lấy được vẫn bằng lúc tắt.
+- Mọi câu có cơ hội như nhau. Bật "Ưu tiên câu lớp hay sai" thì câu sai nhiều dễ được lấy hơn; bài đọc tính theo tỉ lệ sai trung bình của các câu. Chỉ tính câu trả lời có đề bài còn giống đề hiện tại. Bật ưu tiên không làm một mục lấy ít câu đi để được câu hay sai. Chỉ khi nhiều mục tranh nhau câu trùng hoặc chỗ bài đọc thì số câu mới có thể lệch với lúc tắt.
+- Cùng một bài đọc có bản dài, bản ngắn: bản nhiều câu hơn số xin bị bỏ trước khi loại bản trùng, nên không che bản ngắn. Lý do thiếu vẫn tính cả những bản quá dài.
+- Xin từ hai mục trở lên mà có mục thiếu: thử lại theo thứ tự mục khác, tổng cộng tối đa 10 lượt, giữ lượt nhiều câu nhất. Không bảo đảm là nhiều nhất có thể. Lượt đầu đủ thì dùng luôn.
 - Giữ thứ tự của khóa, hoặc "Trộn thứ tự câu" (cụm vẫn đứng cạnh nhau). Không trộn lựa chọn.
 - Câu lấy về là **bản chép**: có giải thích, hình, công thức, từ được kiểm tra, không có `Id`. Sửa nó không đổi quiz gốc. Câu sai ở bản chép và bản gốc là một câu trong Sổ câu sai, miễn là chưa sửa.
 - Đề tối đa 100 câu, 20 bài đọc; vượt thì báo trước khi lấy.
 
-**Sau khi lấy:** số câu từng chương kèm lý do nếu thiếu; "Bỏ lượt vừa lấy"; ở từng câu có "Đổi câu khác", câu của bài đọc thì "Đổi cả bài đọc". Câu đã đổi đi không quay lại trong lần mở trang đó. Câu đã sửa tay, hoặc câu tự thêm vào bài đọc vừa lấy, thì hỏi trước khi mất. Tải lại trang thì các câu vẫn còn trong nháp nhưng không đổi hay bỏ theo lượt được nữa.
+**Sau khi lấy:** số câu từng chương kèm lý do nếu thiếu; "Bỏ lượt vừa lấy"; ở từng câu có "Đổi câu khác", câu của bài đọc thì "Đổi cả bài đọc". Bài đọc đã bị xóa khỏi nháp, hay có câu đã tách ra, thì nhãn ghi rõ câu nào sẽ bị đổi ("Đổi câu 2 đến 4"). Câu đã đổi đi không quay lại trong lần mở trang đó. Câu đã sửa tay, hoặc câu tự thêm vào bài đọc vừa lấy, thì hỏi trước khi mất. Trong lúc chờ vẫn xem được mục khác; có kết quả hoặc lỗi thì trang mở lại mục đã bấm và đưa focus tới lời báo. Tải lại trang thì các câu vẫn còn trong nháp nhưng không đổi hay bỏ theo lượt được nữa.
 
 **API:** `POST /api/manage/courses/{id}/quiz-mix`, chỉ đọc, không lưu gì. `avoid` là những câu không được lấy: câu trong đề, **bản gốc** của câu đã lấy rồi sửa tay, và câu đã đổi đi. Máy chủ chuẩn hóa `avoid` như lúc lưu rồi mới so. Tối đa 300 câu và 100 bài đọc; đầy thì trang bỏ câu đã đổi đi lâu nhất. `GET .../quizzes` có thêm `questionGroups` để khung biết mỗi bài có bao nhiêu câu loại nào. API cũ không có trường đó thì mọi lối vào ẩn đi.
 - Đo ngày 01/01/2027 trên Postgres 18 ở máy, khóa 1.000 câu, 40 người học, 40.000 câu trả lời (trung vị, kể cả kiểm tra phiên): lấy 100 câu 15 đến 21 ms (5 lệnh SQL), có ưu tiên câu hay sai khoảng 80 ms (7 lệnh), `GET .../quizzes` 14 đến 16 ms (7 lệnh).
+- Đo lại cùng ngày với dữ liệu nặng hơn (bài đọc dài, 100 cụm), năm chương, phải thử lại đủ 10 lượt: khoảng 50 ms; có ưu tiên câu hay sai khoảng 280 ms, tắt JIT của Postgres thì khoảng 150 ms. Bản trước khi thêm phần thử lại cũng 297 ms, nên chậm là do truy vấn câu trả lời, không phải do thử lại.
 
 **Nợ**
 - Bài đọc có nhiều câu hơn số câu xin thì không bao giờ được lấy. Các bài đọc dài ngắn khác nhau mà số câu xin chỉ nhỉnh hơn một cụm thì cơ hội chỉ gần bằng nhau.
@@ -537,12 +540,13 @@ Người dạy lấy câu ngẫu nhiên từ quiz của các bài trong khóa, c
 
 Nút "In đề" ở tab Quiz của bài, trang kết quả của một bài, và bài về nhà (cả bản nháp đã có đề). Mở một trang xem trước, bấm "In" là hộp thoại in của trình duyệt; lưu PDF cũng ở đó.
 
-- In **bản đã lưu**. Trên máy còn nháp khác bản đã lưu thì trang nói rõ, không đụng vào nháp.
+- In **bản đã lưu**, tải mới mỗi lần mở trang (key `manage-quiz-print`, không dùng chung cache với chỗ xem quiz), và không tự đổi khi trang đang mở. Tải lỗi thì không có nút "In". Tên đề đi theo tên bài mới nhất cho tới khi người dạy gõ tên khác. Trên máy còn nháp khác bản đã lưu thì trang nói rõ, không đụng vào nháp.
 - Tùy chọn, không lưu lại: tên đề (cũng là tên file PDF), thời gian, dòng "Họ tên, Lớp, Điểm", cỡ chữ vừa / to, phần đáp án (không in, bảng đáp án, bảng kèm giải thích). Mặc định không in đáp án.
 - **Phần đề không bao giờ có đáp án, chữ của câu nghe hay từ được kiểm tra**, kể cả dạng ẩn: chọn không in đáp án thì chúng không có trong trang. Lớp MathML ẩn của công thức cũng bỏ khi in, nên file PDF không có chữ thừa để tìm hay chép.
 - Giấy A4, lề 15 mm, luôn đen trên trắng (`.paper`), số trang "Trang 1" không có tổng. Câu không bị cắt đôi; lời "Đọc đoạn văn và trả lời câu ..." và dòng nguồn đi cùng bài đọc; bài đọc dài được sang trang. Đáp án bắt đầu ở trang mới.
-- Lựa chọn xếp 4, 2 hoặc 1 cột: đo bề ngang thật sau khi font và hình tải xong (`arrangeOptions`), vì đếm chữ thì sai với công thức, hình và chữ Hán.
-- Nút "In" khóa tới khi font và hình tải xong, chờ tối đa 30 giây. Hình lỗi thì nêu câu nào, có nút tải lại, vẫn in được.
+- Lựa chọn xếp 4, 2 hoặc 1 cột: đo bề ngang thật sau khi font và hình tải xong (`arrangePaper`), vì đếm chữ thì sai với công thức, hình và chữ Hán.
+- Công thức không xuống dòng được (phân số, căn dài) mà rộng hơn chỗ của nó thì riêng nó nhỏ lại. Để nó tràn thì Chrome thu nhỏ **cả tờ đề** khi in.
+- Nút "In" khóa tới khi font và hình tải xong, chờ tối đa 30 giây. Hình lỗi thì nêu câu nào, có nút tải lại (cũng chờ tối đa 30 giây), vẫn in được.
 - Câu nghe ghi "(câu nghe)"; chữ cần đọc nằm ở phần đáp án. Trang báo trước có bao nhiêu câu nghe.
 - Chỉ dùng API có sẵn nên chạy được cả với API cũ. Khóa của người khác thì API trả 403.
 - `@page` nằm trong trang in và mất khi rời trang, nên in các trang khác không đổi.
@@ -550,5 +554,6 @@ Nút "In đề" ở tab Quiz của bài, trang kết quả của một bài, và
 **Nợ**
 - Bản xem trước không có chỗ sang trang; phải xem trong hộp thoại in.
 - Ngày giờ và địa chỉ web chỉ tự ẩn ở Chrome và Edge. Trình duyệt khác thì tự tắt "Đầu trang và chân trang"; trang có nhắc.
+- Công thức quá dài trong cột "Giải thích" có thể nhỏ tới khó đọc.
 - Hình trong đề cao tối đa 100 mm, trong lựa chọn 45 mm.
 - Chưa in ra giấy thật, chưa thử Safari, Firefox và điện thoại thật.

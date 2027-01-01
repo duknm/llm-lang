@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: lấy câu, đổi câu xong thì mở lại mục đã bấm và đưa focus tới lời báo; nhãn nút nói đúng những câu sẽ bị đổi
 // 2027-01-01: khung "Lấy câu từ khóa này", đổi câu vừa lấy, bỏ lượt vừa lấy
 // 2026-12-30: báo hình tải lỗi lấy mô tả từ chữ thật; hình ở lựa chọn không gửi đi thì không khóa Lưu
 // 2026-12-30: chèn hình vào mọi ô nhận công thức; không lưu được khi hình chưa tải xong; báo hình trong nháp chưa có trên web
@@ -61,7 +62,7 @@ import {
   toQuizInput,
 } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizBase, QuizForm, QuizItem, QuizProblem } from '@/lib/quizForm';
-import { countLeft, describeLoss, findUnit, replaceUnits, toAvoid, toTaken } from '@/lib/quizMix';
+import { countLeft, describeLoss, findUnit, replaceUnits, swapTarget, toAvoid, toTaken } from '@/lib/quizMix';
 import type { MixRow, MixUnit, TakenUnit } from '@/lib/quizMix';
 import {
   assignPassage,
@@ -256,14 +257,15 @@ function QuizForms({
     onSuccess: () => finish('Đã xóa quiz.'),
   });
   const mix = useMutation({ mutationFn: (input: QuizMixInput) => apiClient.mixQuiz(courseId, input) });
-  /** Of the mixing under way: what to focus when it ends. A second click can come before anything is drawn as locked. */
-  const mixTarget = useRef<string | null>(null);
+  /** Of the mixing under way: what to open and focus when it ends. A second click can come before anything is drawn as locked. */
+  const mixTarget = useRef<{ item: QuizItem; field: string } | null>(null);
   /** How many have ended: a quick answer comes before `isPending` has ever been drawn. */
   const [mixEnds, setMixEnds] = useState(0);
   // Only when nothing is pending are the fields open again.
   useEffect(() => {
     if (mix.isPending || !mixTarget.current) return;
-    setTarget({ field: mixTarget.current });
+    // Something else may have been opened meanwhile, also the list or the preview.
+    goTo(mixTarget.current.item, mixTarget.current.field);
     mixTarget.current = null;
   }, [mix.isPending, mixEnds]);
   const isSaving = save.isPending || remove.isPending;
@@ -379,14 +381,14 @@ function QuizForms({
   };
 
   const getKey = () => nextKey.current++;
-  /** `place`: the item it was asked for from, and its control there. */
+  /** `item`: where it was asked for from. */
   const startMix = (
     input: Omit<QuizMixInput, 'avoid' | 'exceptLessonId'>,
-    place: { item: QuizItem; field: string },
+    item: QuizItem,
     onMixed: (mixed: QuizMix) => void
   ) => {
     if (mixTarget.current || isPending) return;
-    mixTarget.current = place.field;
+    mixTarget.current = { item, field: 'mix-notice' };
     setMixNotice(null);
     mix.mutate(
       { ...input, exceptLessonId: owner.isHomework ? null : owner.id, avoid: toAvoid(form, taken, swapped) },
@@ -394,7 +396,7 @@ function QuizForms({
         onSuccess: onMixed,
         onError: (failure) =>
           setMixNotice({
-            item: place.item,
+            item,
             tone: 'danger',
             text: getUserErrorMessage(failure, 'Không lấy được câu. Vui lòng thử lại.', 'Không tìm thấy khóa học này nữa.'),
           }),
@@ -405,7 +407,7 @@ function QuizForms({
   const takeMix = ({ picks, names, types, prefersMissed, isShuffled, chapterOf }: MixWish) =>
     startMix(
       { picks, types, prefersMissed, isShuffled, passageRoom: MAX_PASSAGES - form.passages.length },
-      { item: 'settings', field: 'mix-take' },
+      'settings',
       (mixed) => {
         const takeId = getKey();
         const added = toTaken(
@@ -425,7 +427,7 @@ function QuizForms({
           ...prev,
           { id: takeId, rows: mixed.picks.map((pick, index) => ({ ...pick, name: names[index], wantedCount: picks[index].count })) },
         ]);
-        mixTarget.current = 'mix-result';
+        mixTarget.current = { item: 'settings', field: 'mix-result' };
       }
     );
   const undoable = taken.filter((unit) => countLeft(form, unit) > 0);
@@ -442,7 +444,7 @@ function QuizForms({
   };
   const swapUnit = (unit: TakenUnit, item: number) => {
     const loss = describeLoss(form, [unit]);
-    if (loss && !window.confirm(`Đổi ${unit.passageKey === null ? 'câu này' : 'cả bài đọc'}? Sẽ mất ${loss}.`)) return;
+    if (loss && !window.confirm(`Đổi ${swapTarget(form, unit)}? Sẽ mất ${loss}.`)) return;
     const oldCount = countLeft(form, unit);
     const { types, prefersMissed, pick, takeId } = unit;
     const leavingPassages = form.passages.filter(({ key }) => key === unit.passageKey).length;
@@ -451,7 +453,7 @@ function QuizForms({
         picks: [{ ...pick, count: oldCount }], types, prefersMissed, isShuffled: false,
         passageRoom: MAX_PASSAGES - form.passages.length + leavingPassages,
       },
-      { item, field: 'swap' },
+      item,
       (mixed) => {
         if (mixed.questions.length === 0) {
           const where = pick.lessonId ? 'bài' : 'chương';
@@ -475,7 +477,7 @@ function QuizForms({
           text: oldCount === 1 ? 'Đã đổi sang câu này.' : `Đã đổi ${oldCount} câu của bài đọc cũ thành ${added.questions.length} câu mới.`,
         });
         select(newItem);
-        mixTarget.current = 'heading';
+        mixTarget.current = { item: newItem, field: 'mix-notice' };
       }
     );
   };
@@ -493,6 +495,7 @@ function QuizForms({
     const question = form.questions[index];
     if (question) {
       const unit = findUnit(taken, question.key);
+      const target = unit && swapTarget(form, unit);
       return (
         <QuizQuestionEditor
           key={question.key}
@@ -510,10 +513,17 @@ function QuizForms({
           hasFormulaBar={hasFormulaBar}
           notice={
             mixNotice?.item === question.key && (
-              <StatusText tone={mixNotice.tone} role={mixNotice.tone === 'danger' ? 'alert' : 'status'}>{mixNotice.text}</StatusText>
+              <StatusText
+                tone={mixNotice.tone}
+                role={mixNotice.tone === 'danger' ? 'alert' : 'status'}
+                data-field="mix-notice"
+                tabIndex={-1}
+              >
+                {mixNotice.text}
+              </StatusText>
             )
           }
-          swapLabel={unit && (mix.isPending ? 'Đang tìm câu khác...' : unit.original.passage ? 'Đổi cả bài đọc' : 'Đổi câu khác')}
+          swapLabel={unit && (mix.isPending ? 'Đang tìm câu khác...' : target === 'câu này' ? 'Đổi câu khác' : `Đổi ${target}`)}
           onSwap={() => swapUnit(unit!, question.key)}
           onChange={(changes) => update((prev) => prev.map((d) => (d.key === question.key ? { ...d, ...changes } : d)))}
           onAssign={(passageKey) => update((prev) => assignPassage(prev, question.key, passageKey))}

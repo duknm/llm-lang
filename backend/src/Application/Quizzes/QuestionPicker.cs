@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: bỏ cụm quá dài trước khi loại bản trùng; nhiều mục tranh nhau thì thử lại theo thứ tự khác
 // 2027-01-01: tạo file, lấy câu ngẫu nhiên để ghép đề
 
 using Llm.Domain.Entities;
@@ -35,6 +36,9 @@ public static class QuestionPicker
 
     public record Taken(IReadOnlyList<QuestionUnit> Units, MixShortfall? Shortfall);
 
+    /// <summary>How many orders of `wanted` are tried when something falls short. It need not be the best one there is.</summary>
+    private const int MaxTries = 10;
+
     /// <summary>
     /// One result for each of `wanted`. No question is taken twice, nor one of `avoid`. `passageRoom` is for all of them
     /// together. No count may be above 100.
@@ -42,12 +46,37 @@ public static class QuestionPicker
     public static IReadOnlyList<Taken> Pick(
         IReadOnlyList<Wanted> wanted, IEnumerable<string> avoid, int passageRoom, bool prefersMissed, Random random)
     {
-        var used = avoid.ToHashSet();
-        var results = new Taken[wanted.Count];
+        var avoided = avoid.ToHashSet();
         // Whoever can spare the least goes first: a question that is in two lessons should not leave one of them short.
         var order = Enumerable.Range(0, wanted.Count).OrderBy(i =>
-            wanted[i].Units.Where(u => !u.Revisions.Any(used.Contains)).SelectMany(u => u.Revisions).Distinct().Count() - wanted[i].Count);
-        foreach (var index in order.ToList())
+            wanted[i].Units.Where(u => !u.Revisions.Any(avoided.Contains)).SelectMany(u => u.Revisions).Distinct().Count() - wanted[i].Count)
+            .ToArray();
+        var best = PickInOrder(order, wanted, avoided, passageRoom, prefersMissed, random);
+
+        // That is only a guess. What still falls short goes first the next time, or chance decides when that was tried already.
+        var (last, tried) = (best, new List<int[]> { order });
+        while (wanted.Count > 1 && best.Any(t => t.Shortfall is not null) && tried.Count < MaxTries)
+        {
+            order = order.OrderBy(i => last[i].Shortfall is null).ToArray();
+            // With few parts there may be no new order left, so not for ever.
+            for (var i = 0; i < MaxTries && tried.Any(order.SequenceEqual); i++)
+                random.Shuffle(order);
+            tried.Add(order);
+            last = PickInOrder(order, wanted, avoided, passageRoom, prefersMissed, random);
+            if (last.Sum(SizeOf) > best.Sum(SizeOf))
+                best = last;
+        }
+        return best;
+    }
+
+    private static int SizeOf(Taken taken) => taken.Units.Sum(u => u.Size);
+
+    private static Taken[] PickInOrder(
+        int[] order, IReadOnlyList<Wanted> wanted, HashSet<string> avoided, int passageRoom, bool prefersMissed, Random random)
+    {
+        var used = avoided.ToHashSet();
+        var results = new Taken[wanted.Count];
+        foreach (var index in order)
         {
             results[index] = PickOne(wanted[index], used, passageRoom, prefersMissed, random);
             used.UnionWith(results[index].Units.SelectMany(u => u.Revisions));
@@ -64,35 +93,45 @@ public static class QuestionPicker
         if (prefersMissed)
             shuffled = shuffled.OrderByDescending(u => u.WrongShare ?? -1).ToArray();
 
-        var units = WithoutCopies(shuffled);
+        // What is too long can never be taken, so it must not keep out a shorter copy either.
+        var fitting = shuffled.Where(u => u.Size <= wanted.Count).ToArray();
+        var units = WithoutCopies(fitting, fitting);
         var total = LargestTotal(units, wanted.Count, passageRoom);
-        if (total < wanted.Count && units.Count < shuffled.Length)
+        var totalWithRoom = total;
+        if (total < wanted.Count)
         {
-            // The same passage with fewer questions may have kept out the one that is needed.
-            var longestFirst = WithoutCopies(shuffled.OrderByDescending(u => u.Size));
-            var longestTotal = LargestTotal(longestFirst, wanted.Count, passageRoom);
-            if (longestTotal > total)
-                (units, total) = (longestFirst, longestTotal);
+            totalWithRoom = LargestTotal(units, wanted.Count, units.Count);
+            // The same passage with more or fewer questions may have kept out the one that is needed.
+            foreach (var preferred in new[] { fitting.OrderByDescending(u => u.Size), fitting.OrderBy(u => u.Size) })
+            {
+                var others = WithoutCopies(fitting, preferred);
+                var othersTotal = LargestTotal(others, wanted.Count, passageRoom);
+                if (othersTotal > total)
+                    (units, total) = (others, othersTotal);
+                totalWithRoom = Math.Max(totalWithRoom, LargestTotal(others, wanted.Count, others.Count));
+            }
         }
 
         MixShortfall? shortfall =
             total == wanted.Count ? null
-            : total < LargestTotal(units, wanted.Count, units.Count) ? MixShortfall.NoPassageRoom
-            : units.Sum(u => u.Size) <= wanted.Count ? MixShortfall.NotEnough
+            : total < totalWithRoom ? MixShortfall.NoPassageRoom
+            // Of everything there is, also what is too long.
+            : shuffled.SelectMany(u => u.Revisions).Distinct().Count() <= total ? MixShortfall.NotEnough
             : MixShortfall.WholePassages;
         return new Taken(Choose(units, total, passageRoom, prefersMissed, random), shortfall);
     }
 
-    private static List<QuestionUnit> WithoutCopies(IEnumerable<QuestionUnit> units)
+    /// <summary>In the order of `units`. Of two with the same question, the one that comes first in `preferred` stays.</summary>
+    private static List<QuestionUnit> WithoutCopies(QuestionUnit[] units, IEnumerable<QuestionUnit> preferred)
     {
         var seen = new HashSet<string>();
-        var kept = new List<QuestionUnit>();
-        foreach (var unit in units.Where(u => !u.Revisions.Any(seen.Contains)))
+        var kept = new HashSet<QuestionUnit>(ReferenceEqualityComparer.Instance);
+        foreach (var unit in preferred.Where(u => !u.Revisions.Any(seen.Contains)))
         {
             kept.Add(unit);
             seen.UnionWith(unit.Revisions);
         }
-        return kept;
+        return units.Where(kept.Contains).ToList();
     }
 
     private static int LargestTotal(IReadOnlyList<QuestionUnit> units, int count, int passageRoom)

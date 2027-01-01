@@ -1,9 +1,10 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nói đúng những câu sẽ bị đổi, cả khi bài đọc đã bị xóa khỏi nháp
 // 2027-01-01: tạo file, ghép đề từ câu có sẵn trong khóa: câu đã lấy, câu cần tránh, đổi câu, bỏ lượt
 
 import { findProblems, newQuestion, quizGroups, toQuestionDraft, toQuestionInputs } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizForm } from '@/lib/quizForm';
-import { gatherPassages, groupByPassage } from '@/lib/quizPassages';
+import { gatherPassages, groupByPassage, questionRange } from '@/lib/quizPassages';
 import type {
   CourseQuizSummary,
   MixShortfall,
@@ -131,6 +132,19 @@ export function describeLoss(form: QuizForm, units: TakenUnit[]): string {
   ]
     .filter(Boolean)
     .join('; ');
+}
+
+/** What goes when this unit is swapped: "câu này", "cả bài đọc", "câu 2 đến 4", or "câu 2, 3, 5". */
+export function swapTarget(form: QuizForm, unit: TakenUnit): string {
+  const hasPassage = form.passages.some(({ key }) => key === unit.passageKey);
+  // The author may have deleted the passage, or taken questions out of it.
+  const alone = form.questions.flatMap((d, index) =>
+    unit.questionKeys.includes(d.key) && !(hasPassage && d.passageKey === unit.passageKey) ? [index] : []
+  );
+  if (!hasPassage && alone.length === 1) return 'câu này';
+  const isRow = alone[alone.length - 1] - alone[0] === alone.length - 1;
+  const questions = isRow ? questionRange(alone[0], alone.length) : `câu ${alone.map((index) => index + 1).join(', ')}`;
+  return [hasPassage && 'cả bài đọc', alone.length > 0 && questions].filter(Boolean).join(' và ');
 }
 
 /** Takes them out with their passages, and puts something else where the first of them was. */

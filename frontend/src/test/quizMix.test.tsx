@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: mở lại mục đã bấm khi có kết quả; gõ sai ở ô của bài; nhãn nút đổi câu khi bài đọc đã bị xóa
 // 2027-01-01: tạo file, ghép đề: câu cần tránh, số câu, đổi câu, bỏ lượt, khóa khi đang chờ, đường vào, API cũ
 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -148,6 +149,34 @@ describe('The panel', () => {
     });
   });
 
+  it('complains only where something wrong was typed', async () => {
+    const errors = vi.spyOn(console, 'error');
+    await openPanel(saved, mixed([]));
+    click('Chương A');
+    ask('Bài l-2', '1.5');
+    ask('Bài l-3', '2');
+    expect(screen.getAllByText('Nhập số nguyên.')).toHaveLength(1);
+    expect(count('Bài l-2')).toBeInvalid();
+    expect(count('Chương A')).toBeDisabled();
+    expect(count('Chương A')).toHaveValue(null);
+    expect(count('Chương A')).not.toBeInvalid();
+    expect(button('Lấy ngẫu nhiên')).toBeDisabled();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('lists two chapters of the same name', async () => {
+    const errors = vi.spyOn(console, 'error');
+    const same = [source('l-2', 'A', [group(6)]), { ...source('l-4', 'B', [group(30)]), chapterTitle: 'Chương A' }];
+    await openPanel(saved, mixed([mixQuestion('New')], [{ takenCount: 1, shortfall: null }, { takenCount: 0, shortfall: 'NotEnough' }]), {
+      [QUIZZES]: { ...courseQuizzes, quizzes: same },
+    });
+    for (const field of screen.getAllByRole('spinbutton', { name: 'Số câu lấy từ Chương A' })) fireEvent.change(field, { target: { value: '1' } });
+    click('Lấy ngẫu nhiên');
+    expect(await screen.findByText('Chương A: 1 câu.')).toBeInTheDocument();
+    expect(screen.getByText(/^Chương A: xin 1, không lấy được câu nào/)).toBeInTheDocument();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('warns before the take when it would be too much', async () => {
     const full = { ...saved, questions: Array.from({ length: 95 }, (_, i) => typedQuestion(`q-${i}`, null)) };
     const { mixes } = await openPanel(full, mixed([]));
@@ -196,12 +225,34 @@ describe('The panel', () => {
     expect(puts()).toEqual([]);
   });
 
-  it('keeps the draft and gives the focus back after an error', async () => {
+  const notHidden = () => expect(screen.getByRole('region', { name: 'Phần đang soạn' }).classList).not.toContain('hidden');
+  const waysOut = {
+    'another question': () => openRow('Câu 1'),
+    'the list of a phone': () => click('Danh sách câu'),
+    'the preview': () => click('Xem trước'),
+  };
+  it.each(Object.entries(waysOut))('comes back with what was taken from %s', async (_, lookElsewhere) => {
+    let answer!: (mix: QuizMix | Response) => void;
+    await openPanel(saved, () => new Promise((resolve) => (answer = resolve)));
+    for (const isRefused of [false, true]) {
+      ask('Chương A', '1');
+      click('Lấy ngẫu nhiên');
+      await waitFor(() => expect(button('Lưu quiz')).toBeDisabled());
+      lookElsewhere();
+      await act(async () => answer(isRefused ? new Response('{}', { status: 400 }) : mixed([mixQuestion('New')])));
+      await waitFor(() => expect(openedRow()).toBe('Thông tin chung'));
+      notHidden();
+      const notice = isRefused ? screen.getByRole('alert') : screen.getByText('Chương A: 1 câu.').closest('[data-field]');
+      await waitFor(() => expect(notice).toHaveFocus());
+    }
+  });
+
+  it('keeps the draft and moves to the message after an error', async () => {
     await openPanel(saved, () => new Response('{}', { status: 500 }));
     ask('Chương A', '1');
     click('Lấy ngẫu nhiên');
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    await waitFor(() => expect(button('Lấy ngẫu nhiên')).toHaveFocus());
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(prompts()).toEqual(['q-1']);
   });
 
@@ -263,12 +314,15 @@ describe('"Đổi câu khác"', () => {
     await waitFor(() => expect(prompts()).toEqual(['q-1', 'A3', 'A2']));
     expect(mixes()[1]).toMatchObject({ picks: [{ chapterId: 'A', count: 1 }], types: null, isShuffled: false });
     expect(openedRow()).toMatch(/^Câu 2/);
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Câu 2' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByText('Đã đổi sang câu này.').closest('[role]')).toHaveFocus());
 
     click('Đổi câu khác');
-    expect(await screen.findByText('Ở chương này không còn câu nào khác để đổi.')).toBeInTheDocument();
+    // Meanwhile another one is read.
+    openRow('Câu 3');
+    const none = await screen.findByText('Ở chương này không còn câu nào khác để đổi.');
+    expect(openedRow()).toMatch(/^Câu 2/);
     expect(mixes()[2].avoid.questions.map((q) => q.prompt).sort()).toEqual(['A1', 'A2', 'A3', 'q-1']);
-    await waitFor(() => expect(button('Đổi câu khác')).toHaveFocus());
+    await waitFor(() => expect(none.closest('[role]')).toHaveFocus());
     expect(prompts()).toEqual(['q-1', 'A3', 'A2']);
   });
 
@@ -286,6 +340,38 @@ describe('"Đổi câu khác"', () => {
     await waitFor(() => expect(prompts().slice(19)).toEqual(['Single']));
     expect(mixes()[1]).toMatchObject({ passageRoom: 1, picks: [{ chapterId: 'A', count: 2 }] });
     expect(screen.getByText('Đã đổi 2 câu của bài đọc cũ thành 1 câu mới.')).toBeInTheDocument();
+  });
+
+  it('says which questions go when the passage is no longer what was taken', async () => {
+    confirm.mockReturnValue(true);
+    const { mixes } = await openPanel(saved, mixed([mixQuestion('In 1', 0), mixQuestion('In 2', 0), mixQuestion('In 3', 0), mixQuestion('Single')]));
+    await take('4');
+    openRow('Câu 2');
+    expect(button('Đổi cả bài đọc')).toBeInTheDocument();
+    openRow('Câu 4');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Thuộc bài đọc' }), { target: { value: '' } });
+    expect(button('Đổi cả bài đọc và câu 4')).toBeInTheDocument();
+
+    openRow('Bài đọc 1');
+    click('Xóa bài đọc 1');
+    openRow('Câu 3');
+    expect(button('Đổi câu 2 đến 4')).toBeInTheDocument();
+    // Another question between them.
+    click('Đưa câu 3 xuống');
+    click('Đưa câu 4 xuống');
+    openRow('Câu 2');
+    expect(button('Đổi câu 2, 3, 5')).toBeInTheDocument();
+    confirm.mockReturnValue(false);
+    click('Đổi câu 2, 3, 5');
+    expect(confirm.mock.lastCall![0]).toMatch(/^Đổi câu 2, 3, 5\? Sẽ mất/);
+    expect(mixes()).toHaveLength(1);
+
+    confirm.mockReturnValue(true);
+    click('Xóa câu 2');
+    openRow('Câu 4');
+    click('Xóa câu 4');
+    openRow('Câu 2');
+    expect(button('Đổi câu khác')).toBeInTheDocument();
   });
 
   it('asks first when the question was edited', async () => {

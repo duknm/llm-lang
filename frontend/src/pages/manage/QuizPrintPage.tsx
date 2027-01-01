@@ -1,8 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: in luôn theo nền sáng, lề giấy không bị tô đen khi web đang ở nền tối
+// 2027-01-01: tải đề mới mỗi lần mở, không dùng bản cũ trong cache; tên đề theo tên bài mới nhất; tải lại hình chung một lượt với lần đợi hình
 // 2027-01-01: tạo file, trang xem trước và in đề của bài học hoặc bài về nhà
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Printer } from 'lucide-react';
@@ -15,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { assignmentQuizId } from '@/lib/assignments';
 import { homeworkLink } from '@/lib/exercises';
 import { isSameQuiz, MAX_TIME_LIMIT, readQuizFormDraft, toQuizForm } from '@/lib/quizForm';
-import { ANSWER_PARTS, arrangeOptions, listeningNumbers, printedPictures, reloadPictures, waitForPaper } from '@/lib/quizPaper';
+import { ANSWER_PARTS, arrangePaper, listeningNumbers, printedPictures, reloadPictures, waitForPaper } from '@/lib/quizPaper';
 import type { AnswerPart } from '@/lib/quizPaper';
 import type { Language, ManageQuiz } from '@/types/api';
 
@@ -31,6 +34,7 @@ const PAGE_STYLE = `
   @bottom-center { content: 'Trang ' counter(page); font: 9pt Inter, sans-serif; color: #000; }
 }
 @media print { html, body { background: #fff !important; } }
+@media print { html { color-scheme: light !important; } }
 `;
 
 function PrintPreview({ quiz, name, language, hasDraft }: {
@@ -40,16 +44,23 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
   /** Something is written on this device that is not in `quiz`. */
   hasDraft: boolean;
 }) {
-  const [title, setTitle] = useState(name);
+  /** Null until something is typed: `name` can still be an old one. */
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const title = typedTitle ?? name;
   const [minutes, setMinutes] = useState(String(quiz.timeLimitMinutes ?? ''));
   const [hasNameLine, setHasNameLine] = useState(true);
   const [isLarge, setIsLarge] = useState(false);
   const [answerPart, setAnswerPart] = useState<AnswerPart>('none');
   /** Of the last look at the paper; null while something is still loading. */
   const [state, setState] = useState<{ broken: string[]; lacksFont: boolean } | null>(null);
-  /** Raised to draw all pictures again. */
-  const [attempt, setAttempt] = useState(0);
+  /** Raised to ask for the pictures of `toReload` again, and once they are there, to draw them again. */
+  const [reloads, setReloads] = useState(0);
+  const [drawing, setDrawing] = useState(0);
+  const toReload = useRef<string[]>([]);
   const paperRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const printRef = useRef<HTMLButtonElement>(null);
+  const reloadRef = useRef<HTMLButtonElement>(null);
 
   const readMinutes = Number(minutes);
   const hasMinutesProblem = minutes.trim() !== '' && !(Number.isInteger(readMinutes) && readMinutes >= 1 && readMinutes <= MAX_TIME_LIMIT);
@@ -58,18 +69,29 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
   const listening = listeningNumbers(quiz);
 
   useEffect(() => {
+    // Only the last one may unlock the button.
     let isOver = false;
     setState(null);
-    void waitForPaper(paperRef.current!, [...pictures.keys()]).then((result) => {
+    const load = async () => {
+      let late: string[] = [];
+      if (toReload.current.length > 0) {
+        late = await reloadPictures(toReload.current);
+        if (isOver) return;
+        toReload.current = [];
+        // On the page before the next line looks at it.
+        flushSync(() => setDrawing((count) => count + 1));
+      }
+      const result = await waitForPaper(paperRef.current!, [...pictures.keys()], late);
       if (isOver) return;
-      arrangeOptions(paperRef.current!);
+      arrangePaper(paperRef.current!);
       setState(result);
-    });
+    };
+    void load();
     return () => {
       isOver = true;
     };
     // Another part or size can need letters that no font file was loaded for yet.
-  }, [pictures, answerPart, isLarge, language, attempt]);
+  }, [pictures, answerPart, isLarge, language, reloads]);
 
   useEffect(() => {
     const before = document.title;
@@ -82,11 +104,15 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
     document.title = title.trim() || name;
   }, [title, name]);
 
-  const reload = async () => {
-    setState(null);
-    await reloadPictures(state!.broken);
-    setAttempt((count) => count + 1);
+  const reload = () => {
+    toReload.current = state!.broken;
+    setReloads((count) => count + 1);
+    // The button goes away until it is known whether it is needed again.
+    statusRef.current!.focus();
   };
+  useEffect(() => {
+    if (state && document.activeElement === statusRef.current) (reloadRef.current ?? printRef.current)!.focus();
+  }, [state]);
 
   const checkbox = 'flex min-h-11 items-center gap-2 text-sm lg:min-h-9';
   return (
@@ -95,7 +121,7 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
       <section aria-label="Tùy chọn in" className="space-y-4 lg:sticky lg:top-4 print:hidden">
         <label className="block space-y-1 text-sm font-medium">
           <span>Tên đề (chỉ cho bản in)</span>
-          <Input className="h-11 lg:h-9" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input className="h-11 lg:h-9" maxLength={200} value={title} onChange={(e) => setTypedTitle(e.target.value)} />
         </label>
         <label className="block space-y-1 text-sm font-medium">
           <span>Thời gian làm bài (phút)</span>
@@ -154,16 +180,16 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
               Không tải được hình ở: {[...new Set(state.broken.flatMap((path) => pictures.get(path) ?? []))].join('; ')}. In bây giờ thì
               thiếu hình.
             </StatusText>
-            <Button variant="outline" className="h-11 lg:h-9" onClick={() => void reload()}>
+            <Button ref={reloadRef} variant="outline" className="h-11 lg:h-9" onClick={reload}>
               Tải lại hình
             </Button>
           </div>
         )}
         <div className="space-y-2">
-          <Button size="lg" className="w-full" disabled={!state} onClick={() => window.print()}>
+          <Button ref={printRef} size="lg" className="w-full" disabled={!state} onClick={() => window.print()}>
             <Printer aria-hidden="true" className="h-4 w-4" /> In
           </Button>
-          <p role="status" className="text-xs text-ink-muted">
+          <p ref={statusRef} role="status" tabIndex={-1} className="rounded text-xs text-ink-muted">
             {state
               ? 'Chỗ sang trang xem trong hộp thoại in. Muốn có file PDF thì chọn "Lưu dưới dạng PDF" ở đó.'
               : 'Đang tải hình và font chữ...'}
@@ -176,7 +202,7 @@ function PrintPreview({ quiz, name, language, hasDraft }: {
 
       {/* As wide as the paper: on a small screen it scrolls in here. */}
       <div role="region" aria-label="Xem trước bản in" tabIndex={0} className="min-w-0 overflow-x-auto print:overflow-visible">
-        <div ref={paperRef} key={attempt} className="mx-auto w-[210mm] print:w-auto">
+        <div ref={paperRef} key={drawing} className="mx-auto w-[210mm] print:w-auto">
           <QuizPaper
             quiz={quiz}
             title={title.trim()}
@@ -200,16 +226,24 @@ export function QuizPrintPage() {
   const location = useLocation();
   const ownerId = assignmentId ? assignmentQuizId(assignmentId) : lessonId!;
 
-  const courseQuery = useQuery({ queryKey: ['manage-course-detail', courseId], queryFn: () => apiClient.getManageCourseDetail(courseId) });
+  const courseQuery = useQuery({
+    queryKey: ['manage-course-detail', courseId],
+    queryFn: () => apiClient.getManageCourseDetail(courseId),
+    refetchOnMount: 'always',
+  });
   const languagesQuery = useQuery({ queryKey: ['languages'], queryFn: () => apiClient.getLanguages() });
   const assignmentQuery = useQuery({
     queryKey: ['manage-assignment', assignmentId],
     queryFn: () => apiClient.getAssignment(assignmentId!),
     enabled: assignmentId !== undefined,
+    refetchOnMount: 'always',
   });
+  // Loaded once per opening, and never from before: what was just saved is printed, and it does not change while it is open.
   const quizQuery = useQuery({
-    queryKey: ['manage-quiz-view', ownerId],
+    queryKey: ['manage-quiz-print', ownerId],
     queryFn: () => (assignmentId ? apiClient.getAssignmentQuiz(assignmentId) : apiClient.getManageQuiz(lessonId!)),
+    staleTime: Infinity,
+    gcTime: 0,
   });
   const course = shownData(courseQuery);
   const quiz = shownData(quizQuery);
@@ -239,12 +273,9 @@ export function QuizPrintPage() {
   if (quiz && title !== undefined && isLanguageKnown) {
     content = (
       <>
-        {[quizQuery, languagesQuery].some(({ error }) => error) && (
+        {languagesQuery.error && course.languageCode !== null && (
           <div className="print:hidden">
-            <QueryStatus query={quizQuery} loading="" fallback="Không tải được đề." />
-            {course.languageCode !== null && (
-              <QueryStatus query={languagesQuery} loading="" fallback="Không tải được font chữ của ngôn ngữ." />
-            )}
+            <QueryStatus query={languagesQuery} loading="" fallback="Không tải được font chữ của ngôn ngữ." />
           </div>
         )}
         <PrintPreview key={ownerId} quiz={quiz} name={title} language={language} hasDraft={hasDraft} />

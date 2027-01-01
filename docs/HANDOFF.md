@@ -13,7 +13,7 @@ Cập nhật: 01/01/2027. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10C2 (ghép đề và in đề), nhánh `feat/mix-and-print`. Code đã xong, **chưa commit, chờ người dùng xem**. Không có migration, không thêm package.
+- **Đang ở:** giai đoạn 10C2 (ghép đề và in đề), nhánh `feat/mix-and-print`. Code đã xong, đã sửa sau review (báo cáo: `.ai/claude/10C2-fix-report.md`), chờ người dùng xem. Không có migration, không thêm package.
 - **`main`:** tới hết giai đoạn 10C1 (PR #26, merge 01/01/2027), đang chạy trên web thật. Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số; hình trong bài giảng và quiz; sổ câu sai; ghép đề từ câu có sẵn, in đề. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -23,10 +23,10 @@ Cập nhật: 01/01/2027. Đọc file này trước khi bắt đầu một phiê
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
 | `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10C2 |
-| `dotnet test backend/App.sln` | 832 passed, 0 failed | 10C2 |
+| `dotnet test backend/App.sln` | 837 passed, 0 failed | 10C2 |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
 | `npm run lint` (frontend) | Không lỗi | 10C2 |
-| `npx vitest run --maxWorkers=10` (frontend) | 46 file, 1881 passed, 0 failed | 10C2 |
+| `npx vitest run --maxWorkers=10` (frontend) | 46 file, 1897 passed, 0 failed | 10C2 |
 | `npm run build` (frontend) | Thành công | 10C2 |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
@@ -141,10 +141,11 @@ Cập nhật: 01/01/2027. Đọc file này trước khi bắt đầu một phiê
 - **Nút gửi nằm ngoài `<form>`** → Chrome không gửi khi bấm Enter ở ô chọn (radio), dù jsdom vẫn gửi với ô gõ chữ → nút có `type="submit"` và `form="<id>"`.
 - **Nhả khóa chống bấm đúp chỉ dựa vào `isPending` của mutation đổi giá trị** → API trả lời quá nhanh thì trang chưa kịp vẽ lúc đang chờ, `isPending` không đổi lần nào và khóa kẹt luôn → đếm thêm số lần xong ở `onSettled` (`QuizEditorPage`).
 - **Chỉ đặt số trang trong lề giấy (`@page`, `@bottom-center`)** → Chrome vẫn tự in ngày giờ và tên trang ở lề trên → khai báo cả ô lề trên với nội dung rỗng (`QuizPrintPage`).
+- **Để một công thức dài tràn lề trong tờ in** → Chrome thu nhỏ cả tờ đề cho vừa phần tràn (100 câu từ 8 trang còn 5), nhìn bản xem trước không thấy → `arrangePaper` đo và chỉ thu nhỏ công thức đó.
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10C2 (báo cáo: `.ai/claude/10C2-report.md`, ảnh: `.ai/claude/10C2-anh/`), in thử một đề ra giấy thật, commit rồi merge. Không có migration nên không cần sao lưu Neon riêng cho lần này. Sau đó thử theo `DEPLOY.md` mục 5, bước 8 tới 10. Đề thi thật (khóa ôn tiếng Anh thi vào 10) **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem 10C2 (báo cáo: `.ai/claude/10C2-report.md` và `10C2-fix-report.md`, ảnh: `.ai/claude/10C2-anh/`), in thử một đề ra giấy thật, commit rồi merge. Không có migration nên không cần sao lưu Neon riêng cho lần này. Sau đó thử theo `DEPLOY.md` mục 5, bước 8 tới 10. Đề thi thật (khóa ôn tiếng Anh thi vào 10) **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 30/12/2026: làm hết 10C trước. **Nội dung Toán, 10H3 và 10B để đó tới khi người dùng gọi.** Từ 10D trở đi làm sau kỳ thi vào 10:
 

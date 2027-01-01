@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: bảng đáp án kèm giải thích không rộng hơn giấy; cỡ chữ to thì bảng đáp án 8 cột; tên đề trống thì bỏ dấu hai chấm
 // 2027-01-01: tạo file, tờ đề và tờ đáp án để in
 
 import type { ReactNode } from 'react';
@@ -55,10 +56,11 @@ function Answer({ question, language }: { question: ManageQuizQuestion; language
   return <span {...languageTextProps(language)}>{question.answers.join(' / ')}</span>;
 }
 
-function AnswerSheet({ quiz, title, language, hasExplanations }: {
+function AnswerSheet({ quiz, title, language, isLarge, hasExplanations }: {
   quiz: ManageQuiz;
   title: string;
   language: Language | null;
+  isLarge: boolean;
   hasExplanations: boolean;
 }) {
   const numbered = quiz.questions.map((question, index) => ({ question, number: index + 1 }));
@@ -67,7 +69,7 @@ function AnswerSheet({ quiz, title, language, hasExplanations }: {
   const listening = listeningNumbers(quiz);
   return (
     <section aria-label="Đáp án" className="sheet break-before-page">
-      <h2 className="break-words text-center text-[1.25em] font-bold">Đáp án: {title}</h2>
+      <h2 className="break-words text-center text-[1.25em] font-bold">Đáp án{title && `: ${title}`}</h2>
       {listening.length > 0 && (
         <div className="pt-[1em]">
           <h3 className="break-after-avoid font-bold">Chữ cần đọc cho câu nghe</h3>
@@ -79,7 +81,7 @@ function AnswerSheet({ quiz, title, language, hasExplanations }: {
         </div>
       )}
       {hasExplanations ? (
-        <table className="mt-[1em] w-full border-collapse text-left [&_td]:border [&_td]:border-black [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_th]:border [&_th]:border-black [&_th]:px-2 [&_th]:py-1">
+        <table className="mt-[1em] w-full table-fixed border-collapse text-left [&_td]:border [&_td]:border-black [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_th]:border [&_th]:border-black [&_th]:px-2 [&_th]:py-1">
           <thead>
             <tr>
               <th className="w-[3.5em]">Câu</th>
@@ -104,7 +106,8 @@ function AnswerSheet({ quiz, title, language, hasExplanations }: {
       ) : (
         <>
           {choices.length > 0 && (
-            <ul className="mt-[1em] grid grid-cols-10 border-l border-t border-black text-center">
+            // "100. D" has to fit into one line.
+            <ul className={`mt-[1em] grid ${isLarge ? 'grid-cols-8' : 'grid-cols-10'} border-l border-t border-black text-center`}>
               {choices.map(({ question, number }) => (
                 <li key={question.id} className="break-inside-avoid border-b border-r border-black py-1">
                   {number}. <strong><Answer question={question} language={language} /></strong>
@@ -171,7 +174,7 @@ export function QuizPaper({ quiz, title, minutes, hasNameLine, isLarge, answerPa
         ))}
       </section>
       {answerPart !== 'none' && (
-        <AnswerSheet quiz={quiz} title={title} language={language} hasExplanations={answerPart === 'explained'} />
+        <AnswerSheet quiz={quiz} title={title} language={language} isLarge={isLarge} hasExplanations={answerPart === 'explained'} />
       )}
     </div>
   );

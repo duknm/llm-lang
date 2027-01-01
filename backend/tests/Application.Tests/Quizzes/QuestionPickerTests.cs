@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: bản ngắn của bài đọc bị bản dài che, nhiều mục tranh nhau câu hoặc chỗ bài đọc
 // 2027-01-01: tạo file, lấy câu ngẫu nhiên: đủ số, đi cả cụm, không trùng, không thiên lệch
 
 using Llm.Application.Quizzes;
@@ -114,6 +115,73 @@ public class QuestionPickerTests
         var units = new List<QuestionUnit> { Unit(0, true, "a", "b"), Unit(1, true, "a", "b", "c", "d") };
         for (var seed = 0; seed < 50; seed++)
             Assert.Equal(4, SizeOf(Take(units, 4, seed: seed)));
+    }
+
+    /// <summary>With and without PrefersMissed, each with many seeds.</summary>
+    private static IEnumerable<(bool PrefersMissed, Random Random)> Runs() =>
+        from prefersMissed in new[] { false, true } from seed in Enumerable.Range(0, 300) select (prefersMissed, new Random(seed));
+
+    [Fact]
+    public void Takes_the_shorter_copy_of_a_passage_when_the_longer_one_is_too_long()
+    {
+        var units = new List<QuestionUnit> { Unit(0, true, "a", "b", "c", "d", "e"), Unit(1, true, "a", "b", "c") };
+        foreach (var (prefersMissed, random) in Runs())
+        {
+            var taken = Pick([new Wanted(units, 3)], [], AnyRoom, prefersMissed, random).Single();
+            Assert.Equal((3, null), (SizeOf(taken), taken.Shortfall));
+            // Nothing else than the long one: it is there, but does not fit.
+            var tooLong = Pick([new Wanted([units[0]], 3)], [], AnyRoom, prefersMissed, random).Single();
+            Assert.Equal((0, MixShortfall.WholePassages), (SizeOf(tooLong), tooLong.Shortfall));
+        }
+    }
+
+    [Fact]
+    public void Takes_short_copies_when_a_long_one_would_keep_several_out()
+    {
+        // The long one leaves only itself, and 4 is out of reach.
+        var units = new List<QuestionUnit> { Unit(0, true, "a", "b", "c"), Unit(1, true, "a", "d"), Unit(2, true, "b", "e") };
+        foreach (var (prefersMissed, random) in Runs())
+            Assert.Equal(4, SizeOf(Pick([new Wanted(units, 4)], [], AnyRoom, prefersMissed, random).Single()));
+    }
+
+    [Fact]
+    public void Leaves_a_question_to_the_part_that_has_no_other()
+    {
+        static List<QuestionUnit> Of(int from, string revisions) => revisions.Select((r, i) => Unit(from + i, false, $"{r}")).ToList();
+        foreach (var (prefersMissed, random) in Runs())
+        {
+            var taken = Pick([new Wanted(Of(0, "abx"), 3), new Wanted(Of(3, "cde"), 1), new Wanted(Of(6, "abxc"), 1)], [], AnyRoom, prefersMissed, random);
+            Assert.Equal([3, 1, 1], taken.Select(SizeOf));
+            Assert.All(taken, t => Assert.Null(t.Shortfall));
+            Assert.Equal(5, taken.SelectMany(t => t.Units).SelectMany(u => u.Revisions).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void Leaves_the_last_room_for_a_passage_to_the_part_that_has_nothing_else()
+    {
+        var mixed = new List<QuestionUnit> { Unit(0, true, "a", "b"), Unit(1, false, "c"), Unit(2, false, "d") };
+        var passages = new List<QuestionUnit> { Unit(3, true, "e", "f"), Unit(4, true, "g", "h") };
+        foreach (var (prefersMissed, random) in Runs())
+        {
+            var taken = Pick([new Wanted(mixed, 2), new Wanted(passages, 2)], [], 1, prefersMissed, random);
+            Assert.Equal([2, 2], taken.Select(SizeOf));
+            Assert.Single(taken.SelectMany(t => t.Units), u => u.IsPassage);
+        }
+    }
+
+    [Fact]
+    public void Keeps_the_best_try_when_no_order_is_enough()
+    {
+        // Only one of the two can have the room, and the second part gets more out of it.
+        var two = new List<QuestionUnit> { Unit(0, true, "a", "b") };
+        var four = new List<QuestionUnit> { Unit(1, true, "c", "d", "e", "f"), Unit(2, true, "g", "h", "i", "j") };
+        foreach (var (prefersMissed, random) in Runs())
+        {
+            var taken = Pick([new Wanted(two, 5), new Wanted(four, 4)], [], 1, prefersMissed, random);
+            Assert.Equal([0, 4], taken.Select(SizeOf));
+            Assert.Equal([MixShortfall.NoPassageRoom, null], taken.Select(t => t.Shortfall));
+        }
     }
 
     [Fact]
