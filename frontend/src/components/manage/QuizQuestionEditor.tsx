@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nút "Đổi câu khác" cho câu vừa ghép vào đề
 // 2026-12-30: nút chèn hình; tên bài đọc có hình hiện là [hình: mô tả]
 // 2026-12-30: nhắc khi câu số có nhiều dòng đáp án
 // 2026-12-30: loại "Trả lời bằng số"; hàng nút chèn công thức; ẩn ô chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
@@ -6,7 +7,8 @@
 // 2026-12-29: tạo file, soạn một câu hỏi (tách từ QuizEditor), lời báo nằm ngay dưới ô cần sửa
 
 import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Plus, Shuffle, Trash2 } from 'lucide-react';
 import { FieldProblem } from '@/components/manage/FieldProblem';
 import { InsertBar } from '@/components/manage/InsertBar';
 import { StatusText } from '@/components/StatusText';
@@ -38,6 +40,9 @@ export function QuizQuestionEditor({
   hasNoLanguage,
   pictures,
   hasFormulaBar,
+  notice,
+  swapLabel,
+  onSwap,
   onChange,
   onAssign,
   onMove,
@@ -59,6 +64,11 @@ export function QuizQuestionEditor({
   hasNoLanguage: boolean;
   pictures: PictureUploads;
   hasFormulaBar: boolean;
+  /** What became of the last swap. */
+  notice: ReactNode;
+  /** Missing for a question that was not just taken from the course. */
+  swapLabel?: string;
+  onSwap: () => void;
   onChange: (changes: Partial<QuestionDraft>) => void;
   onAssign: (passageKey: number | null) => void;
   onMove: (offset: 1 | -1) => void;
@@ -108,6 +118,13 @@ export function QuizQuestionEditor({
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
+
+      {swapLabel && (
+        <Button variant="outline" className="h-11 md:h-9" data-field="swap" onClick={onSwap}>
+          <Shuffle aria-hidden="true" className="h-4 w-4" /> {swapLabel}
+        </Button>
+      )}
+      {notice}
 
       {remarks.map((reason) => (
         <StatusText key={reason} tone="warning">

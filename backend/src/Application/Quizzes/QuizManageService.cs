@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: chuyển CleanAll sang QuizGrading
 // 2026-12-29: soạn được cả đề của bài tập về nhà; chép quiz (ReadCopyAsync)
 // 2026-12-28: tách Apply để nhập chương từ file dùng chung
 // 2026-12-28: lưu bài đọc và giới hạn thời gian; trang soạn bản cũ không xóa được chúng
@@ -142,8 +143,8 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
             question.Type = input.Type!.Value;
             question.Prompt = QuizGrading.Clean(input.Prompt);
             question.AudioText = QuizGrading.CleanOptional(input.AudioText);
-            question.Options = CleanAll(input.Options);
-            question.Answers = CleanAll(input.Answers);
+            question.Options = QuizGrading.CleanAll(input.Options);
+            question.Answers = QuizGrading.CleanAll(input.Answers);
             question.Explanation = QuizGrading.CleanOptional(input.Explanation);
             question.WordText = QuizGrading.CleanOptional(input.WordText);
         }
@@ -193,6 +194,4 @@ public class QuizManageService(IAppDbContext db, ICurrentUser user)
             .Select(q => new ManageQuizQuestionResponse(
                 q.Id, q.Type, q.Prompt, q.AudioText, q.Options, q.Answers, q.Explanation, q.WordText, q.PassageId))
             .ToList());
-
-    private static List<string> CleanAll(IReadOnlyList<string>? values) => values?.Select(QuizGrading.Clean).ToList() ?? [];
 }

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: khung "Lấy câu từ khóa này", đổi câu vừa lấy, bỏ lượt vừa lấy
 // 2026-12-30: báo hình tải lỗi lấy mô tả từ chữ thật; hình ở lựa chọn không gửi đi thì không khóa Lưu
 // 2026-12-30: chèn hình vào mọi ô nhận công thức; không lưu được khi hình chưa tải xong; báo hình trong nháp chưa có trên web
 // 2026-12-30: hàng nút chèn công thức; ẩn phần chỉ dành cho ngoại ngữ khi khóa không gắn ngôn ngữ
@@ -9,12 +10,14 @@
 // 2026-12-29: tạo file, trang soạn quiz: danh sách câu, ô soạn một câu, phần xem trước; giữ bản nháp trên máy (thay cửa sổ QuizEditor)
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { apiClient, isAccessLost, itemErrors } from '@/api/client';
+import { apiClient, getUserErrorMessage, isAccessLost, itemErrors } from '@/api/client';
 import { ExamImportPanel, ExamReview } from '@/components/ExamImportPanel';
 import { PictureNotices } from '@/components/manage/PictureNotices';
+import { QuizMixPanel } from '@/components/manage/QuizMixPanel';
+import type { MixWish } from '@/components/manage/QuizMixPanel';
 import { QuizItemPreview } from '@/components/manage/QuizItemPreview';
 import { QuizPassageEditor } from '@/components/manage/QuizPassageEditor';
 import { QuizQuestionEditor } from '@/components/manage/QuizQuestionEditor';
@@ -29,7 +32,7 @@ import { useAuth } from '@/context/AuthContext';
 import { assignmentQuizId } from '@/lib/assignments';
 import { quizFormDraftKey, removeDraft, useAuthorDraft } from '@/lib/authorDraft';
 import type { DraftStart } from '@/lib/authorDraft';
-import { homeworkLink } from '@/lib/exercises';
+import { homeworkLink, MIX_PARAM } from '@/lib/exercises';
 import { useHeightVariable } from '@/lib/heightVariable';
 import { NO_ANSWER } from '@/lib/importedExam';
 import type { ImportedExam } from '@/lib/importedExam';
@@ -58,6 +61,8 @@ import {
   toQuizInput,
 } from '@/lib/quizForm';
 import type { PassageDraft, QuestionDraft, QuizBase, QuizForm, QuizItem, QuizProblem } from '@/lib/quizForm';
+import { countLeft, describeLoss, findUnit, replaceUnits, toAvoid, toTaken } from '@/lib/quizMix';
+import type { MixRow, MixUnit, TakenUnit } from '@/lib/quizMix';
 import {
   assignPassage,
   insertQuestion,
@@ -69,7 +74,7 @@ import {
 } from '@/lib/quizPassages';
 import { cn, formatDateTime } from '@/lib/utils';
 import { FROM_QUIZ, KEEP_FEEDBACK, useManage } from '@/pages/manage/ManageArea';
-import type { Language, ManageQuiz, UpsertQuizInput } from '@/types/api';
+import type { Language, ManageQuiz, QuizMix, QuizMixInput, UpsertQuizInput } from '@/types/api';
 
 /** Shared by saving and deleting. */
 const changeKey = (lessonId: string) => ['change-quiz', lessonId];
@@ -104,6 +109,8 @@ const isSameProblem = (a: QuizProblem, b: QuizProblem) => a.item === b.item && a
 function QuizForms({
   owner,
   ownerLink,
+  courseId,
+  isMixing,
   quiz,
   language,
   hasNoLanguage,
@@ -114,6 +121,9 @@ function QuizForms({
   owner: QuizOwner;
   /** The quiz tab of the lesson, or the page of the homework. */
   ownerLink: string;
+  courseId: string;
+  /** Opened to take questions from the course. */
+  isMixing: boolean;
   /** Null for a lesson without a quiz, or homework without questions. */
   quiz: ManageQuiz | null;
   language: Language | undefined;
@@ -140,7 +150,7 @@ function QuizForms({
   const [hasFormulaBar, setHasFormulaBar] = useState(hasNoLanguage);
   if (!hasFormulaBar && isAboutNumbers(form)) setHasFormulaBar(true);
 
-  const [selected, setSelected] = useState<QuizItem>(quiz ? form.questions[0].key : 'settings');
+  const [selected, setSelected] = useState<QuizItem>(quiz && !isMixing ? form.questions[0].key : 'settings');
   /** A phone has only room for the list or the editor, and below `xl` the preview takes the place of the editor. */
   const [isListShown, setIsListShown] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
@@ -159,6 +169,14 @@ function QuizForms({
   const [imported, setImported] = useState<{ id: number; addedCount: number } | null>(null);
   /** At the last try to save. */
   const [foundProblems, setFoundProblems] = useState<QuizProblem[]>([]);
+
+  /** What was taken from the course on this page. Forgotten when it is left: the questions are in the draft. */
+  const [taken, setTaken] = useState<TakenUnit[]>([]);
+  /** What was swapped for something else, the oldest first. */
+  const [swapped, setSwapped] = useState<MixUnit[]>([]);
+  const [takes, setTakes] = useState<{ id: number; rows: MixRow[] }[]>([]);
+  /** About the last swap or take, and where to show it. */
+  const [mixNotice, setMixNotice] = useState<{ item: QuizItem; tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
 
   const select = (item: QuizItem) => {
     setSelected(item);
@@ -237,7 +255,19 @@ function QuizForms({
     mutationFn: () => apiClient.deleteQuiz(owner.id),
     onSuccess: () => finish('Đã xóa quiz.'),
   });
-  const isPending = save.isPending || remove.isPending;
+  const mix = useMutation({ mutationFn: (input: QuizMixInput) => apiClient.mixQuiz(courseId, input) });
+  /** Of the mixing under way: what to focus when it ends. A second click can come before anything is drawn as locked. */
+  const mixTarget = useRef<string | null>(null);
+  /** How many have ended: a quick answer comes before `isPending` has ever been drawn. */
+  const [mixEnds, setMixEnds] = useState(0);
+  // Only when nothing is pending are the fields open again.
+  useEffect(() => {
+    if (mix.isPending || !mixTarget.current) return;
+    setTarget({ field: mixTarget.current });
+    mixTarget.current = null;
+  }, [mix.isPending, mixEnds]);
+  const isSaving = save.isPending || remove.isPending;
+  const isPending = isSaving || mix.isPending;
   const error = save.error ?? remove.error;
   // It was locked while saving, which takes the focus away from it.
   useEffect(() => {
@@ -245,7 +275,7 @@ function QuizForms({
   }, [error]);
 
   const submit = () => {
-    if (pictures.isBlocking) return;
+    if (pictures.isBlocking || mixTarget.current) return;
     setIsImportForgotten(hasPendingImport);
     if (hasPendingImport) return goTo('settings', 'import');
     const problems = findProblems(form);
@@ -348,6 +378,108 @@ function QuizForms({
     setImported({ id: nextKey.current++, addedCount: added.length });
   };
 
+  const getKey = () => nextKey.current++;
+  /** `place`: the item it was asked for from, and its control there. */
+  const startMix = (
+    input: Omit<QuizMixInput, 'avoid' | 'exceptLessonId'>,
+    place: { item: QuizItem; field: string },
+    onMixed: (mixed: QuizMix) => void
+  ) => {
+    if (mixTarget.current || isPending) return;
+    mixTarget.current = place.field;
+    setMixNotice(null);
+    mix.mutate(
+      { ...input, exceptLessonId: owner.isHomework ? null : owner.id, avoid: toAvoid(form, taken, swapped) },
+      {
+        onSuccess: onMixed,
+        onError: (failure) =>
+          setMixNotice({
+            item: place.item,
+            tone: 'danger',
+            text: getUserErrorMessage(failure, 'Không lấy được câu. Vui lòng thử lại.', 'Không tìm thấy khóa học này nữa.'),
+          }),
+        onSettled: () => setMixEnds((count) => count + 1),
+      }
+    );
+  };
+  const takeMix = ({ picks, names, types, prefersMissed, isShuffled, chapterOf }: MixWish) =>
+    startMix(
+      { picks, types, prefersMissed, isShuffled, passageRoom: MAX_PASSAGES - form.passages.length },
+      { item: 'settings', field: 'mix-take' },
+      (mixed) => {
+        const takeId = getKey();
+        const added = toTaken(
+          mixed,
+          (lessonId) => ({
+            takeId,
+            types,
+            prefersMissed,
+            pick: picks.find((p) => p.lessonId === lessonId || (p.chapterId && p.chapterId === chapterOf(lessonId))) ?? { lessonId, count: 1 },
+          }),
+          getKey
+        );
+        // Nothing came: the blank question stays as well.
+        if (added.questions.length > 0) addMany(added.questions, (prev) => ({ passages: [...prev.passages, ...added.passages] }));
+        setTaken((prev) => [...prev, ...added.units]);
+        setTakes((prev) => [
+          ...prev,
+          { id: takeId, rows: mixed.picks.map((pick, index) => ({ ...pick, name: names[index], wantedCount: picks[index].count })) },
+        ]);
+        mixTarget.current = 'mix-result';
+      }
+    );
+  const undoable = taken.filter((unit) => countLeft(form, unit) > 0);
+  const lastTakeId = undoable.length > 0 ? Math.max(...undoable.map(({ takeId }) => takeId)) : null;
+  const lastTaken = undoable.filter(({ takeId }) => takeId === lastTakeId);
+  const undoTake = () => {
+    const loss = describeLoss(form, lastTaken);
+    if (loss && !window.confirm(`Bỏ lượt vừa lấy? Sẽ mất cả ${loss}.`)) return;
+    setForm((prev) => replaceUnits(prev, lastTaken, { passages: [], questions: [] }, getKey));
+    setTaken((prev) => prev.filter(({ takeId }) => takeId !== lastTakeId));
+    setTakes((prev) => prev.filter(({ id }) => id < lastTakeId!));
+    setMixNotice(null);
+    setTarget({ field: 'mix-take' });
+  };
+  const swapUnit = (unit: TakenUnit, item: number) => {
+    const loss = describeLoss(form, [unit]);
+    if (loss && !window.confirm(`Đổi ${unit.passageKey === null ? 'câu này' : 'cả bài đọc'}? Sẽ mất ${loss}.`)) return;
+    const oldCount = countLeft(form, unit);
+    const { types, prefersMissed, pick, takeId } = unit;
+    const leavingPassages = form.passages.filter(({ key }) => key === unit.passageKey).length;
+    startMix(
+      {
+        picks: [{ ...pick, count: oldCount }], types, prefersMissed, isShuffled: false,
+        passageRoom: MAX_PASSAGES - form.passages.length + leavingPassages,
+      },
+      { item, field: 'swap' },
+      (mixed) => {
+        if (mixed.questions.length === 0) {
+          const where = pick.lessonId ? 'bài' : 'chương';
+          setMixNotice({
+            item,
+            tone: 'warning',
+            text: mixed.picks[0].shortfall === 'WholePassages'
+              ? `Ở ${where} này chỉ còn bài đọc có nhiều câu hơn, nên không đổi được.`
+              : `Ở ${where} này không còn câu nào khác để đổi.`,
+          });
+          return;
+        }
+        const added = toTaken(mixed, () => ({ takeId, types, prefersMissed, pick }), getKey);
+        setForm((prev) => replaceUnits(prev, [unit], added, getKey));
+        setTaken((prev) => [...prev.filter((other) => other !== unit), ...added.units]);
+        setSwapped((prev) => [...prev, unit.original]);
+        const newItem = added.questions[0].key;
+        setMixNotice({
+          item: newItem,
+          tone: 'success',
+          text: oldCount === 1 ? 'Đã đổi sang câu này.' : `Đã đổi ${oldCount} câu của bài đọc cũ thành ${added.questions.length} câu mới.`,
+        });
+        select(newItem);
+        mixTarget.current = 'heading';
+      }
+    );
+  };
+
   const step = (offset: 1 | -1) => {
     const next = order[order.indexOf(selected) + offset];
     if (next === undefined) return;
@@ -360,6 +492,7 @@ function QuizForms({
     const index = form.questions.findIndex((d) => d.key === selected);
     const question = form.questions[index];
     if (question) {
+      const unit = findUnit(taken, question.key);
       return (
         <QuizQuestionEditor
           key={question.key}
@@ -375,6 +508,13 @@ function QuizForms({
           hasNoLanguage={hasNoLanguage}
           pictures={pictures}
           hasFormulaBar={hasFormulaBar}
+          notice={
+            mixNotice?.item === question.key && (
+              <StatusText tone={mixNotice.tone} role={mixNotice.tone === 'danger' ? 'alert' : 'status'}>{mixNotice.text}</StatusText>
+            )
+          }
+          swapLabel={unit && (mix.isPending ? 'Đang tìm câu khác...' : unit.original.passage ? 'Đổi cả bài đọc' : 'Đổi câu khác')}
+          onSwap={() => swapUnit(unit!, question.key)}
           onChange={(changes) => update((prev) => prev.map((d) => (d.key === question.key ? { ...d, ...changes } : d)))}
           onAssign={(passageKey) => update((prev) => assignPassage(prev, question.key, passageKey))}
           onMove={(offset) => {
@@ -430,7 +570,7 @@ function QuizForms({
           <Button
             variant="outline"
             className="h-11 md:h-9"
-            disabled={isPending}
+            disabled={isSaving}
             onClick={() => {
               const isLosing = isChanged || hasPendingImport;
               if (isLosing && !window.confirm('Bỏ phần vừa soạn? Bản nháp trên máy cũng bị xóa.')) return;
@@ -569,6 +709,19 @@ function QuizForms({
                         onGenerate={(questions) => addMany(questions.map((q) => toQuestionDraft(q, nextKey.current++)))}
                       />
                     )}
+                    <QuizMixPanel
+                      courseId={courseId}
+                      exceptLessonId={owner.isHomework ? undefined : owner.id}
+                      isOpenAtFirst={isMixing}
+                      writtenCount={written.length}
+                      passageRoom={knowsPassages ? MAX_PASSAGES - form.passages.length : 0}
+                      isTaking={mix.isPending}
+                      error={mixNotice?.item === 'settings' ? mixNotice.text : null}
+                      result={takes.at(-1)?.rows ?? null}
+                      undoCount={lastTaken.reduce((sum, unit) => sum + countLeft(form, unit), 0)}
+                      onTake={takeMix}
+                      onUndo={undoTake}
+                    />
                     <ExamImportPanel
                       language={language}
                       questionRoom={MAX_QUESTIONS - written.length}
@@ -656,9 +809,11 @@ function Toolbar({
 }
 
 /** Once the quiz is loaded: asks first when there is a draft from before. */
-function QuizEditor({ owner, ownerLink, quiz, language, hasNoLanguage, draftKey, userId }: {
+function QuizEditor({ owner, ownerLink, courseId, isMixing, quiz, language, hasNoLanguage, draftKey, userId }: {
   owner: QuizOwner;
   ownerLink: string;
+  courseId: string;
+  isMixing: boolean;
   quiz: ManageQuiz | null;
   language: Language | undefined;
   hasNoLanguage: boolean;
@@ -681,6 +836,8 @@ function QuizEditor({ owner, ownerLink, quiz, language, hasNoLanguage, draftKey,
       <QuizForms
         owner={owner}
         ownerLink={ownerLink}
+        courseId={courseId}
+        isMixing={isMixing}
         quiz={quiz}
         language={language}
         hasNoLanguage={hasNoLanguage}
@@ -748,6 +905,7 @@ function QuizLoader({ courseId, ownerId, lessonId, assignmentId }: {
   assignmentId?: string;
 }) {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const { languages } = useManage();
   // Of the moment the page was opened: from then on, who is logged in changes nothing here.
@@ -812,6 +970,8 @@ function QuizLoader({ courseId, ownerId, lessonId, assignmentId }: {
       <QuizEditor
         owner={opened.owner}
         ownerLink={ownerLink}
+        courseId={courseId}
+        isMixing={searchParams.has(MIX_PARAM)}
         quiz={opened.quiz}
         language={languages.find((l) => l.code === courseQuery.data?.languageCode)}
         hasNoLanguage={courseQuery.data?.languageCode === null}

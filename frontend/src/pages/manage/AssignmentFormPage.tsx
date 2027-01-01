@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm lựa chọn "Ghép đề từ câu có sẵn"
 // 2026-12-30: không nhận nhầm bài cũ là bài vừa lưu; báo và bỏ được người đã rời lớp; tải bản mới lỗi thì giữ form; báo đang tải thay vì trang trắng
 // 2026-12-29: tạo file, form giao bài về nhà, dùng cho cả giao mới và sửa
 
@@ -16,8 +17,9 @@ import { StatusText } from '@/components/StatusText';
 import { Button, Input, Select, Textarea, buttonClass } from '@/components/ui/primitives';
 import { GRACE_MS, formatDue } from '@/lib/assignments';
 import { findDueProblem, quickDues, toDueAt, toDueInput } from '@/lib/dueTime';
-import { homeworkLink, homeworkQuizLink, useAssignment, useAssignments, useCourseQuizzes } from '@/lib/exercises';
+import { homeworkLink, homeworkQuizLink, MIXED_QUESTIONS, useAssignment, useAssignments, useCourseQuizzes } from '@/lib/exercises';
 import { STAYS_HERE, useLeaveGuard } from '@/lib/leaveGuard';
+import { canMix } from '@/lib/quizMix';
 import { searchText } from '@/lib/utils';
 import { KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -184,6 +186,7 @@ function QuizChoice({ quizzes, value, onChange }: {
       <Select className="h-11 md:h-9" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Chọn quiz...</option>
         <option value={OWN_QUESTIONS}>Soạn đề riêng</option>
+        {canMix(quizzes) && <option value={MIXED_QUESTIONS}>Ghép đề từ câu có sẵn</option>}
         {chapters.map(([id, title]) => (
           <optgroup key={id} label={title}>
             {quizzes!
@@ -223,9 +226,10 @@ function AssignmentForm({ assignment, onReloaded }: {
   const quizzes = shownData(quizzesQuery)?.quizzes;
   const learnerCount = shownData(quizzesQuery)?.learnerCount;
   const wantedSource = assignment ? '' : searchParams.get('lesson') ?? '';
-  const isOwn = wantedSource === OWN_QUESTIONS;
+  const isMixed = wantedSource === MIXED_QUESTIONS && canMix(quizzes);
+  const isOwn = wantedSource === OWN_QUESTIONS || isMixed;
   const lesson = quizzes?.find(({ lessonId }) => lessonId === wantedSource);
-  const source = isOwn ? OWN_QUESTIONS : lesson?.lessonId ?? '';
+  const source = isOwn ? wantedSource : lesson?.lessonId ?? '';
   // The number of questions and minutes, for the preview.
   const quizQuery = useQuery({
     queryKey: ['manage-quiz-view', lesson?.lessonId],
@@ -315,7 +319,7 @@ function AssignmentForm({ assignment, onReloaded }: {
       {
         onSuccess: (saved) => {
           release();
-          const to = saved.assignedAt || assignment ? homeworkLink(course.id, saved.id) : homeworkQuizLink(course.id, saved.id);
+          const to = saved.assignedAt || assignment ? homeworkLink(course.id, saved.id) : homeworkQuizLink(course.id, saved.id, isMixed);
           navigate(to, { replace: true, state: KEEP_FEEDBACK });
         },
       }
@@ -369,9 +373,19 @@ function AssignmentForm({ assignment, onReloaded }: {
                   Bài về nhà dùng một bản chép của quiz này. Sau đó sửa quiz trong chương thì đề đã giao không đổi.
                 </p>
               )}
-              {isOwn && <p className="text-sm text-ink-soft">Lưu xong sẽ mở trang soạn đề. Có đề rồi mới giao được.</p>}
+              {isOwn && (
+                <p className="text-sm text-ink-soft">
+                  {isMixed
+                    ? 'Lưu xong sẽ mở trang soạn đề để lấy câu ngẫu nhiên từ các quiz trong chương. Có đề rồi mới giao được.'
+                    : 'Lưu xong sẽ mở trang soạn đề. Có đề rồi mới giao được.'}
+                </p>
+              )}
               {quizzes && wantedSource && !source && (
-                <StatusText tone="warning">Quiz đã chọn không còn trong khóa, hãy chọn bài khác.</StatusText>
+                <StatusText tone="warning">
+                  {wantedSource === MIXED_QUESTIONS
+                    ? 'Chưa ghép đề được: khóa chưa có câu nào trong quiz của các bài, hoặc máy chủ còn chạy bản cũ.'
+                    : 'Quiz đã chọn không còn trong khóa, hãy chọn bài khác.'}
+                </StatusText>
               )}
             </div>
           )}
@@ -440,6 +454,11 @@ function AssignmentForm({ assignment, onReloaded }: {
             </Choice>
             {!form.showAnswersAfterDue && form.maxAttempts !== 1 && (
               <StatusText tone="warning">Học viên xem đáp án xong vẫn làm lại được, vì bài cho làm nhiều lần.</StatusText>
+            )}
+            {form.showAnswersAfterDue && isMixed && (
+              <StatusText tone="warning">
+                Học viên vẫn xem được đáp án của các câu này nếu làm quiz gốc trong chương. Muốn giấu hẳn thì soạn đề riêng.
+              </StatusText>
             )}
             {form.showAnswersAfterDue && lesson && (
               <StatusText tone="warning">

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: đường dẫn để ghép đề và in đề
 // 2026-12-30: thêm bài về nhà: tải, lọc, sắp thứ tự và đường dẫn
 // 2026-12-29: NO_EXERCISE_FILTER cho nút Xóa bộ lọc
 // 2026-12-29: tạo file, phần dùng chung của tab Bài tập: tải dữ liệu, bộ lọc, thứ tự người làm và đường dẫn sang bài làm của họ
@@ -130,9 +131,17 @@ export function readTakerLink(params: URLSearchParams): { lessonId: string; sort
 
 const homeworkBase = (courseId: string) => `/manage/courses/${courseId}/exercises/homework`;
 export const homeworkLink = (courseId: string, assignmentId: string) => `${homeworkBase(courseId)}/${assignmentId}`;
+/** In the address of the quiz editor: opens it at the panel that takes questions from the course. */
+export const MIX_PARAM = 'mix';
 /** The questions of an assignment, on the page that also edits quizzes of lessons. */
-export const homeworkQuizLink = (courseId: string, assignmentId: string) =>
-  `/manage/courses/${courseId}/homework/${assignmentId}/quiz`;
+export const homeworkQuizLink = (courseId: string, assignmentId: string, isMixing = false) =>
+  `/manage/courses/${courseId}/homework/${assignmentId}/quiz${isMixing ? `?${MIX_PARAM}=1` : ''}`;
+/** The saved quiz of a lesson on paper, outside the frame of the web. */
+export const printLink = (courseId: string, lessonId: string) => `/manage/courses/${courseId}/lessons/${lessonId}/print`;
+export const homeworkPrintLink = (courseId: string, assignmentId: string) =>
+  `/manage/courses/${courseId}/homework/${assignmentId}/print`;
+/** Instead of the id of a lesson in `assignLink`: questions taken from the quizzes of the course. */
+export const MIXED_QUESTIONS = 'mix';
 /** A new assignment, with the questions of this lesson. */
 export const assignLink = (courseId: string, lessonId?: string) =>
   `/manage/courses/${courseId}/exercises/new${lessonId ? `?lesson=${lessonId}` : ''}`;

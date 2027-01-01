@@ -27,6 +27,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 21. [Bài về nhà có hạn nộp](#21-bài-về-nhà-có-hạn-nộp)
 22. [Hình ảnh](#22-hình-ảnh)
 23. [Sổ câu sai](#23-sổ-câu-sai)
+24. [Ghép đề](#24-ghép-đề)
+25. [In đề](#25-in-đề)
 
 ## 1. Khóa học, bài học và tiến độ
 
@@ -280,7 +282,8 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 | `/manage/courses/{id}/learners`, `.../learners/{userId}` | Tab **Học viên**, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/exercises`, `.../exercises/lessons/{lessonId}` | Tab **Bài tập**: kết quả của lớp theo từng bài, xem [mục 14](#14-trang-gia-sư) |
 | `/manage/courses/{id}/exercises/new`, `.../exercises/homework/{id}`, `.../edit` | Giao bài, theo dõi, sửa bài về nhà, xem [mục 21](#21-bài-về-nhà-có-hạn-nộp) |
-| `/manage/courses/{id}/lessons/{lessonId}/quiz`, `.../homework/{id}/quiz` | **Trang soạn quiz** của bài học, của bài về nhà; không có đầu trang của khóa |
+| `/manage/courses/{id}/lessons/{lessonId}/quiz`, `.../homework/{id}/quiz` | **Trang soạn quiz** của bài học, của bài về nhà; không có đầu trang của khóa. `?mix=1`: mở sẵn khung ghép đề ([mục 24](#24-ghép-đề)) |
+| `/manage/courses/{id}/lessons/{lessonId}/print`, `.../homework/{id}/print` | **Trang in đề**, nằm ngoài khung chung của web ([mục 25](#25-in-đề)) |
 | `/manage/courses/{id}/settings` | Tab **Cài đặt**: thông tin khóa, xuất bản, mã mời, xóa khóa |
 
 - **Thẻ khóa** (`ManagedCourseCard`): Soạn bài, Học viên, xuất bản / về Nháp và menu ⋯ (sửa thông tin, đổi chế độ, mã mời, kết quả bài tập, xem như người học, cài đặt, xóa). Dưới `sm` nút xuất bản nằm ở đầu menu. Cửa sổ sửa dùng chung `CourseForm` với tab Cài đặt.
@@ -503,3 +506,49 @@ Mọi câu người học làm sai hoặc bỏ trống, trong quiz của bài h�
 - Chưa bỏ được một câu ra khỏi sổ bằng tay. Câu sai đáp án thì phải nhờ người dạy sửa.
 - Sổ trên 300 câu thì danh sách chỉ có 300 câu mới nhất; phiên làm lại vẫn lấy từ cả sổ.
 - Chưa thử trên điện thoại thật, Safari, Firefox và trình đọc màn hình.
+
+## 24. Ghép đề
+
+Người dạy lấy câu ngẫu nhiên từ quiz của các bài trong khóa, chép vào đề đang soạn, xem lại rồi mới lưu. Dùng được cho quiz của bài học và bài về nhà.
+
+**Lối vào:** khung "Lấy câu từ khóa này" ở "Thông tin chung" của trang soạn quiz; nút "Ghép đề" ở tab Bài tập; lựa chọn "Ghép đề từ câu có sẵn" trong form giao bài. Hai lối sau lưu nháp bài về nhà trước, rồi mở trang soạn với khung mở sẵn.
+
+**Quy tắc** (`QuestionPicker` chọn, `QuizMixService` đọc và ghép):
+- Nguồn là quiz trong các chương của **chính khóa đó**. Không lấy từ bài về nhà và từ bài đang soạn.
+- Chọn số câu theo chương, hoặc theo từng bài trong chương, không cả hai cùng lúc. Lọc được theo loại câu.
+- **Bài đọc đi cả cụm.** Chỉ lấy khi mọi câu của nó đúng loại đã lọc, và không bao giờ vượt số câu xin: "xin 10, lấy được 8, vì bài đọc đi cả cụm". Trong một bài đọc có hai câu giống hệt nhau thì chỉ giữ một.
+- **Không lấy câu trùng**, cũng không trùng với câu đang có trong đề. Trùng hay không là theo `RevisionOf`, cùng cách với Sổ câu sai.
+- Mọi câu có cơ hội như nhau. Bật "Ưu tiên câu lớp hay sai" thì câu sai nhiều dễ được lấy hơn; bài đọc tính theo tỉ lệ sai trung bình của các câu. Chỉ tính câu trả lời có đề bài còn giống đề hiện tại. Số câu lấy được vẫn bằng lúc tắt.
+- Giữ thứ tự của khóa, hoặc "Trộn thứ tự câu" (cụm vẫn đứng cạnh nhau). Không trộn lựa chọn.
+- Câu lấy về là **bản chép**: có giải thích, hình, công thức, từ được kiểm tra, không có `Id`. Sửa nó không đổi quiz gốc. Câu sai ở bản chép và bản gốc là một câu trong Sổ câu sai, miễn là chưa sửa.
+- Đề tối đa 100 câu, 20 bài đọc; vượt thì báo trước khi lấy.
+
+**Sau khi lấy:** số câu từng chương kèm lý do nếu thiếu; "Bỏ lượt vừa lấy"; ở từng câu có "Đổi câu khác", câu của bài đọc thì "Đổi cả bài đọc". Câu đã đổi đi không quay lại trong lần mở trang đó. Câu đã sửa tay, hoặc câu tự thêm vào bài đọc vừa lấy, thì hỏi trước khi mất. Tải lại trang thì các câu vẫn còn trong nháp nhưng không đổi hay bỏ theo lượt được nữa.
+
+**API:** `POST /api/manage/courses/{id}/quiz-mix`, chỉ đọc, không lưu gì. `avoid` là những câu không được lấy: câu trong đề, **bản gốc** của câu đã lấy rồi sửa tay, và câu đã đổi đi. Máy chủ chuẩn hóa `avoid` như lúc lưu rồi mới so. Tối đa 300 câu và 100 bài đọc; đầy thì trang bỏ câu đã đổi đi lâu nhất. `GET .../quizzes` có thêm `questionGroups` để khung biết mỗi bài có bao nhiêu câu loại nào. API cũ không có trường đó thì mọi lối vào ẩn đi.
+- Đo ngày 01/01/2027 trên Postgres 18 ở máy, khóa 1.000 câu, 40 người học, 40.000 câu trả lời (trung vị, kể cả kiểm tra phiên): lấy 100 câu 15 đến 21 ms (5 lệnh SQL), có ưu tiên câu hay sai khoảng 80 ms (7 lệnh), `GET .../quizzes` 14 đến 16 ms (7 lệnh).
+
+**Nợ**
+- Bài đọc có nhiều câu hơn số câu xin thì không bao giờ được lấy. Các bài đọc dài ngắn khác nhau mà số câu xin chỉ nhỉnh hơn một cụm thì cơ hội chỉ gần bằng nhau.
+- Chọn "Sau hạn nộp" cho bài ghép thì học viên vẫn xem được đáp án ở quiz gốc trong chương nếu đã làm. Form có nhắc, không chặn.
+- Chưa có nhiều mã đề, ma trận đề, nhãn độ khó hay chủ đề, lấy câu từ khóa khác. Cố ý.
+
+## 25. In đề
+
+Nút "In đề" ở tab Quiz của bài, trang kết quả của một bài, và bài về nhà (cả bản nháp đã có đề). Mở một trang xem trước, bấm "In" là hộp thoại in của trình duyệt; lưu PDF cũng ở đó.
+
+- In **bản đã lưu**. Trên máy còn nháp khác bản đã lưu thì trang nói rõ, không đụng vào nháp.
+- Tùy chọn, không lưu lại: tên đề (cũng là tên file PDF), thời gian, dòng "Họ tên, Lớp, Điểm", cỡ chữ vừa / to, phần đáp án (không in, bảng đáp án, bảng kèm giải thích). Mặc định không in đáp án.
+- **Phần đề không bao giờ có đáp án, chữ của câu nghe hay từ được kiểm tra**, kể cả dạng ẩn: chọn không in đáp án thì chúng không có trong trang. Lớp MathML ẩn của công thức cũng bỏ khi in, nên file PDF không có chữ thừa để tìm hay chép.
+- Giấy A4, lề 15 mm, luôn đen trên trắng (`.paper`), số trang "Trang 1" không có tổng. Câu không bị cắt đôi; lời "Đọc đoạn văn và trả lời câu ..." và dòng nguồn đi cùng bài đọc; bài đọc dài được sang trang. Đáp án bắt đầu ở trang mới.
+- Lựa chọn xếp 4, 2 hoặc 1 cột: đo bề ngang thật sau khi font và hình tải xong (`arrangeOptions`), vì đếm chữ thì sai với công thức, hình và chữ Hán.
+- Nút "In" khóa tới khi font và hình tải xong, chờ tối đa 30 giây. Hình lỗi thì nêu câu nào, có nút tải lại, vẫn in được.
+- Câu nghe ghi "(câu nghe)"; chữ cần đọc nằm ở phần đáp án. Trang báo trước có bao nhiêu câu nghe.
+- Chỉ dùng API có sẵn nên chạy được cả với API cũ. Khóa của người khác thì API trả 403.
+- `@page` nằm trong trang in và mất khi rời trang, nên in các trang khác không đổi.
+
+**Nợ**
+- Bản xem trước không có chỗ sang trang; phải xem trong hộp thoại in.
+- Ngày giờ và địa chỉ web chỉ tự ẩn ở Chrome và Edge. Trình duyệt khác thì tự tắt "Đầu trang và chân trang"; trang có nhắc.
+- Hình trong đề cao tối đa 100 mm, trong lựa chọn 45 mm.
+- Chưa in ra giấy thật, chưa thử Safari, Firefox và điện thoại thật.

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm type ghép đề; danh sách quiz của khóa có questionGroups
 // 2027-01-01: thêm nextDueAt cho Mistakes và MistakeCourse
 // 2026-12-31: thêm type của Sổ câu sai
 // 2026-12-30: thêm StoredPicture, PictureDeletion (của functions/images, không phải của API)
@@ -507,6 +508,53 @@ export interface CourseQuizSummary {
   /** Like `lastSubmittedAt`, null before the first attempt. */
   averageScorePercent: number | null;
   lastSubmittedAt: string | null;
+  /** Not sent by an API that cannot mix quizzes yet. */
+  questionGroups?: QuestionGroup[];
+}
+
+/** The questions of one type that have no passage, or one passage with the types of its questions. */
+export interface QuestionGroup {
+  isPassage: boolean;
+  count: number;
+  types: QuizQuestionType[];
+}
+
+// Taking questions of a course for a quiz that is being written. Nothing is saved.
+
+/** Either a chapter or a lesson. */
+export interface QuizMixPick {
+  chapterId?: string;
+  lessonId?: string;
+  count: number;
+}
+
+/** What is not to be taken. At most 300 questions and 100 passages. `passageIndex` is a position in `passages`. */
+export interface QuizMixAvoid {
+  questions: (Pick<ManageQuizQuestion, 'type' | 'prompt' | 'audioText' | 'options' | 'answers'> & { passageIndex: number | null })[];
+  passages: Pick<QuizPassage, 'title' | 'content'>[];
+}
+
+export interface QuizMixInput {
+  /** At most 100 questions together. */
+  picks: QuizMixPick[];
+  /** Null for every type. A passage is only taken when all of its questions are of these types. */
+  types: QuizQuestionType[] | null;
+  prefersMissed: boolean;
+  isShuffled: boolean;
+  exceptLessonId: string | null;
+  /** How many more passages fit, 0 to 20. */
+  passageRoom: number;
+  avoid: QuizMixAvoid;
+}
+
+export type MixShortfall = 'NotEnough' | 'WholePassages' | 'NoPassageRoom' | 'SourceGone';
+
+export interface QuizMix {
+  /** In the order to add them, without ids. The questions of a passage stand together. */
+  questions: (Omit<ManageQuizQuestion, 'id' | 'passageId'> & { lessonId: string; passageIndex: number | null })[];
+  passages: Omit<QuizPassage, 'id'>[];
+  /** In the order they were asked for. `shortfall` is null when there were enough. */
+  picks: { takenCount: number; shortfall: MixShortfall | null }[];
 }
 
 /** Counts the questions of the latest attempts at every quiz of the chapter. */

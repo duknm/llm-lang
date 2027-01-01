@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm CleanAll, RevisionOf (chuyển từ QuizManageService, MistakeService) để ghép đề dùng chung
 // 2026-12-30: chấm câu trả lời bằng số; thêm GroupKey
 // 2026-12-29: NormalizeTyped thành public để gộp các câu trả lời sai giống nhau
 // 2026-12-28: câu gõ bỏ qua dấu kết thúc câu ở cuối
@@ -8,7 +9,9 @@
 // 2026-12-23: coi ‘ và ＇ cũng là dấu '
 // 2026-12-23: tạo file
 
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Llm.Domain.Entities;
 using Llm.Domain.Enums;
 
@@ -22,6 +25,16 @@ public static class QuizGrading
 
     /// <summary>Like Clean; a blank text becomes null.</summary>
     public static string? CleanOptional(string? text) => string.IsNullOrWhiteSpace(text) ? null : Clean(text);
+
+    public static List<string> CleanAll(IEnumerable<string?>? values) => values?.Select(v => Clean(v ?? string.Empty)).ToList() ?? [];
+
+    /// <summary>
+    /// The same for questions that count as one, and another one after every edit that changes what is asked or right.
+    /// The texts must be as they are stored.
+    /// </summary>
+    public static string RevisionOf(QuizQuestion q, string? passageTitle, string? passageContent) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new object?[] { q.Type, q.Prompt, q.Options, q.Answers, q.AudioText, passageTitle, passageContent })))[..32];
 
     /// <summary>
     /// One line without invisible characters copied from web pages, like cleanText in the frontend.

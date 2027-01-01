@@ -1,4 +1,5 @@
 /* LỊCH SỬ THAY ĐỔI
+   2027-01-01: tờ đề để in (.paper)
    2026-12-30: --formula-bar-height đổi thành --insert-bar-height
    2026-12-30: công thức trong chữ của quiz cuộn trong khung riêng; --formula-bar-height
    2026-12-29: thêm --page-bar-height cho đầu trang dính của trang soạn quiz
@@ -90,6 +91,62 @@
 /* What gets the focus stops below the bar. */
 .insert-bar ~ * :is(input, textarea, select, button) {
   scroll-margin-top: var(--insert-bar-height);
+}
+
+/* The exam on paper, see QuizPaper. The same widths on screen and in print, so that lines break at the same places. */
+.paper {
+  @apply text-black;
+  color-scheme: light;
+}
+.paper .sheet {
+  @apply mb-6 bg-white p-[15mm] shadow-md;
+}
+.paper p {
+  orphans: 3;
+  widows: 3;
+}
+.paper h3 {
+  break-after: avoid;
+}
+/* The source goes with the end of its passage. */
+.paper-passage p + p {
+  break-before: avoid;
+}
+/* An option as wide as it would like to be. */
+.paper .is-measured {
+  width: max-content;
+  white-space: nowrap;
+}
+.paper .is-measured > * {
+  flex-shrink: 0;
+}
+/* A question must fit on one page. */
+.paper .picture {
+  @apply min-h-0 min-w-0 rounded-none border-0 p-0;
+  max-height: 100mm;
+}
+.paper [data-options] .picture {
+  max-height: 45mm;
+}
+/* Paper does not scroll: a long formula goes on in the next line. */
+.paper .formula,
+.paper .formula-block {
+  overflow: visible;
+}
+.paper .formula {
+  display: inline;
+}
+.paper .katex-display > .katex {
+  white-space: normal;
+}
+@media print {
+  .paper .sheet {
+    @apply m-0 p-0 shadow-none;
+  }
+  /* The same formula again, for screen readers. In a PDF it would be text that can be found and copied. */
+  .paper .katex-mathml {
+    display: none;
+  }
 }
 
 /* Markdown Typography for Lessons */
