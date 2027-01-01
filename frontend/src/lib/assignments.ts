@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: nộp bài về nhà thì làm mới Sổ câu sai; thêm fillsMistakeBook
 // 2026-12-30: mọi mốc giờ của API đổi sang giờ máy bằng serverNow (deviceTime), không so thẳng với đồng hồ của máy
 // 2026-12-29: tạo file, bài về nhà của người học: tải dữ liệu, chữ về hạn nộp, tải lại đúng lúc đến hạn, nguồn quiz
 
@@ -19,9 +20,9 @@ export const useMyAssignments = (enabled = true) =>
 export const useMyAssignment = (id: string, enabled = true) =>
   useQuery({ queryKey: ['my-assignment', id], queryFn: () => apiClient.getMyAssignment(id), enabled });
 
-/** After submitting. Homework changes nothing about the progress in a course. */
+/** After submitting. Homework changes nothing about the progress in a course, only the book of mistakes. */
 export function refreshMyAssignments(queryClient: QueryClient) {
-  for (const key of ['my-assignments', 'my-assignment', 'my-assignment-result']) {
+  for (const key of ['my-assignments', 'my-assignment', 'my-assignment-result', 'mistakes', 'mistakes-summary']) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 }
@@ -151,6 +152,7 @@ export const assignmentQuizSource = (
   startNote: cutNote(assignment),
   keepsDraftWhenGone: true,
   canRestart: !isOutdated && canStart(assignment),
+  fillsMistakeBook: true,
   backLabel: 'Về bài tập',
   next: null,
 });

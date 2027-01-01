@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm ca câu trả lời của lượt làm lại câu sai
 // 2026-12-30: thêm ca quiz của bài về nhà
 // 2026-12-30: tạo file, hình nằm ở cột nào cũng được tìm thấy; chỉ Admin xem được
 
@@ -69,6 +70,16 @@ public class UsedImagesTests
             DueAt = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             Quiz = new Quiz { Questions = [new QuizQuestion { Prompt = Picture(1), Options = ["A", "B"], Answers = ["A"] }] },
         });
+        await db.SaveChangesAsync();
+        Assert.Equal([Name(1)], await GetAsync(db));
+    }
+
+    [Fact]
+    public async Task Finds_a_picture_that_only_an_answer_in_the_mistake_book_has()
+    {
+        await using var db = await CreateAsync((_, _) => { });
+        var question = await db.QuizQuestions.FirstAsync(q => q.Prompt == "Câu hỏi");
+        db.MistakeAnswers.Add(new MistakeAnswer { UserId = SeedIds.Learner, QuestionId = question.Id, Prompt = question.Prompt, GivenAnswer = Picture(1) });
         await db.SaveChangesAsync();
         Assert.Equal([Name(1)], await GetAsync(db));
     }

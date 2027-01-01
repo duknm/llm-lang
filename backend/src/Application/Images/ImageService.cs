@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm câu trả lời của các lượt làm lại câu sai
 // 2026-12-30: tạo file, liệt kê hình còn nằm trong bài giảng, quiz và bài đã làm
 
 using System.Text.RegularExpressions;
@@ -35,6 +36,8 @@ public partial class ImageService(IAppDbContext db)
         // What learners were asked and answered at the time. A whole class has the same texts.
         await AddAsync(db.QuizAttemptAnswers.Where(a => a.Prompt.Contains(Folder)).Select(a => a.Prompt).Distinct());
         await AddAsync(db.QuizAttemptAnswers.Where(a => a.GivenAnswer.Contains(Folder)).Select(a => a.GivenAnswer).Distinct());
+        // Without their Prompt: it is only used while the question still has the same one.
+        await AddAsync(db.MistakeAnswers.Where(a => a.GivenAnswer.Contains(Folder)).Select(a => a.GivenAnswer).Distinct());
 
         // Join and not Any: the in-memory database of the tests cannot look into a list.
         var questions = db.QuizQuestions

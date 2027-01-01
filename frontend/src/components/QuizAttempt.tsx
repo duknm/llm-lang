@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: tách phần cuộn tới câu hỏi sang useShowQuestion
+// 2026-12-31: tách phần bài đọc và câu hỏi sang QuizPanes; kết quả dẫn tới Sổ câu sai
 // 2026-12-30: câu số không đọc được thì ở lại một lần trước khi sang câu sau
 // 2026-12-30: giữ câu trả lời của mọi loại câu phải gõ
 // 2026-12-30: được gia hạn thì xóa dòng lỗi hết hạn của lần nộp trước
@@ -15,9 +17,10 @@ import { ChevronLeft, ChevronRight, Flag, LayoutGrid, RotateCcw, TriangleAlert }
 import { ApiError, getUserErrorMessage } from '@/api/client';
 import { AttemptReview } from '@/components/AttemptReview';
 import { Cat } from '@/components/Cat';
+import { MistakeBookNote } from '@/components/MistakeBookNote';
 import { QuestionGrid } from '@/components/QuestionGrid';
 import { QuizClock } from '@/components/QuizClock';
-import { QuizPassageText } from '@/components/QuizPassageText';
+import { QuizPanes } from '@/components/QuizPanes';
 import { QuizQuestionField, isUnreadableNumber } from '@/components/QuizQuestionField';
 import { QuizTopBar } from '@/components/QuizTopBar';
 import { StatusText } from '@/components/StatusText';
@@ -25,9 +28,10 @@ import { Button, Modal } from '@/components/ui/primitives';
 import { formatDue } from '@/lib/assignments';
 import { earliest, useQuizDraft } from '@/lib/quizDraft';
 import type { QuizDraft } from '@/lib/quizDraft';
-import { groupByPassage, questionRange } from '@/lib/quizPassages';
+import { groupByPassage } from '@/lib/quizPassages';
 import { quizKey, submitErrorText, submitQuizKey } from '@/lib/quizSource';
 import type { QuizSource } from '@/lib/quizSource';
+import { useShowQuestion } from '@/lib/showQuestion';
 import { stopSpeaking, useVoice } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import type { Quiz, QuizAttemptResult, QuizErrorCode, QuizQuestion } from '@/types/api';
@@ -97,7 +101,7 @@ export function QuizAttempt({
   const mayLeave = useRef(false);
   /** Enter was pressed in a typed answer, so the next one can be typed right away. */
   const isTyping = useRef(false);
-  const shownPassageId = useRef<string | null>(null);
+  const showQuestion = useShowQuestion();
   const fieldRef = useRef<HTMLFieldSetElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   const voice = useVoice(quiz.language?.ttsLocale);
@@ -184,27 +188,10 @@ export function QuizAttempt({
   useEffect(() => {
     const field = fieldRef.current;
     if (!isAnswering || !field) return;
-    const passageId = passage?.id ?? null;
-    // On a low screen passage and question scroll together: a new passage comes first, then only its questions.
-    if (shownPassageId.current === passageId) field.scrollIntoView({ block: 'start' });
-    shownPassageId.current = passageId;
     const input = isTyping.current ? field.querySelector<HTMLInputElement>('input:not([type=radio])') : null;
     isTyping.current = false;
-    (input ?? field).focus({ preventScroll: true });
+    showQuestion(field, passage?.id ?? null, input ?? field);
   }, [question?.id, isAnswering]);
-
-  // Phones open a keyboard over the page, or shrink the page for it: keep what is being typed in sight.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const showInput = () => {
-      const active = document.activeElement;
-      if (active?.matches('input:not([type=radio])') && fieldRef.current?.contains(active)) {
-        active.scrollIntoView({ block: 'center' });
-      }
-    };
-    viewport?.addEventListener('resize', showInput);
-    return () => viewport?.removeEventListener('resize', showInput);
-  }, []);
 
   // Leaving. Only Back and "Thoát" ask: what the app does by itself (login after a 401, the next lesson) must go through.
   const isTimed = deadline !== null;
@@ -348,6 +335,7 @@ export function QuizAttempt({
                 {isMaybeEdited && ', phần sửa sau đó không được tính'}.
               </StatusText>
             )}
+            {source.fillsMistakeBook && !result.answersOpenAt && result.correctCount < result.totalCount && <MistakeBookNote />}
             <div className="flex flex-wrap gap-2">
               {result.passed && next && (
                 <Button size="lg" onClick={() => navigate(next.to, { replace: true })}>
@@ -369,7 +357,7 @@ export function QuizAttempt({
     );
   }
 
-  if (draft.holder === null || !question) return null;
+  if (draft.holder === null || !question || !group) return null;
 
   if (draft.holder !== 'here') {
     return (
@@ -453,56 +441,33 @@ export function QuizAttempt({
         )}
       </div>
 
-      {/* Side by side or one above the other, each scrolling on its own. On a low screen (`short`) they scroll as one. */}
-      <main
-        key={passage?.id ?? 'no passage'}
-        className="flex min-h-0 flex-1 flex-col lg:flex-row short:block short:overflow-y-auto"
-      >
-        {passage && group && (
-          <div
-            role="region"
-            aria-label={`Đoạn văn cho ${questionRange(group.start, group.items.length)}`}
-            // Scrolls on its own, so the keyboard must be able to reach it.
-            tabIndex={0}
-            className="h-[38%] shrink-0 space-y-3 overflow-y-auto border-b-2 border-line-strong bg-surface px-4 py-4 focus-visible:-outline-offset-2 sm:px-6 lg:h-auto lg:w-1/2 lg:border-b-0 lg:border-r lg:border-line lg:px-8 lg:py-6 short:h-auto short:overflow-visible"
+      <QuizPanes group={group} language={quiz.language} questionId={question.id}>
+        <form onSubmit={handleEnter} className="relative mx-auto max-w-2xl">
+          <QuizQuestionField
+            question={question}
+            number={index + 1}
+            language={quiz.language}
+            voice={voice}
+            value={answer}
+            disabled={submit.isPending || isExpired}
+            isHeldBack={isHeldBack}
+            fieldRef={fieldRef}
+            onChange={(value) => {
+              const next = { ...answers, [question.id]: value };
+              if (draft.save({ answers: next, current: question.id })) setAnswers(next);
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            aria-pressed={isFlagged}
+            className={cn('absolute -top-1.5 right-0 h-11 px-3', isFlagged && 'bg-accent-soft text-accent-text')}
+            onClick={toggleFlag}
           >
-            <p className="text-sm font-semibold text-ink-soft">
-              Đọc đoạn văn và trả lời {questionRange(group.start, group.items.length)}
-            </p>
-            <QuizPassageText passage={passage} language={quiz.language} />
-          </div>
-        )}
-        <div
-          key={question.id}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 lg:px-8 lg:py-6 short:overflow-visible"
-        >
-          <form onSubmit={handleEnter} className="relative mx-auto max-w-2xl">
-            <QuizQuestionField
-              question={question}
-              number={index + 1}
-              language={quiz.language}
-              voice={voice}
-              value={answer}
-              disabled={submit.isPending || isExpired}
-              isHeldBack={isHeldBack}
-              fieldRef={fieldRef}
-              onChange={(value) => {
-                const next = { ...answers, [question.id]: value };
-                if (draft.save({ answers: next, current: question.id })) setAnswers(next);
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              aria-pressed={isFlagged}
-              className={cn('absolute -top-1.5 right-0 h-11 px-3', isFlagged && 'bg-accent-soft text-accent-text')}
-              onClick={toggleFlag}
-            >
-              <Flag aria-hidden="true" className={cn('h-4 w-4', isFlagged && 'fill-current')} /> Đánh dấu xem lại
-            </Button>
-          </form>
-        </div>
-      </main>
+            <Flag aria-hidden="true" className={cn('h-4 w-4', isFlagged && 'fill-current')} /> Đánh dấu xem lại
+          </Button>
+        </form>
+      </QuizPanes>
 
       <footer className="shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
         <nav aria-label="Chuyển câu" className="mx-auto flex max-w-7xl items-center justify-between gap-1 px-3 py-2 sm:gap-2 sm:px-6">

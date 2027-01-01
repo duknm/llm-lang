@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: lessonQuizSource nhận thêm vai trò
 // 2026-12-30: nháp có mã lượt làm và giờ lưu; hai tab và dọn nháp của bài không giới hạn giờ
 // 2026-12-29: kết quả là lưới số câu, mở từng câu
 // 2026-12-28: theo màn làm quiz riêng: tới từng câu qua bảng câu hỏi, nộp trong bảng câu hỏi
@@ -93,7 +94,7 @@ function open({
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: 'always' } } });
   const element = (
     <QuizRunner
-      source={lessonQuizSource({ id: 'l-1', title: 'Bài 1', courseSlug: 'khoa', nextLessonId: null })}
+      source={lessonQuizSource({ id: 'l-1', title: 'Bài 1', courseSlug: 'khoa', nextLessonId: null }, 'Learner')}
       userId={userId}
       summary={{ questionCount: 2, ...(limit !== 'not sent' && { timeLimitMinutes: limit }) }}
       onLeave={vi.fn()}

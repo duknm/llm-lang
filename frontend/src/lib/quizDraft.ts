@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: export newAttemptCode cho Sổ câu sai
 // 2026-12-30: nháp cho bài không giới hạn giờ, mã lượt làm, hạn nộp, tự dọn sau 30 ngày
 // 2026-12-28: giành bài khi còn giờ thì bỏ dấu "đã nộp", để hết giờ vẫn tự nộp
 // 2026-12-28: nháp nhớ thêm câu đang làm và câu đánh dấu; trang bài học biết nháp của tab khác và chỉ tự chuyển trang một lần mỗi lượt
@@ -44,7 +45,7 @@ export const quizDraftKey = (userId: string, quizId: string) => `${PREFIX}${user
 export const removeOldQuizDrafts = (openKey: string) => removeOldDrafts(PREFIX, openKey);
 
 /** A GUID. `crypto.randomUUID` does not exist on a page opened with http, such as from a phone at home. */
-function newAttemptCode(): string {
+export function newAttemptCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

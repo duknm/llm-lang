@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: truyền vai trò vào lessonQuizSource
 // 2026-12-30: phần chạy quiz chuyển sang QuizRunner
 // 2026-12-28: mở lại trang thì quên các lần nộp lỗi trước
 // 2026-12-28: tạo file, trang làm quiz riêng (tách từ QuizSection)
@@ -67,7 +68,7 @@ function LessonQuizPage({ lessonId }: { lessonId: string }) {
 
   return (
     <QuizRunner
-      source={lessonQuizSource(lesson)}
+      source={lessonQuizSource(lesson, user?.role)}
       summary={lesson.quiz}
       userId={user?.id ?? ''}
       onLeave={leave}

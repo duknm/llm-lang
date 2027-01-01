@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: menu có thêm mục Câu sai
 // 2026-12-30: Admin có thêm mục Hình ảnh
 // 2026-12-29: mỗi khóa một thẻ có mô tả; tìm khóa không cần gõ dấu; /manage chuyển sang danh sách khóa
 // 2026-12-29: trang khóa học có danh sách chương và bài của chương đang chọn; danh sách khóa mỗi khóa một dòng; link không chứa nút
@@ -569,14 +570,14 @@ describe('Menu', () => {
   const links = (name: string) => region(name).getAllByRole('link').map((link) => link.getAttribute('href'));
 
   it.each([
-    ['Learner', ['/', '/courses', '/review']],
-    ['Author', ['/', '/courses', '/review', '/manage']],
-    ['Admin', ['/', '/courses', '/review', '/manage', '/admin/users', '/admin/images']],
-  ] as const)('shows a %s their pages in the side menu, and four in the bottom bar', async (role, expected) => {
+    ['Learner', ['/', '/courses', '/review', '/mistakes']],
+    ['Author', ['/', '/courses', '/review', '/mistakes', '/manage']],
+    ['Admin', ['/', '/courses', '/review', '/mistakes', '/manage', '/admin/users', '/admin/images']],
+  ] as const)('shows a %s their pages in the side menu, and five in the bottom bar', async (role, expected) => {
     openApp('/profile', { user: person(role) });
     await screen.findAllByTitle('Đăng xuất');
     expect(links('Menu chính')).toEqual(expected);
-    expect(links('Các trang chính')).toEqual(['/', '/courses', '/review', '/profile']);
+    expect(links('Các trang chính')).toEqual(['/', '/courses', '/review', '/mistakes', '/profile']);
     expect(region('Các trang chính').getByRole('link', { name: 'Hồ sơ' })).toHaveAttribute('aria-current', 'page');
     expect(region('Các trang chính').getByRole('link', { name: 'Trang chủ' })).not.toHaveAttribute('aria-current');
   });
@@ -596,7 +597,7 @@ describe('Menu', () => {
     expect(screen.getAllByTitle(/Chuyển sang giao diện/)).toHaveLength(2);
 
     await actor.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
-    expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/manage', '/admin/users', '/admin/images', '/profile']);
+    expect(links('Tất cả các mục')).toEqual(['/', '/courses', '/review', '/mistakes', '/manage', '/admin/users', '/admin/images', '/profile']);
     await actor.click(region('Tất cả các mục').getByRole('link', { name: 'Quản lý' }));
     await waitFor(() => expect(window.location.pathname).toBe('/manage/courses'));
     expect(screen.queryByRole('navigation', { name: 'Tất cả các mục' })).not.toBeInTheDocument();

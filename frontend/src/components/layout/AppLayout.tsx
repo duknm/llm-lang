@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: chữ ở thanh đáy căn giữa cả khi xuống hai dòng
+// 2026-12-31: thêm mục Câu sai
 // 2026-12-30: thêm mục Hình ảnh cho Admin
 // 2026-12-29: mục Cấp quyền đổi tên thành Tài khoản
 // 2026-12-29: trang soạn quiz cũng thu menu còn icon và bỏ thanh đáy như trang bài học
@@ -22,8 +24,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
-import { BookOpen, CircleUser, FolderKanban, House, Images, Layers, LogOut, Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
-import { getStoredToken } from '@/api/client';
+import { BookOpen, CircleUser, FolderKanban, House, Images, Layers, LogOut, Menu, Moon, NotebookPen, ShieldCheck, Sun, X } from 'lucide-react';
+import { getStoredToken, isEndpointUnavailableError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { BottomBar } from '@/components/BottomBar';
@@ -32,6 +34,7 @@ import type { NavItem } from '@/components/layout/SideNav';
 import { SessionErrorNotice } from '@/components/SessionErrorNotice';
 import { useHeightVariable } from '@/lib/heightVariable';
 import { useLogout } from '@/lib/leaveGuard';
+import { useMistakes, useMistakesSummary } from '@/lib/mistakes';
 import { cn } from '@/lib/utils';
 
 /** `handle` of a route whose page fills the screen with panes that scroll on their own, see `SplitView`. */
@@ -57,10 +60,15 @@ export function AppLayout() {
 
   useEffect(() => setMobileMenuOpen(false), [location]);
 
+  // An older API does not have the book. Only known once a page has asked for it: the menu itself never does.
+  const bookErrors = [useMistakes(false).error, useMistakesSummary(false).error];
+  const hasMistakeBook = Boolean(user) && !bookErrors.some(isEndpointUnavailableError);
+
   const items: NavItem[] = [
     { to: '/', label: 'Trang chủ', Icon: House },
     { to: '/courses', label: 'Khóa học', Icon: BookOpen },
     ...(user ? [{ to: '/review', label: 'Ôn tập', Icon: Layers }] : []),
+    ...(hasMistakeBook ? [{ to: '/mistakes', label: 'Câu sai', Icon: NotebookPen }] : []),
   ];
   const teachItems: NavItem[] = [
     ...(user && user.role !== 'Learner' ? [{ to: '/manage', label: 'Quản lý', Icon: FolderKanban }] : []),
@@ -228,7 +236,7 @@ export function AppLayout() {
                   end={to === '/'}
                   className={({ isActive }) =>
                     cn(
-                      'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium focus-visible:-outline-offset-2',
+                      'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-center text-xs font-medium focus-visible:-outline-offset-2',
                       // Not by color alone: the item of this page also has a line on top.
                       isActive ? 'border-accent-text text-accent-text' : 'border-transparent text-ink-soft'
                     )

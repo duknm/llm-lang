@@ -1,4 +1,6 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm nextDueAt cho Mistakes và MistakeCourse
+// 2026-12-31: thêm type của Sổ câu sai
 // 2026-12-30: thêm StoredPicture, PictureDeletion (của functions/images, không phải của API)
 // 2026-12-30: thêm loại câu NumberAnswer; languageCode rỗng là khóa không gắn ngôn ngữ
 // 2026-12-30: MyAssignment và MyAssignmentResult có thêm serverNow
@@ -637,6 +639,90 @@ export interface MyAssignment {
 export interface MyAssignmentResult extends LearnerAttemptDetail {
   answersOpenAt: string | null;
   /** See `MyAssignment`. */
+  serverNow: string;
+}
+
+/**
+ * A question of the learner's book of mistakes. Unlike `QuizQuestion` it comes with its answers, which the learner has seen
+ * before. A page that asks the question again must not show them, `wordText` or `givenAnswer` until it is answered.
+ */
+export interface MistakeItem {
+  questionId: string;
+  courseId: string;
+  /** One of the two: where it was answered wrong last. */
+  lessonId: string | null;
+  assignmentId: string | null;
+  /** Title of that lesson or homework. */
+  sourceTitle: string;
+  type: QuizQuestionType;
+  prompt: string;
+  audioText: string | null;
+  wordText: string | null;
+  options: string[];
+  correctAnswers: string[];
+  explanation: string | null;
+  passageId: string | null;
+  /** The latest wrong answer, '' for none. */
+  givenAnswer: string;
+  wrongAt: string;
+  /** Since then: 0 or 1. */
+  rightCount: number;
+  /** Until then another right answer does not count. Null when there is no right one yet. */
+  retryAt: string | null;
+  /** Goes back with the answer. */
+  revision: string;
+}
+
+export interface MistakeCourse {
+  id: string;
+  title: string;
+  language: Language | null;
+  /** Like in `Mistakes`, of the whole book. */
+  total: number;
+  dueCount: number;
+  nextDueAt: string | null;
+}
+
+export interface Mistakes {
+  /** The counts are of the whole book; `items` has at most 300 of it, or 20 to practise. */
+  total: number;
+  dueCount: number;
+  /** See `MistakesSummary`. */
+  nextDueAt: string | null;
+  /** Questions that have left the book. */
+  rememberedCount: number;
+  /** See `MyAssignment`. */
+  serverNow: string;
+  courses: MistakeCourse[];
+  passages: QuizPassage[];
+  items: MistakeItem[];
+}
+
+export interface MistakesSummary {
+  total: number;
+  dueCount: number;
+  /** When the next question that has to wait is due. */
+  nextDueAt: string | null;
+  serverNow: string;
+}
+
+export interface CheckMistakeInput {
+  /** A UUID made for this answer: sending it again gives the first result back. */
+  id: string;
+  answer: string;
+  revision: string;
+}
+
+export interface CheckMistakeResult {
+  isCorrect: boolean;
+  /** The one that was graded. */
+  givenAnswer: string;
+  correctAnswers: string[];
+  explanation: string | null;
+  rightCount: number;
+  retryAt: string | null;
+  /** The question is not in the book any more. */
+  hasLeft: boolean;
   serverNow: string;
 }
 

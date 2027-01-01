@@ -26,6 +26,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 20. [Tài khoản và mật khẩu](#20-tài-khoản-và-mật-khẩu)
 21. [Bài về nhà có hạn nộp](#21-bài-về-nhà-có-hạn-nộp)
 22. [Hình ảnh](#22-hình-ảnh)
+23. [Sổ câu sai](#23-sổ-câu-sai)
 
 ## 1. Khóa học, bài học và tiến độ
 
@@ -116,7 +117,7 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 ## 5. Trang làm quiz
 
 - Quiz làm ở trang riêng `/lessons/:id/quiz` (`QuizPage`), bài về nhà ở `/assignments/:id/quiz`. Hai trang dùng chung `QuizRunner` và `QuizAttempt`; khác nhau ở đâu thì nằm trong `QuizSource` (`lib/quizSource.ts`). Không có khung chung của web, mỗi lần một câu. Bài đọc và câu hỏi nằm cạnh nhau từ `lg`, trên dưới ở màn hình nhỏ hơn, mỗi bên tự cuộn; màn hình thấp (`short`, tối đa 500px) thì gộp thành một khung cuộn.
-- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn. Câu bỏ trống ghi "(bỏ trống)" phía trên các lựa chọn.
+- Bảng câu hỏi (`QuestionGrid`) cho biết câu đã làm, bỏ trống, đánh dấu; nút nộp thật chỉ nằm trong đó. Kết quả (`AttemptReview`) là bộ lọc và lưới số câu gom theo bài đọc; bấm một số thì mở cửa sổ của câu đó, có Trước / Sau (hoặc phím ← →) đi theo bộ lọc. Câu không có bài đọc thì cửa sổ chỉ cao bằng nội dung; mép trên và bề ngang giữ nguyên trong cả danh sách nên nút Trước / Sau đứng yên. Phần lưới và cửa sổ là `AttemptQuestions`, dùng chung với trang bài làm của người dạy, chỉ nhận props; `options`, `passage`, `explanation` là tùy chọn. Khung bài đọc cạnh câu hỏi là `QuizPanes`, phần cuộn và đặt focus khi sang câu là `useShowQuestion` (màn hình thấp: bài đọc mới thì ở đầu bài đọc, cùng bài đọc thì cuộn tới câu); cả hai dùng chung với phiên làm lại của [Sổ câu sai](#23-sổ-câu-sai). Câu bỏ trống ghi "(bỏ trống)" phía trên các lựa chọn.
 - Cuối bài học chỉ có khung giới thiệu quiz (`QuizIntro`). Khung này **chỉ đọc** bản nháp, không giữ bài. Bài hết giờ thì tự chuyển sang trang quiz để nộp, một lần mỗi lượt làm trong mỗi tab; nháp của tab khác thì đợi 5 giây trước.
 - **Bài không giới hạn giờ cũng có bản nháp**, ghi từ câu trả lời đầu tiên: F5, đóng tab, thoát ra đều làm tiếp được. Khung cuối bài học ghi "Đang làm dở, đã trả lời x/y câu", có nút "Làm tiếp" và "Làm lại từ đầu" (hỏi trước). Loại này **không bao giờ tự nộp** (trừ khi hạn của bài về nhà cắt ngang). Nộp xong thì "Làm lại" luôn là đề trống. Nháp quá 30 ngày không đụng tới thì tự dọn.
 - Rời quiz bằng Back hoặc "Thoát" thì hỏi trước, nếu câu trả lời sẽ mất (trình duyệt không ghi được nháp) hoặc đồng hồ còn chạy. Web tự chuyển trang (401, đăng xuất, sang bài sau) thì không hỏi. Rời lúc đang gửi thì khung quiz báo "Đang nộp bài..." rồi hiện điểm; nộp lỗi thì báo lỗi cho tới khi mở lại quiz.
@@ -312,10 +313,10 @@ Quy tắc bất biến (vi phạm là hỏng dữ liệu hoặc lộ thông tin)
 - Quyết định D20, D21; quy tắc màu, viền focus, thanh dính đáy, cuộn trang: [CONVENTIONS.md](CONVENTIONS.md) mục 4.2.
 - `index.html` mang sẵn lớp `dark`; `public/theme.js` chạy trong `<head>` trước lần vẽ đầu, chỉ gỡ lớp đó khi `llm_theme_choice` là `light`.
 - `Cat.tsx`: một SVG, bốn tư thế (bình thường, ngủ, vui, bối rối), luôn `aria-hidden`. `EmptyCard` cho danh sách trống, `StatusText` cho câu báo có icon. Không đặt mèo trong câu hỏi quiz và cửa sổ soạn.
-- **Trang chủ** khi đã đăng nhập (`LearnerHome`): học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
+- **Trang chủ** khi đã đăng nhập (`LearnerHome`): bài cần nộp, số câu sai cần làm lại, học tiếp, ôn tập hôm nay, khóa khác. Khách thấy trang giới thiệu. Khóa "Học tiếp" là khóa của bài mở gần nhất **trên trình duyệt đó** (`llm_last_course_<userId>` trong `localStorage`), không có thì lấy khóa ghi danh đầu tiên chưa xong.
 - **Danh sách khóa** (`/courses`) và "Khóa khác" ở trang chủ dùng chung `CourseCards`: mỗi khóa một thẻ, cả thẻ bấm được nhưng bàn phím chỉ dừng một lần. Khung thẻ và số cột (`CourseCard`, `CourseGrid`: 1, 2 từ `lg`, 3 từ `2xl`) chung với khu Quản lý.
 - **Menu nổi** (`PopupMenu`) mở xuống; thiếu chỗ mà bên trên rộng hơn thì mở lên. Không cao hơn chỗ trống, dài quá thì cuộn bên trong.
-- **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học và trang soạn quiz luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 4 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài, trang soạn quiz thì không có). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
+- **Menu:** người đã đăng nhập có cột trái từ `md` (`SideNav`): chỉ icon ở `md`, đủ chữ từ `lg`, riêng trang bài học và trang soạn quiz luôn chỉ icon. Nhóm "Dạy học" chỉ hiện với Author, Admin. Khách có thanh ngang trên đầu trang. Dưới `md` là thanh trên đầu với nút ☰ đủ mọi mục, và thanh đáy 5 mục cho người đã đăng nhập (trang bài học thì nhường chỗ cho cụm chuyển bài, trang soạn quiz thì không có). Máy còn token thì vẽ cột trái ngay, không nháy khi đang kiểm tra phiên.
 - `App.tsx` dùng data router: trang mới bắt đầu từ đầu trang, Back về chỗ cũ. Trang bị lỗi khi vẽ thì hiện `CrashPage` tiếng Việt.
 
 **Nợ**
@@ -403,6 +404,7 @@ Người dạy giao một đề cho cả lớp hoặc vài người, có hạn n
 
 **Người học:**
 - Trang chủ có khung "Bài cần nộp" **chỉ khi còn bài nộp được**. Quá hạn mà vẫn nộp trễ được thì ở lại khung này, ghi "Quá hạn, vẫn nộp được". Đã đóng thì chỉ còn ở trang Bài tập của khóa, nhóm "Hết hạn, chưa nộp".
+- Kết quả đã mở đáp án mà có câu sai thì có dòng dẫn tới [Sổ câu sai](#23-sổ-câu-sai). Còn giấu đáp án thì không có dòng này, và sổ cũng chưa có các câu đó.
 - `/courses/:slug/assignments` (mọi bài của khóa), `/assignments/:id` (trước khi làm), `.../quiz` (làm bài), `.../result` (lần gần nhất).
 - **Hạn cắt ngang bài đang làm** khi bài không nhận nộp trễ, hoặc người đó đã nộp rồi: đồng hồ đếm tới hạn, đến giờ thì tự nộp. Bài tính giờ lấy mốc nào tới trước. Còn cho nộp trễ thì không cắt.
 - Trang đang mở tải lại đúng hai lần: lúc đến hạn và 2 phút sau. Không hỏi máy chủ đều đặn.
@@ -458,7 +460,7 @@ Hình trong bài giảng và quiz. Chỉ Author và Admin tải lên được; *
 
 **Hiện hình** (`components/Picture.tsx`): luôn trên nền trắng để nét đen thấy rõ ở nền tối. Bấm hình thì mở cửa sổ phóng to, có "Cỡ thật". Lựa chọn có hình thì nút phóng to nằm **ngoài** lựa chọn, để xem không thành chọn. Trong cửa sổ hình, phím ← → không đổi câu. Hình lỗi thì hiện mô tả và "Không tải được hình". Danh sách rút gọn ghi `[hình: mô tả]`.
 
-**Trang Hình ảnh của Admin** (`/admin/images`): tổng số, dung lượng trên 1 GB, lưới hình không còn dùng, chọn rồi xóa. Chỉ xóa được hình **không dùng và tải lên quá 60 ngày** (nháp trên máy người dạy sống 30 ngày). Function xét lại ngay trước khi xóa, không tin danh sách trình duyệt gửi. "Đang dùng" gồm bài giảng, quiz, bài về nhà và lần làm cũ.
+**Trang Hình ảnh của Admin** (`/admin/images`): tổng số, dung lượng trên 1 GB, lưới hình không còn dùng, chọn rồi xóa. Chỉ xóa được hình **không dùng và tải lên quá 60 ngày** (nháp trên máy người dạy sống 30 ngày). Function xét lại ngay trước khi xóa, không tin danh sách trình duyệt gửi. "Đang dùng" gồm bài giảng, quiz, bài về nhà, lần làm cũ và lượt làm lại trong Sổ câu sai.
 
 **Nợ**
 - Người học chưa nộp được hình (để tới 10B). Ảnh trong đề Word chưa đọc được.
@@ -469,3 +471,35 @@ Hình trong bài giảng và quiz. Chỉ Author và Admin tải lên được; *
 - Hình đã xóa có thể còn mở được một thời gian, vì trình duyệt và Cloudflare còn giữ bản sao.
 - Chưa có chỗ chọn lại hình đã tải: muốn dùng lại thì chèn lại từ máy (không tốn thêm chỗ trong kho) hoặc chép mã hình.
 - Mở web bằng địa chỉ `http://` trong mạng nội bộ thì không chèn hình được (trình duyệt không cho tính tên hình); web có báo.
+
+## 23. Sổ câu sai
+
+Mọi câu người học làm sai hoặc bỏ trống, trong quiz của bài học và bài về nhà, tự vào sổ để làm lại. Quyết định D28; thuật ngữ và các bẫy ở [CONTEXT.md](../CONTEXT.md).
+
+**Quy tắc** (`MistakeRules`, chỉ máy chủ xét):
+- **Rời sổ sau hai lần đúng, cách nhau ít nhất 8 giờ**, tính từ lần sai gần nhất. Đúng lần nữa khi chưa đủ 8 giờ thì không tính, cũng không hại gì. Sai lại là về từ đầu.
+- Lần đúng ở đâu cũng tính: làm lại trong sổ, làm lại quiz, hay bài về nhà có cùng câu đó.
+- Câu giống hệt nhau trong cùng một khóa là một câu. Khác khóa thì tính riêng.
+- Rời khóa, khóa về Nháp, hoặc bài về nhà bị thu hồi thì câu ẩn đi. Bài bị khóa tuần tự lại thì câu vẫn còn.
+- Khóa của chính mình không vào sổ. Vì vậy kết quả quiz của bài học chỉ dẫn tới sổ khi vai trò là Learner (trang quiz không biết ai là chủ khóa); bài về nhà thì luôn dẫn.
+- Lượt làm lại nằm ở bảng riêng `mistake_answers`, nên **không** vào điểm, tiến độ, "Còn yếu" hay số liệu của lớp.
+
+**Trang sổ** (`/mistakes`, mục "Câu sai" trong menu): số câu cần làm lại, nút "Làm lại", lọc theo khóa (khi có từ 2 khóa, giữ trong `?course=`), rồi các câu gom theo khóa và bài. Bấm một câu thì mở cửa sổ có đủ bài đọc, câu trả lời sai gần nhất, đáp án và giải thích. Trạng thái có icon kèm chữ: "Cần làm lại" hoặc "Đúng 1 lần, làm lại sau ...". Ba kiểu trống được phân biệt: chưa sai câu nào, đã nhớ hết, chỉ còn câu đang chờ. "Câu tiếp theo lúc ..." lấy từ `nextDueAt` của API, tính trên cả sổ hoặc cả khóa chứ không chỉ 300 câu trong danh sách; tới giờ đó trang tự tải lại.
+
+**Phiên làm lại** (`/mistakes/practice`): tối đa 20 câu tới lượt, câu lâu chưa đụng tới trước, câu chung bài đọc đứng cạnh nhau. Các bản chép của một bài đọc (cùng tiêu đề, cùng nội dung) là một bài: API trả chung một `passageId`. Mỗi câu kiểm tra ngay, hiện đúng / sai và khi nào làm lại. Không đồng hồ, không phần trăm, không bản nháp: câu nào đã kiểm tra là đã lưu.
+- **Mất phản hồi hoặc lỗi 5xx:** câu trả lời bị khóa, có "Gửi lại" (cùng `Id`, không tính hai lần) và "Bỏ qua". Đã bỏ qua thì phiên đó không tự gửi lại câu ấy.
+- Câu vừa được sửa (409) hoặc không còn trong sổ (404) thì báo rõ rồi sang câu khác. Gửi lại một lượt đã lưu mà câu đã sửa thì cũng là 409, không trả đáp án mới; lượt đã lưu vẫn còn.
+- Câu số không đọc được thành số thì giữ lại một lần, như ở trang làm quiz.
+
+**Trang chủ** có dòng "Bạn có N câu sai cần làm lại", chỉ khi N > 0. Menu không gọi API nào: nó chỉ xem kết quả mà trang chủ hoặc trang sổ đã tải, và ẩn mục "Câu sai" khi API cũ trả 404.
+
+**API:** `GET /api/mistakes` (300 câu sai gần nhất, số đếm là của cả sổ), `/summary`, `/practice?courseId=`; `POST /api/mistakes/{questionId}/answers`.
+- Số lệnh SQL cố định, chưa tính 1 lệnh kiểm tra phiên: mỗi `GET` 5, `POST` 7. `POST` không đọc cả sổ: nó đọc các câu cùng đề trong mọi quiz người học thấy được, rồi mới lọc theo khóa.
+- Đo ngày 31/12/2026 trên Postgres 17 với 150.040 câu trả lời, trong đó 5.040 của người đang đo cùng khoảng 2.000 lượt làm lại (trung vị): danh sách 129 ms, `summary` 105 ms, `practice` 99 ms, `POST` 30 ms.
+
+**Nợ**
+- **Không trộn thứ tự lựa chọn**, nên người học có thể nhớ theo vị trí. Lựa chọn kiểu "Cả A và B" không có cách nhận ra chắc chắn, mà trộn sai thì câu thành vô nghĩa.
+- Câu bỏ qua vẫn là câu lâu chưa đụng tới nhất nên đứng đầu phiên sau.
+- Chưa bỏ được một câu ra khỏi sổ bằng tay. Câu sai đáp án thì phải nhờ người dạy sửa.
+- Sổ trên 300 câu thì danh sách chỉ có 300 câu mới nhất; phiên làm lại vẫn lấy từ cả sổ.
+- Chưa thử trên điện thoại thật, Safari, Firefox và trình đọc màn hình.

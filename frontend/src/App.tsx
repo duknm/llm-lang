@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm Sổ câu sai và phiên làm lại
 // 2026-12-30: thêm trang Hình ảnh của Admin
 // 2026-12-30: thêm các trang bài về nhà của người học và người dạy
 // 2026-12-29: thêm tab Bài tập và trang kết quả của một bài
@@ -67,6 +68,8 @@ import { AssignmentQuizPage } from '@/pages/AssignmentQuizPage';
 import { AssignmentResultPage } from '@/pages/AssignmentResultPage';
 import { CourseAssignmentsPage } from '@/pages/CourseAssignmentsPage';
 import { QuizPage } from '@/pages/QuizPage';
+import { MistakePracticePage } from '@/pages/MistakePracticePage';
+import { MistakesPage } from '@/pages/MistakesPage';
 import { ReviewPage } from '@/pages/ReviewPage';
 import { Button, buttonClass } from '@/components/ui/primitives';
 
@@ -166,6 +169,7 @@ const routes = createRoutesFromElements(
         { path: '/courses/:slug/assignments', page: <CourseAssignmentsPage /> },
         { path: '/assignments/:id', page: <AssignmentPage /> },
         { path: '/assignments/:id/result', page: <AssignmentResultPage /> },
+        { path: '/mistakes', page: <MistakesPage /> },
       ].map(({ path, page }) => (
         <Route key={path} path={path} element={<ProtectedRoute>{page}</ProtectedRoute>} />
       ))}
@@ -238,6 +242,7 @@ const routes = createRoutesFromElements(
     </Route>
     <Route path="/lessons/:id/quiz" element={<QuizRoute><QuizPage /></QuizRoute>} />
     <Route path="/assignments/:id/quiz" element={<QuizRoute><AssignmentQuizPage /></QuizRoute>} />
+    <Route path="/mistakes/practice" element={<QuizRoute><MistakePracticePage /></QuizRoute>} />
   </Route>
 );
 

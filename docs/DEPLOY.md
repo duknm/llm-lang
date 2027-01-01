@@ -151,6 +151,7 @@ Các bước, làm lại sau mỗi lần đổi hạ tầng:
 
    Ghi kết quả vào bảng ở đầu mục này.
 8. **Hình ảnh** (từ 10H2, **chưa thử trên web thật**): đăng nhập bằng Author, chèn một hình vào quiz của khóa thử, lưu, mở quiz ở máy khác: phải thấy hình. Mở thẳng địa chỉ `/images/...` của hình: `Content-Type` là hình, `Cache-Control` có `immutable`. Vào trang Hình ảnh bằng Admin: thấy tổng số và dung lượng.
+9. **Sổ câu sai** (từ 10C1, **chưa thử trên web thật**): bằng tài khoản người học, làm sai một câu của khóa thử, bấm "Sổ câu sai" ở kết quả, làm lại câu đó: phải thấy "Đúng" và giờ làm lại. Trang chủ có dòng "Bạn có N câu sai cần làm lại" khi còn câu tới lượt.
 
 ## 6. Số proxy trước API
 
@@ -206,6 +207,15 @@ PR đổi hợp đồng API thì trong vài phút hai bên có thể lệch nhau
 - Rollback có thể tắt tự deploy (kiểm tra lại trong Settings), nên sửa xong nhớ bật lại.
 - **DB không quay lại theo code.** Migration đã áp vẫn còn. Bản cũ chạy được hay không tùy migration: thêm bảng hoặc cột thường không sao, xóa hoặc đổi tên thì bản cũ sẽ lỗi. Khi đó sửa tiếp bằng migration mới, không sửa DB bằng tay.
 - PR đổi hợp đồng API thì quay lại **cả hai** bên.
+
+### Quay lại bản trước giai đoạn 10C1 (Sổ câu sai)
+
+Có migration `AddMistakeAnswers`: **sao lưu Neon trước khi merge** (mục 8). Nó chỉ thêm một bảng `mistake_answers`. Lùi một bên hay cả hai bên đều được, không cần chuẩn bị. Đã chạy thử ngày 31/12/2026 với API của `main` (commit `51b6119`) trên schema mới: nộp quiz, xóa quiz và xóa tài khoản chạy bình thường.
+
+- Trong lúc chạy bản cũ, Sổ câu sai ẩn đi, lượt làm lại đã lưu còn nguyên. Các câu làm sai trong lúc đó vẫn vào sổ khi lên lại bản mới, vì sổ tính từ lần làm quiz.
+- API cũ không biết bảng mới, nên trang Hình ảnh của Admin có thể coi là thừa một hình chỉ còn trong lượt làm lại. **Đừng dọn hình khi đang chạy API cũ.**
+- **Không chạy Down** của migration này: Down xóa mọi lượt làm lại.
+- Giao diện mới gặp API cũ: mục "Câu sai" và dòng ở trang chủ ẩn đi, trang sổ báo "Máy chủ đang cập nhật".
 
 ### Quay lại bản trước giai đoạn 10H2 (hình ảnh)
 

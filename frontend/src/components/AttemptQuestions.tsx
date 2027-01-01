@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: export QuestionBody cho Sổ câu sai
 // 2026-12-29: tách cửa sổ câu sang QuestionWindow để trang kết quả của lớp dùng chung
 // 2026-12-29: câu có lựa chọn: báo câu đã sửa sau lần làm, giữ câu trả lời không còn trong các lựa chọn, ghi "(bỏ trống)"; báo bài đọc đã sửa; câu đã đổi đề không tách đôi nhóm của bài đọc
 // 2026-12-29: lựa chọn đã chọn chỉ tô đỏ khi biết câu đó sai; câu bỏ trống không có lựa chọn nào được ghi là đã chọn
@@ -108,7 +109,7 @@ function CorrectAnswers({ question, hasMarks, language }: { question: AttemptQue
   );
 }
 
-function QuestionBody({ question, isOwn, language, voice }: {
+export function QuestionBody({ question, isOwn, language, voice }: {
   question: AttemptQuestion;
   isOwn: boolean;
   language: Language | null;

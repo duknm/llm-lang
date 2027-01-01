@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: thêm dữ liệu của Sổ câu sai
 // 2026-12-30: làm mới cả bài về nhà khi vào hay rời khóa
 // 2026-12-29: thêm kết quả theo từng bài quiz của lớp
 // 2026-12-29: thêm phần xem quiz của khu Quản lý
@@ -12,7 +13,7 @@ const COURSE_QUERY_KEYS = [
   'manage-courses', 'manage-course-detail', 'manage-stats', 'manage-invite-code', 'manage-quiz-view',
   'manage-course-learners', 'manage-course-weak-words', 'manage-learner-progress', 'manage-learner-attempt',
   'manage-course-quizzes', 'manage-course-quiz',
-  'my-assignments', 'my-assignment', 'my-assignment-result',
+  'my-assignments', 'my-assignment', 'my-assignment-result', 'mistakes', 'mistakes-summary',
   'manage-assignments', 'manage-assignment', 'manage-assignment-results',
 ];
 

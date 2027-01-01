@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2026-12-31: có câu sai thì dẫn tới Sổ câu sai
 // 2026-12-30: tự mở đáp án đúng lúc cả khi máy sai giờ
 // 2026-12-29: tạo file, xem lại lần làm gần nhất của một bài về nhà
 
@@ -8,6 +9,7 @@ import { ArrowLeft } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { AnswersHidden } from '@/components/AttemptReview';
 import { AttemptAnswers } from '@/components/manage/LearnerAttemptView';
+import { MistakeBookNote } from '@/components/MistakeBookNote';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { buttonClass } from '@/components/ui/primitives';
@@ -49,6 +51,7 @@ export function AssignmentResultPage() {
               {data.attempt.scorePercent}%)
             </StatusText>
             <p className="text-sm text-ink-soft">Nộp lúc {formatDue(data.attempt.submittedAt)}</p>
+            {!data.answersOpenAt && data.attempt.correctCount < data.attempt.totalCount && <MistakeBookNote />}
           </div>
           {data.answersOpenAt ? <AnswersHidden openAt={data.answersOpenAt} /> : <AttemptAnswers data={data} isOwn />}
         </>
