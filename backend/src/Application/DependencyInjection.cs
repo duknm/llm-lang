@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: đăng ký QuizMixService, Random
 // 2026-12-31: đăng ký MistakeService
 // 2026-12-30: đăng ký ImageService
 // 2026-12-29: đăng ký AssignmentService, AssignmentManageService
@@ -39,6 +40,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(Random.Shared);
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddSingleton<JwtTokenGenerator>();
         services.AddValidatorsFromAssemblyContaining<AuthService>();
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<LessonWordManageService>();
         services.AddScoped<QuizService>();
         services.AddScoped<QuizManageService>();
+        services.AddScoped<QuizMixService>();
         services.AddScoped<AssignmentService>();
         services.AddScoped<AssignmentManageService>();
         services.AddScoped<MistakeService>();

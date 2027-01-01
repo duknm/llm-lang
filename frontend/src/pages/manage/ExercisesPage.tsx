@@ -1,10 +1,11 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nút "Ghép đề"
 // 2026-12-30: thêm nhóm Bài về nhà, nút Giao bài và hai bộ lọc
 // 2026-12-29: nút Xóa bộ lọc
 // 2026-12-29: tạo file, tab Bài tập: mọi bài có quiz của khóa, gom theo chương, kèm kết quả của lớp
 
 import { useRef } from 'react';
-import { Search, Send } from 'lucide-react';
+import { Search, Send, Shuffle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { isEndpointUnavailableError } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
@@ -15,6 +16,7 @@ import { useAddressFilter } from '@/lib/addressFilter';
 import { durationText, formatDue, useNow } from '@/lib/assignments';
 import {
   EXERCISE_STATES,
+  MIXED_QUESTIONS,
   NO_EXERCISE_FILTER,
   assignLink,
   exerciseFilterParams,
@@ -28,6 +30,7 @@ import {
   useCourseQuizzes,
 } from '@/lib/exercises';
 import type { ExerciseFilter } from '@/lib/exercises';
+import { canMix } from '@/lib/quizMix';
 import { formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
 import type { AssignmentSummary, CourseQuizSummary } from '@/types/api';
@@ -143,6 +146,11 @@ export function ExercisesPage() {
                 ))}
               </Select>
             </>
+          )}
+          {homework && canMix(data?.quizzes) && (
+            <Link to={assignLink(course.id, MIXED_QUESTIONS)} className={buttonClass('outline', 'md', 'h-11 w-full sm:w-auto md:h-9')}>
+              <Shuffle aria-hidden="true" className="h-4 w-4" /> Ghép đề
+            </Link>
           )}
           {homework && (
             <Link to={assignLink(course.id)} className={buttonClass('primary', 'md', 'h-11 w-full sm:w-auto md:h-9')}>

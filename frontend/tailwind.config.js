@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: .paper: màu của tờ in, đen trên trắng ở cả hai nền
 // 2026-12-28: thêm màn hình short (thấp: bàn phím ảo đang mở, điện thoại nằm ngang)
 // 2026-12-28: thêm chuyển động của cửa sổ trượt từ dưới lên
 // 2026-12-24: bảng màu theo vai trò (chủ đề mèo mun) thay hẳn màu mặc định của Tailwind, mỗi màu có giá trị cho nền sáng và nền tối; chuyển động của mèo
@@ -56,6 +57,13 @@ const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)
 const variables = (theme) =>
   Object.fromEntries(Object.entries(palette).map(([role, values]) => [`--color-${role}`, channels(values[theme])]));
 
+/** What is printed: black on white in both themes. */
+const paperVariables = {
+  ...variables(0),
+  ...Object.fromEntries(['ink', 'ink-soft', 'ink-muted', 'line', 'line-strong'].map((role) => [`--color-${role}`, '0 0 0'])),
+  ...Object.fromEntries(['page', 'surface', 'raised'].map((role) => [`--color-${role}`, '255 255 255'])),
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -92,5 +100,5 @@ export default {
       },
     },
   },
-  plugins: [({ addBase }) => addBase({ ':root': variables(0), '.dark': variables(1) })],
+  plugins: [({ addBase }) => addBase({ ':root': variables(0), '.dark': variables(1), '.paper': paperVariables })],
 };

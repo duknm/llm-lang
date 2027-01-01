@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nút "In đề" ở tab Quiz
 // 2026-12-30: ẩn tab Từ vựng khi khóa không gắn ngôn ngữ và bài không có từ
 // 2026-12-29: tên dài không đẩy nút "Thao tác khác" ra ngoài màn hình điện thoại
 // 2026-12-29: sửa quiz ở trang riêng thay cho cửa sổ; xong thì vị trí bàn phím về lại nút đã mở
@@ -8,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Printer, Trash2 } from 'lucide-react';
 import { apiClient, getUserErrorMessage } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
 import { LessonVideo } from '@/components/LessonVideo';
@@ -21,6 +22,7 @@ import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { PopupMenu, popupItemClass } from '@/components/PopupMenu';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { Button, buttonClass } from '@/components/ui/primitives';
+import { printLink } from '@/lib/exercises';
 import { cn } from '@/lib/utils';
 import { CARDS_LOST, FROM_QUIZ, KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
 import type { CourseContext } from '@/pages/manage/ManageCourseLayout';
@@ -180,13 +182,24 @@ export function LessonPanel({
           ))}
         </nav>
         {detail && tab === 'quiz' && (
-          <Link
-            ref={quizLinkRef}
-            to={`/manage/courses/${course.id}/lessons/${lesson.id}/quiz`}
-            className={buttonClass('primary', 'md', 'mb-2 h-11 md:h-9')}
-          >
-            <Pencil aria-hidden="true" className="h-4 w-4" /> {detail.quiz ? editLabel('quiz') : 'Tạo quiz'}
-          </Link>
+          <div className="mb-2 flex gap-2">
+            {detail.quiz && (
+              <Link
+                to={printLink(course.id, lesson.id)}
+                state={{ openedFromPage: true }}
+                className={buttonClass('outline', 'md', 'h-11 md:h-9')}
+              >
+                <Printer aria-hidden="true" className="h-4 w-4" /> In đề
+              </Link>
+            )}
+            <Link
+              ref={quizLinkRef}
+              to={`/manage/courses/${course.id}/lessons/${lesson.id}/quiz`}
+              className={buttonClass('primary', 'md', 'h-11 md:h-9')}
+            >
+              <Pencil aria-hidden="true" className="h-4 w-4" /> {detail.quiz ? editLabel('quiz') : 'Tạo quiz'}
+            </Link>
+          </div>
         )}
         {detail && tab !== 'quiz' && !editing && (
           <Button

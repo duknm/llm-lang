@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nút "In đề" khi bài đã có đề
 // 2026-12-30: gia hạn cho người vào lớp sau hạn xong thì focus về tiêu đề danh sách
 // 2026-12-29: tạo file, theo dõi một bài về nhà: ai nộp đúng hạn, trễ, chưa nộp; gia hạn, giao, thu hồi
 
@@ -6,7 +7,7 @@ import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, ArrowLeft, CheckCircle2, CircleAlert, Clock, Pencil, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { AlarmClock, ArrowLeft, CheckCircle2, CircleAlert, Clock, Pencil, Printer, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { EmptyCard } from '@/components/EmptyCard';
 import { ResultTiles, useClassQuestions } from '@/components/manage/ClassResults';
@@ -17,7 +18,7 @@ import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { Button, Card, buttonClass } from '@/components/ui/primitives';
 import { GRACE_MS, durationText, formatDue, useNow, useReloadAt } from '@/lib/assignments';
-import { homeworkLink, homeworkQuizLink, homeworkTakerLink, useAssignment, useAssignmentResults } from '@/lib/exercises';
+import { homeworkLink, homeworkPrintLink, homeworkQuizLink, homeworkTakerLink, useAssignment, useAssignmentResults } from '@/lib/exercises';
 import { cn } from '@/lib/utils';
 import { KEEP_FEEDBACK } from '@/pages/manage/ManageArea';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -259,6 +260,15 @@ function Tracking({ assignment }: { assignment: Assignment }) {
           >
             {questionCount > 0 ? 'Sửa đề' : 'Soạn đề'}
           </Button>
+          {questionCount > 0 && (
+            <Link
+              to={homeworkPrintLink(course.id, id)}
+              state={{ openedFromPage: true }}
+              className={buttonClass('outline', 'md', 'h-11 md:h-9')}
+            >
+              <Printer aria-hidden="true" className="h-4 w-4" /> In đề
+            </Link>
+          )}
           <Button
             variant="ghost"
             className="h-11 text-danger hover:text-danger md:h-9"

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: danh sách quiz có số câu theo loại và bài đọc; thêm GetWrongSharesAsync để ghép đề
 // 2026-12-29: lần học gần nhất tính cả bài tập về nhà, xem được lần làm bài về nhà; chuyển phần đọc kết quả quiz sang QuizResults
 // 2026-12-29: thêm kết quả theo từng bài quiz: danh sách bài, tỉ lệ đúng theo chương, thống kê từng câu
 // 2026-12-29: xem lần làm có thêm lựa chọn, giải thích, chữ để nghe và bài đọc
@@ -180,6 +181,13 @@ public class CourseProgressService(IAppDbContext db, ICurrentUser user)
             .Select(g => new { ChapterId = g.Key, Learners = g.Select(a => a.UserId).Distinct().Count() })
             .ToDictionaryAsync(c => c.ChapterId, c => c.Learners, ct);
 
+        var groups = (await db.QuizQuestions.AsNoTracking()
+                .Where(q => q.Quiz.Lesson!.Chapter.CourseId == courseId)
+                .GroupBy(q => new { q.QuizId, q.PassageId, q.Type })
+                .Select(g => new { g.Key.QuizId, g.Key.PassageId, g.Key.Type, Count = g.Count() })
+                .ToListAsync(ct))
+            .ToLookup(g => g.QuizId);
+
         var chapters = lessons.GroupBy(l => (l.ChapterId, l.ChapterTitle)).Select(chapter =>
             {
                 var rows = chapter.SelectMany(l => scores[l.QuizId]).ToList();
@@ -198,10 +206,23 @@ public class CourseProgressService(IAppDbContext db, ICurrentUser user)
                     var rows = scores[l.QuizId].ToList();
                     return new CourseQuizItem(
                         l.Id, l.Title, l.ChapterId, l.ChapterTitle, rows.Sum(r => r.Attempts), rows.Sum(r => r.Passed),
-                        QuizResults.AveragePercent(rows), rows.Max(r => (DateTime?)r.LastAt));
+                        QuizResults.AveragePercent(rows), rows.Max(r => (DateTime?)r.LastAt),
+                        groups[l.QuizId].OrderBy(g => g.Type)
+                            // Without a passage, every type is a group of its own.
+                            .GroupBy(g => (g.PassageId, Type: g.PassageId is null ? g.Type : (QuizQuestionType?)null))
+                            .Select(g => new QuestionGroupItem(g.Key.PassageId is not null, g.Sum(t => t.Count), g.Select(t => t.Type).ToList()))
+                            .ToList());
                 })
                 .ToList(),
             chapters);
+    }
+
+    /// <summary>For each question of these quizzes that the class has answered: how much of the class got it wrong, from 0 to 1.</summary>
+    public async Task<Dictionary<Guid, double>> GetWrongSharesAsync(Guid courseId, IReadOnlyCollection<Guid> quizIds, CancellationToken ct)
+    {
+        var course = await RequireCourseAsync(courseId, ct);
+        return await QuizResults.GetWrongSharesAsync(
+            QuizResults.LatestOnly(db, ClassAttempts(course).Where(a => quizIds.Contains(a.QuizId))), ct);
     }
 
     /// <summary>One quiz: who took it, who did not, and what the class answered to each question.</summary>

@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm API ghép đề
 // 2026-12-29: thêm API kết quả theo từng bài quiz của lớp
 // 2026-12-28: thêm API nhập chương từ file
 // 2026-12-25: thêm API xem và đổi mã mời, xóa người học khỏi khóa
@@ -23,7 +24,8 @@ namespace Llm.Api.Controllers;
 [Authorize(Roles = Roles.Author + "," + Roles.Admin)]
 [Route("api/manage")]
 public class ManageCoursesController(
-    CourseManageService courses, CourseProgressService progress, LessonWordManageService words, QuizManageService quizzes)
+    CourseManageService courses, CourseProgressService progress, LessonWordManageService words, QuizManageService quizzes,
+    QuizMixService mix)
     : ControllerBase
 {
     [HttpGet("courses")]
@@ -61,6 +63,12 @@ public class ManageCoursesController(
     [HttpGet("courses/{id:guid}/quizzes")]
     public Task<CourseQuizzesResponse> Quizzes(Guid id, CancellationToken ct) =>
         progress.GetQuizzesAsync(id, ct);
+
+    /// <summary>Takes questions for a quiz that is being written; saves nothing. The limit is above the longest list to avoid.</summary>
+    [HttpPost("courses/{id:guid}/quiz-mix")]
+    [RequestSizeLimit(8 * 1024 * 1024)]
+    public Task<QuizMixResponse> MixQuiz(Guid id, QuizMixRequest request, CancellationToken ct) =>
+        mix.MixAsync(id, request, ct);
 
     [HttpGet("courses/{id:guid}/quizzes/{lessonId:guid}")]
     public Task<CourseQuizResponse> Quiz(Guid id, Guid lessonId, CancellationToken ct) =>

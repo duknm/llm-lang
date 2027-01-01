@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: nút "In đề"
 // 2026-12-30: các ô số và thống kê câu dùng chung với bài về nhà (ClassResults)
 // 2026-12-29: câu đang mở bị xóa ở nơi khác thì báo và đưa focus về tiêu đề; điểm thấp trước thì không ghi sort trên địa chỉ
 // 2026-12-29: tạo file, kết quả của lớp ở một bài: tóm tắt, ai đã làm, ai chưa làm, câu nào hay sai
@@ -6,7 +7,7 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Pencil } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Pencil, Printer } from 'lucide-react';
 import { COVERS_CARD } from '@/components/CourseCard';
 import { EmptyCard } from '@/components/EmptyCard';
 import { ResultTiles, useClassQuestions } from '@/components/manage/ClassResults';
@@ -14,7 +15,7 @@ import type { Tile } from '@/components/manage/ClassResults';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { StatusText } from '@/components/StatusText';
 import { Card, ProgressBar, Select, buttonClass } from '@/components/ui/primitives';
-import { TAKER_SORTS, resultLink, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
+import { TAKER_SORTS, printLink, resultLink, sortTakers, takerLink, toTakerSort, useCourseQuiz } from '@/lib/exercises';
 import type { TakerSort } from '@/lib/exercises';
 import { cn, formatDateTime } from '@/lib/utils';
 import { useManagedCourse } from '@/pages/manage/ManageCourseLayout';
@@ -173,9 +174,18 @@ export function ExerciseResultPage() {
             )}
           </div>
           {quiz && (
-            <Link to={`${base}/lessons/${lessonId}/quiz`} className={buttonClass('outline', 'md', 'h-11 md:h-9')}>
-              <Pencil aria-hidden="true" className="h-4 w-4" /> Sửa quiz
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={printLink(course.id, lessonId)}
+                state={{ openedFromPage: true }}
+                className={buttonClass('outline', 'md', 'h-11 md:h-9')}
+              >
+                <Printer aria-hidden="true" className="h-4 w-4" /> In đề
+              </Link>
+              <Link to={`${base}/lessons/${lessonId}/quiz`} className={buttonClass('outline', 'md', 'h-11 md:h-9')}>
+                <Pencil aria-hidden="true" className="h-4 w-4" /> Sửa quiz
+              </Link>
+            </div>
           )}
         </div>
       </div>

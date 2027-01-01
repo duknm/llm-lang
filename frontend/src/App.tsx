@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: hai đường dẫn in đề, ngoài khung chung
 // 2026-12-31: thêm Sổ câu sai và phiên làm lại
 // 2026-12-30: thêm trang Hình ảnh của Admin
 // 2026-12-30: thêm các trang bài về nhà của người học và người dạy
@@ -58,6 +59,7 @@ import { ManageArea } from '@/pages/manage/ManageArea';
 import { ManageCourseLayout } from '@/pages/manage/ManageCourseLayout';
 import { ManageCoursesPage } from '@/pages/manage/ManageCoursesPage';
 import { QuizEditorPage } from '@/pages/manage/QuizEditorPage';
+import { QuizPrintPage } from '@/pages/manage/QuizPrintPage';
 import { ClassProgressPage } from '@/pages/ClassProgressPage';
 import { LearnerProgressPage } from '@/pages/LearnerProgressPage';
 import { AdminImagesPage } from '@/pages/AdminImagesPage';
@@ -72,6 +74,7 @@ import { MistakePracticePage } from '@/pages/MistakePracticePage';
 import { MistakesPage } from '@/pages/MistakesPage';
 import { ReviewPage } from '@/pages/ReviewPage';
 import { Button, buttonClass } from '@/components/ui/primitives';
+import type { UserRole } from '@/types/api';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -128,12 +131,12 @@ function CrashPage() {
 }
 
 /** Stands outside AppLayout, so it has to say itself why nothing can be shown. Never above an attempt under way. */
-function QuizRoute({ children }: { children: ReactNode }) {
+function QuizRoute({ roles, children }: { roles?: UserRole[]; children: ReactNode }) {
   const { user } = useAuth();
   return (
     <>
       {!user && <SessionErrorNotice />}
-      <ProtectedRoute>
+      <ProtectedRoute roles={roles}>
         {children}
       </ProtectedRoute>
     </>
@@ -243,6 +246,13 @@ const routes = createRoutesFromElements(
     <Route path="/lessons/:id/quiz" element={<QuizRoute><QuizPage /></QuizRoute>} />
     <Route path="/assignments/:id/quiz" element={<QuizRoute><AssignmentQuizPage /></QuizRoute>} />
     <Route path="/mistakes/practice" element={<QuizRoute><MistakePracticePage /></QuizRoute>} />
+    {['lessons/:lessonId', 'homework/:assignmentId'].map((owner) => (
+      <Route
+        key={owner}
+        path={`/manage/courses/:courseId/${owner}/print`}
+        element={<QuizRoute roles={['Author', 'Admin']}><QuizPrintPage /></QuizRoute>}
+      />
+    ))}
   </Route>
 );
 

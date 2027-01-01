@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm GetWrongSharesAsync, tỉ lệ sai từng câu của nhiều quiz
 // 2026-12-30: câu trả lời là số thì gom theo giá trị
 // 2026-12-29: tạo file (chuyển từ CourseProgressService), dùng chung cho quiz trong chương và bài tập về nhà
 
@@ -118,6 +119,18 @@ internal static class QuizResults
             questions.Select(q => ToQuestionStats(q, givenByQuestion[q.Id].ToList())).ToList(),
             // In the order of their questions; one without any is not part of the quiz.
             questions.Select(q => q.PassageId).OfType<Guid>().Distinct().Where(passages.ContainsKey).Select(id => passages[id]).ToList());
+    }
+
+    /// <summary>The wrong share of every answered question, from 0 to 1. Counts the same answers as GetQuestionStatsAsync.</summary>
+    public static async Task<Dictionary<Guid, double>> GetWrongSharesAsync(IQueryable<QuizAttempt> latest, CancellationToken ct)
+    {
+        var counts = await latest
+            .SelectMany(a => a.Answers)
+            .Where(x => x.Question != null && x.Question.Prompt == x.Prompt)
+            .GroupBy(x => x.QuestionId)
+            .Select(g => new { QuestionId = g.Key!.Value, Wrong = g.Count(x => !x.IsCorrect), Total = g.Count() })
+            .ToListAsync(ct);
+        return counts.ToDictionary(c => c.QuestionId, c => (double)c.Wrong / c.Total);
     }
 
     private static QuestionStatsItem ToQuestionStats(QuizQuestion question, IReadOnlyList<GivenRow> given)

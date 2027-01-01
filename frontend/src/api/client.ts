@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm mixQuiz
 // 2026-12-31: thêm API của Sổ câu sai
 // 2026-12-30: thêm uploadPicture, getPictures, deletePictures: gọi /images của chính web, không phải API
 // 2026-12-29: thêm API bài tập về nhà, ApiError.code; submitQuiz nhận clientId
@@ -60,6 +61,8 @@ import type {
   PictureDeletion,
   Quiz,
   QuizAttemptResult,
+  QuizMix,
+  QuizMixInput,
   ReviewCard,
   ReviewCourse,
   StartWordListResult,
@@ -749,6 +752,14 @@ export const apiClient = {
 
   getCourseQuizzes(courseId: string): Promise<CourseQuizzes> {
     return requestJson<CourseQuizzes>(`/api/manage/courses/${encodeURIComponent(courseId)}/quizzes`);
+  },
+
+  /** Takes questions at random for a quiz that is being written. Saves nothing, so it can be sent again. */
+  mixQuiz(courseId: string, input: QuizMixInput): Promise<QuizMix> {
+    return requestJson<QuizMix>(`/api/manage/courses/${encodeURIComponent(courseId)}/quiz-mix`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   },
 
   /** 404 for a lesson without a quiz, or of another course. */

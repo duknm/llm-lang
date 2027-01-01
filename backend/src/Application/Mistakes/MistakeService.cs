@@ -1,9 +1,8 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: chuyển RevisionOf sang QuizGrading để ghép đề dùng chung
 // 2027-01-01: gửi lại sau khi câu đã sửa thì 409; revision có tiêu đề bài đọc; bản chép của một bài đọc là một; trả nextDueAt của cả sổ và từng khóa
 // 2026-12-31: tạo file, sổ câu sai tính từ các lần làm quiz, bài về nhà và lượt làm lại
 
-using System.Security.Cryptography;
-using System.Text.Json;
 using Llm.Application.Abstractions;
 using Llm.Application.Assignments;
 using Llm.Application.Common;
@@ -240,7 +239,7 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         var ofAttempts = db.QuizAttemptAnswers.AsNoTracking()
             .Where(a => a.Attempt.UserId == userId && a.Question!.Prompt == a.Prompt);
         var questions = db.QuizQuestions.AsNoTracking().Where(q => quizIds.Contains(q.QuizId));
-        // Not yet what makes a copy, which is up to RevisionOf: only what the database can compare. Without ofAttempts: its
+        // Not yet what makes a copy, which is up to QuizGrading.RevisionOf: only what the database can compare. Without ofAttempts: its
         // prompts make PostgreSQL expect one row and compare every question with every answer. A few questions too many do no harm.
         questions = questionId is null
             ? questions.Where(q => db.QuizAttemptAnswers.Any(a =>
@@ -258,7 +257,11 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         var groups = candidates
             // Its passage was deleted between the two queries: the question is just being edited.
             .Where(q => q.PassageId is null || passages.ContainsKey(q.PassageId.Value))
-            .GroupBy(q => (sources[q.QuizId].CourseId, Revision: RevisionOf(q, q.PassageId is { } id ? passages[id] : null)))
+            .GroupBy(q =>
+            {
+                var passage = q.PassageId is { } id ? passages[id] : null;
+                return (sources[q.QuizId].CourseId, Revision: QuizGrading.RevisionOf(q, passage?.Title, passage?.Content));
+            })
             .Where(g => questionId is null || g.Any(q => q.Id == questionId))
             .ToList();
 
@@ -285,11 +288,6 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         }).ToList();
         return (sources, entries, passages);
     }
-
-    /// <summary>The same for questions that count as one, and another one after every edit that changes what is asked or right.</summary>
-    private static string RevisionOf(QuizQuestion q, QuizPassageResponse? passage) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new object?[] { q.Type, q.Prompt, q.Options, q.Answers, q.AudioText, passage?.Title, passage?.Content })))[..32];
 
     private Guid UserId() => user.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);
 
