@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm ca hai khóa, bài đọc, gửi lại sau khi câu đã sửa, giấu đáp án khi cho nộp trễ, câu số và câu gõ, nextDueAt
 // 2026-12-31: tạo file, sổ câu sai: câu nào vào sổ, ai được xem, làm lại
 
 using System.Text.Json;
@@ -59,20 +60,22 @@ public class MistakeServiceTests
     /// Submits the quiz of the lesson, one letter for each question; a space leaves it out. Then a moment passes: which of
     /// two answers at the same time was first is not defined.
     /// </summary>
-    private static async Task SubmitLessonAsync(HomeworkClass home, string answers, Guid? userId = null, UserRole role = UserRole.Learner)
+    private static async Task SubmitLessonAsync(
+        HomeworkClass home, string answers, Guid? userId = null, UserRole role = UserRole.Learner, Guid? lessonId = null)
     {
         await using var db = home.Db();
-        var ids = await QuestionIdsAsync(home);
+        var ids = await QuestionIdsAsync(home, lessonId: lessonId);
         await new QuizService(db, new LessonService(db, new FakeCurrentUser(userId ?? Learner, role)), home.Clock).SubmitAsync(
-            LessonId, new SubmitQuizRequest(ids.Zip(answers, (id, a) => new SubmitQuizAnswer(id, a.ToString().Trim())).ToList()), Ct);
+            lessonId ?? LessonId, new SubmitQuizRequest(ids.Zip(answers, (id, a) => new SubmitQuizAnswer(id, a.ToString().Trim())).ToList()), Ct);
         home.Clock.Now += TimeSpan.FromMilliseconds(1);
     }
 
-    private static async Task<List<Guid>> QuestionIdsAsync(HomeworkClass home, Guid? assignmentId = null)
+    private static async Task<List<Guid>> QuestionIdsAsync(HomeworkClass home, Guid? assignmentId = null, Guid? lessonId = null)
     {
+        lessonId ??= LessonId;
         await using var db = home.Db();
         return await db.QuizQuestions
-            .Where(q => assignmentId == null ? q.Quiz.LessonId == LessonId : q.Quiz.AssignmentId == assignmentId)
+            .Where(q => assignmentId == null ? q.Quiz.LessonId == lessonId : q.Quiz.AssignmentId == assignmentId)
             .OrderBy(q => q.OrderIndex).Select(q => q.Id).ToListAsync();
     }
 
@@ -81,6 +84,26 @@ public class MistakeServiceTests
         await using var db = home.Db();
         change(await db.QuizQuestions.SingleAsync(q => q.Id == id));
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>The passage of a question.</summary>
+    private static async Task ChangePassageAsync(HomeworkClass home, Guid questionId, Action<QuizPassage> change)
+    {
+        await using var db = home.Db();
+        change((await db.QuizQuestions.Include(q => q.Passage).SingleAsync(q => q.Id == questionId)).Passage!);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>A second course that the learner is in, with the same quiz in its first lesson.</summary>
+    private static async Task<(Guid CourseId, Guid LessonId)> AddSecondCourseAsync(HomeworkClass home)
+    {
+        await using var db = home.Db();
+        var lesson = await db.Lessons.Where(l => l.ChapterId == SeedIds.PythonChapter1).OrderBy(l => l.OrderIndex)
+            .Select(l => new { l.Id, l.Chapter.CourseId }).FirstAsync();
+        db.Enrollments.Add(new Enrollment { UserId = Learner, CourseId = lesson.CourseId });
+        await db.SaveChangesAsync();
+        await new QuizManageService(db, FakeCurrentUser.Author).SaveAsync(lesson.Id, QuizInput("LessonPrompt"), Ct);
+        return (lesson.CourseId, lesson.Id);
     }
 
     private static async Task ChangeCourseAsync(HomeworkClass home, Action<Course> change)
@@ -193,14 +216,76 @@ public class MistakeServiceTests
     }
 
     [Fact]
-    public async Task Homework_that_hides_its_answers_tells_nothing()
+    public async Task The_same_question_in_two_courses_is_two_questions()
     {
         var home = await CreateAsync();
+        var second = await AddSecondCourseAsync(home);
+        await SubmitLessonAsync(home, "BAA");
+        await SubmitLessonAsync(home, "BBA", lessonId: second.LessonId);
+
+        var book = await BookAsync(home);
+        Assert.Equal(["LessonPrompt 1", "LessonPrompt 1", "LessonPrompt 2"], Prompts(book));
+        Assert.Equal([(CourseId, 1), (second.CourseId, 2)], book.Courses.Select(c => (c.Id, c.Total)).OrderBy(c => c.Total));
+        foreach (var (courseId, count) in new[] { (CourseId, 1), (second.CourseId, 2) })
+        {
+            var practice = await PracticeAsync(home, courseId);
+            Assert.Equal((count, count), (practice.Total, practice.Items.Count));
+            Assert.All(practice.Items, i => Assert.Equal(courseId, i.CourseId));
+        }
+        Assert.Equal(3, (await PracticeAsync(home)).Items.Count);
+
+        // Right in one course says nothing about the other, and each has its own next time.
+        await CheckAsync(home, book.Items.Single(i => i.CourseId == CourseId));
+        var retryAt = home.Now.AddHours(8);
+        book = await BookAsync(home);
+        Assert.Equal((2, retryAt), (book.DueCount, book.NextDueAt!.Value));
+        Assert.Equal((0, retryAt), book.Courses.Single(c => c.Id == CourseId) is var c1 ? (c1.DueCount, c1.NextDueAt!.Value) : default);
+        Assert.Equal((2, (DateTime?)null), book.Courses.Single(c => c.Id == second.CourseId) is var c2 ? (c2.DueCount, c2.NextDueAt) : default);
+    }
+
+    [Fact]
+    public async Task Copies_of_a_passage_are_one_passage()
+    {
+        var home = await CreateAsync();
+        await SubmitLessonAsync(home, "BAA");
+        var homework = await home.GiveAsync();
+        // The first question was wrong last in the lesson, the second one in the homework.
+        await home.SubmitAsync(homework, Learner, "ABA");
+        home.Clock.Now += TimeSpan.FromHours(9);
+
+        foreach (var shown in new[] { await PracticeAsync(home), await BookAsync(home) })
+        {
+            Assert.Equal([(Guid?)null, homework], shown.Items.OrderBy(i => i.Prompt).Select(i => i.AssignmentId));
+            var passage = Assert.Single(shown.Passages);
+            Assert.All(shown.Items, i => Assert.Equal(passage.Id, i.PassageId));
+        }
+
+        // Another title is another passage, and its questions are other questions.
+        await ChangePassageAsync(home, (await QuestionIdsAsync(home, homework))[0], p => p.Title = "Other title");
+        var practice = await PracticeAsync(home);
+        Assert.Equal(["Other title", "Title"], practice.Passages.Select(p => p.Title!).Order());
+        Assert.Equal(["Title", "Other title"], practice.Items.OrderBy(i => i.Prompt).Select(i => practice.Passages.Single(p => p.Id == i.PassageId).Title!));
+        Assert.Equal([0, 0], practice.Items.Select(i => i.RightCount));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Homework_that_hides_its_answers_tells_nothing(bool allowLate)
+    {
+        // Everything that the API tells about the book, but for the time.
+        static async Task<string> ReadAllAsync(HomeworkClass home) => JsonSerializer.Serialize(new object[]
+        {
+            await BookAsync(home) with { ServerNow = default }, await SummaryAsync(home) with { ServerNow = default },
+            await PracticeAsync(home) with { ServerNow = default },
+        });
+
+        var home = await CreateAsync();
         await SubmitLessonAsync(home, "BBA");
-        var homework = await home.GiveAsync(f => f with { ShowAnswersAfterDue = true });
+        var homework = await home.GiveAsync(f => f with { ShowAnswersAfterDue = true, AllowLate = allowLate });
         await home.SetDueAsync(homework, Learner, home.Due.AddDays(1));
         home.Clock.Now += TimeSpan.FromHours(1);
-        var before = JsonSerializer.Serialize(await BookAsync(home) with { ServerNow = default });
+        var before = await ReadAllAsync(home);
         // Right, wrong and wrong: a question that waits, one with a later wrong answer, and a new one would all tell.
         await home.SubmitAsync(homework, Learner, "ABB");
         var ids = await QuestionIdsAsync(home, homework);
@@ -209,10 +294,10 @@ public class MistakeServiceTests
         foreach (var hidden in new[] { home.Now, home.Due.AddHours(1), home.Due.AddDays(1), home.Due.AddDays(1).AddMinutes(2) })
         {
             home.Clock.Now = hidden;
-            var book = await BookAsync(home);
-            Assert.Equal(before, JsonSerializer.Serialize(book with { ServerNow = default }));
+            Assert.Equal(before, await ReadAllAsync(home));
+            var item = (await BookAsync(home)).Items[0];
             foreach (var id in ids)
-                await Assert.ThrowsAsync<NotFoundException>(() => CheckAsync(home, book.Items[0] with { QuestionId = id }));
+                await Assert.ThrowsAsync<NotFoundException>(() => CheckAsync(home, item with { QuestionId = id }));
         }
 
         home.Clock.Now = home.Due.AddDays(1).AddMinutes(2).AddTicks(1);
@@ -222,7 +307,18 @@ public class MistakeServiceTests
 
         // Extended afterwards: hidden again.
         await home.SetDueAsync(homework, Learner, home.Now.AddDays(1));
-        Assert.Equal(before, JsonSerializer.Serialize(await BookAsync(home) with { ServerNow = default }));
+        Assert.Equal(before, await ReadAllAsync(home));
+    }
+
+    [Fact]
+    public async Task Homework_that_is_submitted_late_is_in_the_book_at_once()
+    {
+        var home = await CreateAsync();
+        var homework = await home.GiveAsync(f => f with { ShowAnswersAfterDue = true, AllowLate = true });
+        home.Clock.Now = home.Due.AddHours(1);
+        await home.SubmitAsync(homework, Learner, "BAA");
+        Assert.Equal(1, (await SummaryAsync(home)).DueCount);
+        Assert.Equal(homework, Assert.Single((await PracticeAsync(home)).Items).AssignmentId);
     }
 
     [Fact]
@@ -286,7 +382,7 @@ public class MistakeServiceTests
         await CheckAsync(home, items[0]);
         await ChangeQuestionAsync(home, items[0].QuestionId, q => q.Prompt = "New prompt");
         Assert.Equal(["LessonPrompt 2"], Prompts(await BookAsync(home)));
-        await Assert.ThrowsAsync<NotFoundException>(() => CheckAsync(home, items[0]));
+        Assert.Equal(ErrorMessages.MistakeChanged, (await Assert.ThrowsAsync<ConflictException>(() => CheckAsync(home, items[0]))).Message);
 
         // Wrong at the new prompt: the right answer to the old one is not a first right one.
         await SubmitLessonAsync(home, "BAA");
@@ -319,6 +415,52 @@ public class MistakeServiceTests
         Assert.Equal((1, 0), (book.Total, book.RememberedCount));
     }
 
+    [Theory]
+    [InlineData(QuizQuestionType.NumberAnswer, "0,4", "0,5", "1/2", "0.50")]
+    [InlineData(QuizQuestionType.TypedAnswer, "Helo", "hello!", "Hello", "HELLO.")]
+    public async Task Typed_answers_are_compared_like_in_a_quiz(QuizQuestionType type, string mistaken, string given, string corrected, string same)
+    {
+        var home = await CreateAsync();
+        var id = (await QuestionIdsAsync(home))[0];
+        await ChangeQuestionAsync(home, id, q => { q.Type = type; q.Options = []; q.Answers = [mistaken]; });
+        await using (var db = home.Db())
+        {
+            var quizId = (await db.QuizQuestions.SingleAsync(q => q.Id == id)).QuizId;
+            db.QuizAttempts.AddRange(new[] { "7", given }.Select((text, i) => new QuizAttempt
+            {
+                UserId = Learner, QuizId = quizId, TotalCount = 1, CreatedAt = home.Now.AddMinutes(i - 2),
+                Answers = [new QuizAttemptAnswer { QuestionId = id, Prompt = "LessonPrompt 1", GivenAnswer = text }],
+            }));
+            await db.SaveChangesAsync();
+        }
+        var item = Assert.Single((await BookAsync(home)).Items);
+        Assert.Equal(0, item.RightCount);
+
+        // The answer that was wrong is right by its value, not letter by letter.
+        await ChangeQuestionAsync(home, id, q => q.Answers = [corrected]);
+        await Assert.ThrowsAsync<ConflictException>(() => CheckAsync(home, item, same));
+        item = Assert.Single((await BookAsync(home)).Items);
+        Assert.Equal((1, "7"), (item.RightCount, item.GivenAnswer));
+        home.Clock.Now += TimeSpan.FromHours(8);
+        Assert.Equal((true, true), await CheckAsync(home, item, same) is var r ? (r.IsCorrect, r.HasLeft) : default);
+    }
+
+    [Fact]
+    public async Task A_number_that_is_written_in_another_way_stays_right()
+    {
+        var home = await CreateAsync();
+        var id = (await QuestionIdsAsync(home))[0];
+        await ChangeQuestionAsync(home, id, q => { q.Type = QuizQuestionType.NumberAnswer; q.Options = []; q.Answers = ["0,5"]; });
+        await SubmitLessonAsync(home, "7AA");
+        var item = Assert.Single((await BookAsync(home)).Items);
+        Assert.Equal(1, (await CheckAsync(home, item, "0.5")).RightCount);
+        await ChangeQuestionAsync(home, id, q => q.Answers = ["1/2"]);
+        item = Assert.Single((await BookAsync(home)).Items);
+        Assert.Equal((1, "7"), (item.RightCount, item.GivenAnswer));
+        home.Clock.Now += TimeSpan.FromHours(8);
+        Assert.True((await CheckAsync(home, item, "0,50")).HasLeft);
+    }
+
     [Fact]
     public async Task Deleted_questions_and_quizzes_are_gone()
     {
@@ -348,8 +490,8 @@ public class MistakeServiceTests
         var id = Guid.NewGuid();
         Assert.True((await CheckAsync(home, item, "A", id)).HasLeft);
 
-        // Also after the question has left the book, and whatever comes with it.
-        var again = await CheckAsync(home, item with { Revision = "old" }, "B", id);
+        // Also after the question has left the book, and whatever the answer is now.
+        var again = await CheckAsync(home, item, "B", id);
         Assert.Equal((true, "A", true), (again.IsCorrect, again.GivenAnswer, again.HasLeft));
         await using var db = home.Db();
         Assert.Equal(2, await db.MistakeAnswers.CountAsync());
@@ -368,6 +510,9 @@ public class MistakeServiceTests
         {
             await Assert.ThrowsAsync<BadRequestException>(() => CheckAsync(home, items[0], "A", id, Minh)),
             await Assert.ThrowsAsync<BadRequestException>(() => CheckAsync(home, items[1], "A", id)),
+            // Not even that the question was edited.
+            await Assert.ThrowsAsync<BadRequestException>(() => CheckAsync(home, items[0] with { Revision = "old" }, "A", id, Minh)),
+            await Assert.ThrowsAsync<BadRequestException>(() => CheckAsync(home, items[1] with { Revision = "old" }, "A", id)),
         }.Select(e => e.Message);
         Assert.All(messages, m => Assert.Equal(ErrorMessages.MistakeAnswerIdInvalid, m));
         await using var db = home.Db();
@@ -377,14 +522,22 @@ public class MistakeServiceTests
     [Fact]
     public async Task Refuses_an_answer_to_a_question_that_was_edited()
     {
-        foreach (var change in new Action<QuizQuestion>[] { q => q.Options = ["A", "B", "C", "D"], q => q.Answers = ["C"], q => q.AudioText = "New" })
+        foreach (var change in new Func<HomeworkClass, Guid, Task>[]
+        {
+            (home, id) => ChangeQuestionAsync(home, id, q => q.Options = ["A", "B", "C", "D"]),
+            (home, id) => ChangeQuestionAsync(home, id, q => q.Answers = ["C"]),
+            (home, id) => ChangeQuestionAsync(home, id, q => q.AudioText = "New"),
+            (home, id) => ChangePassageAsync(home, id, p => p.Content = "New"),
+            (home, id) => ChangePassageAsync(home, id, p => p.Title = "New"),
+            (home, id) => ChangePassageAsync(home, id, p => p.Title = null),
+        })
         {
             var home = await CreateAsync();
             await SubmitLessonAsync(home, "BAA");
             var item = Assert.Single((await BookAsync(home)).Items);
-            await ChangeQuestionAsync(home, item.QuestionId, change);
+            await change(home, item.QuestionId);
             var error = await Assert.ThrowsAsync<ConflictException>(() => CheckAsync(home, item));
-            Assert.Equal(ErrorCodes.QuizChanged, error.Code);
+            Assert.Equal((ErrorCodes.QuizChanged, ErrorMessages.MistakeChanged), (error.Code, error.Message));
             await CheckAsync(home, Assert.Single((await BookAsync(home)).Items));
         }
 
@@ -395,6 +548,29 @@ public class MistakeServiceTests
         await ChangeQuestionAsync(other, same.QuestionId, q => q.Explanation = "New");
         await Assert.ThrowsAsync<ConflictException>(() => CheckAsync(other, same, "Z"));
         Assert.Equal("New", (await CheckAsync(other, same)).Explanation);
+    }
+
+    [Fact]
+    public async Task Tells_no_new_answers_when_a_stored_answer_is_sent_again_after_an_edit()
+    {
+        foreach (var change in new Func<HomeworkClass, Guid, Task>[]
+        {
+            (home, id) => ChangeQuestionAsync(home, id, q => q.Answers = ["C"]),
+            (home, id) => ChangeQuestionAsync(home, id, q => q.Prompt = "New prompt"),
+            (home, id) => ChangePassageAsync(home, id, p => p.Content = "New"),
+        })
+        {
+            var home = await CreateAsync();
+            await SubmitLessonAsync(home, "BAA");
+            var item = Assert.Single((await BookAsync(home)).Items);
+            var code = Guid.NewGuid();
+            await CheckAsync(home, item, "A", code);
+            await change(home, item.QuestionId);
+            var error = await Assert.ThrowsAsync<ConflictException>(() => CheckAsync(home, item, "A", code));
+            Assert.Equal((ErrorCodes.QuizChanged, ErrorMessages.MistakeChanged), (error.Code, error.Message));
+            await using var db = home.Db();
+            Assert.Equal(1, await db.MistakeAnswers.CountAsync());
+        }
     }
 
     [Fact]
@@ -476,6 +652,12 @@ public class MistakeServiceTests
         // A wrong answer now puts it at the end.
         await CheckAsync(home, practice.Items[0], "B");
         Assert.Equal("Long 1", (await PracticeAsync(home)).Items[0].Prompt);
+
+        // The next one to come may be missing from the list.
+        await CheckAsync(home, practice.Items.Single(i => i.Prompt == "Long 1"));
+        book = await BookAsync(home);
+        Assert.DoesNotContain(book.Items, i => i.Prompt == "Long 1");
+        Assert.Equal((home.Now.AddHours(8), home.Now.AddHours(8)), (book.NextDueAt!.Value, Assert.Single(book.Courses).NextDueAt!.Value));
     }
 
     private static readonly Guid CppLesson2Id = SeedIds.CppLesson2;

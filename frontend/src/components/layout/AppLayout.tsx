@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: chữ ở thanh đáy căn giữa cả khi xuống hai dòng
 // 2026-12-31: thêm mục Câu sai
 // 2026-12-30: thêm mục Hình ảnh cho Admin
 // 2026-12-29: mục Cấp quyền đổi tên thành Tài khoản
@@ -235,7 +236,7 @@ export function AppLayout() {
                   end={to === '/'}
                   className={({ isActive }) =>
                     cn(
-                      'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium focus-visible:-outline-offset-2',
+                      'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-center text-xs font-medium focus-visible:-outline-offset-2',
                       // Not by color alone: the item of this page also has a line on top.
                       isActive ? 'border-accent-text text-accent-text' : 'border-transparent text-ink-soft'
                     )

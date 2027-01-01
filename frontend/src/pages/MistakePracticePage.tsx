@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: màn hình thấp không cuộn qua bài đọc mới; bấm đúp "Kiểm tra" chỉ gửi một lần; đổi câu báo khi câu vừa được sửa
 // 2026-12-31: tạo file, phiên làm lại câu sai
 
 import { useEffect, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import { useLeaveQuiz } from '@/lib/lessonQuiz';
 import { refreshMistakes, timeText } from '@/lib/mistakes';
 import { newAttemptCode } from '@/lib/quizDraft';
 import { groupByPassage } from '@/lib/quizPassages';
+import { useShowQuestion } from '@/lib/showQuestion';
 import { stopSpeaking, useVoice } from '@/lib/speech';
 import type { CheckMistakeResult, MistakeItem, Mistakes, QuizQuestion } from '@/types/api';
 
@@ -48,6 +50,9 @@ function Session({ book, onLeave, onRestart }: { book: Mistakes; onLeave: () => 
   const fieldRef = useRef<HTMLFieldSetElement>(null);
   const outcomeRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLHeadingElement>(null);
+  /** `isPending` only changes with the next render, which is too late for a double click. */
+  const isSending = useRef(false);
+  const showQuestion = useShowQuestion();
 
   const { items } = book;
   const item = items.at(step.index);
@@ -70,19 +75,26 @@ function Session({ book, onLeave, onRestart }: { book: Mistakes; onLeave: () => 
       if (error.status === 404) setTally((old) => ({ ...old, gone: old.gone + 1 }));
       refreshMistakes(queryClient);
     },
+    onSettled: () => {
+      isSending.current = false;
+    },
   });
   const { data: result, error } = check;
   const status = error instanceof ApiError ? error.status : null;
   /** It may have been graded: another answer now would look as if it counted. */
   const isUnknown = error instanceof ConnectionError || (status !== null && status >= 500);
   const refusal =
-    status === 409 ? 'Câu này vừa được sửa, lần này không tính.' : status === 404 ? 'Câu này không còn trong sổ.' : null;
+    status === 409
+      ? 'Câu này vừa được người dạy sửa. Bạn làm lại ở phiên sau nhé.'
+      : status === 404
+        ? 'Câu này không còn trong sổ.'
+        : null;
   const isOver = Boolean(result || refusal);
 
   useEffect(() => {
+    const shown = isOver ? outcomeRef.current : fieldRef.current;
     if (!item) endRef.current?.focus();
-    else if (isOver) outcomeRef.current?.focus();
-    else fieldRef.current?.focus();
+    else if (shown) showQuestion(shown, item.passageId);
   }, [step.index, isOver]);
 
   if (!item) {
@@ -124,12 +136,14 @@ function Session({ book, onLeave, onRestart }: { book: Mistakes; onLeave: () => 
 
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (check.isPending || isOver || isBlank) return;
+    if (isSending.current || isOver || isBlank) return;
     if (isUnreadableNumber(question, step.answer) && heldBack !== step.answer) return setHeldBack(step.answer);
+    isSending.current = true;
     stopSpeaking();
     check.mutate(item);
   };
   const goOn = () => {
+    if (isSending.current) return;
     check.reset();
     setHeldBack(null);
     setStep(newStep(step.index + 1));

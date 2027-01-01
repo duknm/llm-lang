@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm nextDueAt
 // 2026-12-31: tạo file, sổ câu sai qua HTTP: JSON thật, mã lỗi, quyền
 
 using System.Net;
@@ -49,9 +50,9 @@ public class MistakeApiTests
     {
         await using var app = await StartAsync();
         var book = (await SendAsync(app, SeedIds.Learner, HttpMethod.Get, Path)).Json;
-        Assert.Equal(["total", "dueCount", "rememberedCount", "serverNow", "courses", "passages", "items"], Names(book));
+        Assert.Equal(["total", "dueCount", "nextDueAt", "rememberedCount", "serverNow", "courses", "passages", "items"], Names(book));
         Assert.EndsWith("Z", book.GetProperty("serverNow").GetString());
-        Assert.Equal(["id", "title", "language", "total", "dueCount"], Names(book.GetProperty("courses")[0]));
+        Assert.Equal(["id", "title", "language", "total", "dueCount", "nextDueAt"], Names(book.GetProperty("courses")[0]));
         var item = book.GetProperty("items")[0];
         Assert.Equal(
             ["questionId", "courseId", "lessonId", "assignmentId", "sourceTitle", "type", "prompt", "audioText", "wordText", "options",

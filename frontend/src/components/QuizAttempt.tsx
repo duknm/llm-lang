@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: tách phần cuộn tới câu hỏi sang useShowQuestion
 // 2026-12-31: tách phần bài đọc và câu hỏi sang QuizPanes; kết quả dẫn tới Sổ câu sai
 // 2026-12-30: câu số không đọc được thì ở lại một lần trước khi sang câu sau
 // 2026-12-30: giữ câu trả lời của mọi loại câu phải gõ
@@ -30,6 +31,7 @@ import type { QuizDraft } from '@/lib/quizDraft';
 import { groupByPassage } from '@/lib/quizPassages';
 import { quizKey, submitErrorText, submitQuizKey } from '@/lib/quizSource';
 import type { QuizSource } from '@/lib/quizSource';
+import { useShowQuestion } from '@/lib/showQuestion';
 import { stopSpeaking, useVoice } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import type { Quiz, QuizAttemptResult, QuizErrorCode, QuizQuestion } from '@/types/api';
@@ -99,7 +101,7 @@ export function QuizAttempt({
   const mayLeave = useRef(false);
   /** Enter was pressed in a typed answer, so the next one can be typed right away. */
   const isTyping = useRef(false);
-  const shownPassageId = useRef<string | null>(null);
+  const showQuestion = useShowQuestion();
   const fieldRef = useRef<HTMLFieldSetElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   const voice = useVoice(quiz.language?.ttsLocale);
@@ -186,13 +188,9 @@ export function QuizAttempt({
   useEffect(() => {
     const field = fieldRef.current;
     if (!isAnswering || !field) return;
-    const passageId = passage?.id ?? null;
-    // On a low screen passage and question scroll together: a new passage comes first, then only its questions.
-    if (shownPassageId.current === passageId) field.scrollIntoView({ block: 'start' });
-    shownPassageId.current = passageId;
     const input = isTyping.current ? field.querySelector<HTMLInputElement>('input:not([type=radio])') : null;
     isTyping.current = false;
-    (input ?? field).focus({ preventScroll: true });
+    showQuestion(field, passage?.id ?? null, input ?? field);
   }, [question?.id, isAnswering]);
 
   // Leaving. Only Back and "Thoát" ask: what the app does by itself (login after a 401, the next lesson) must go through.

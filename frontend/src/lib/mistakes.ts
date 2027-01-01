@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: waitsUntil chỉ xét lúc tải, vì trang tải lại khi tới giờ
 // 2026-12-31: tạo file, dữ liệu và chữ của Sổ câu sai
 
 import { useQuery } from '@tanstack/react-query';
@@ -19,11 +20,13 @@ export function refreshMistakes(queryClient: QueryClient) {
   for (const key of ['mistakes', 'mistakes-summary']) void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
-/** When the question can be answered again, by the clock of this device. Null when it does not have to wait. */
-export function waitsUntil({ retryAt }: Pick<MistakeItem, 'retryAt'>, book: Pick<Mistakes, 'serverNow'>, loadedAt: number, now: number) {
+/**
+ * When the question can be answered again, by the clock of this device. Null when it did not have to wait at the time the
+ * book was loaded, like in its counts.
+ */
+export function waitsUntil({ retryAt }: Pick<MistakeItem, 'retryAt'>, book: Pick<Mistakes, 'serverNow'>, loadedAt: number) {
   const at = retryAt === null ? null : deviceTime(retryAt, book, loadedAt);
-  // `now` is up to 30 seconds old, and must not be older than what the API said.
-  return at !== null && at > Math.max(now, loadedAt) ? at : null;
+  return at !== null && at > loadedAt ? at : null;
 }
 
 /** "20:30", with the day when it is not today. */

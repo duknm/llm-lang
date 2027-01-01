@@ -1,11 +1,14 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm ca cuộn ở màn hình thấp, bấm đúp, tải lại khi tới giờ, số câu còn lại sau 404 và 409, bài về nhà đúng hết
 // 2026-12-31: tạo file, Sổ câu sai: danh sách, phiên làm lại, trang chủ, menu, dòng ở trang kết quả
 
+import { StrictMode, useEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '@/App';
 import { AUTH_UNAUTHORIZED_EVENT, setStoredToken } from '@/api/client';
+import { useShowQuestion } from '@/lib/showQuestion';
 import { fakeApi } from '@/test/fakeApi';
 import type { CheckMistakeInput, CheckMistakeResult, MistakeCourse, MistakeItem, Mistakes } from '@/types/api';
 
@@ -14,10 +17,10 @@ const BOOK = 'GET /api/mistakes', SUMMARY = 'GET /api/mistakes/summary', PRACTIC
 const answersOf = (id: string) => `POST /api/mistakes/${id}/answers`;
 
 const english: MistakeCourse = {
-  id: 'c-1', title: 'Tiếng Anh', total: 2, dueCount: 2,
+  id: 'c-1', title: 'Tiếng Anh', total: 2, dueCount: 2, nextDueAt: null,
   language: { code: 'en', name: 'Tiếng Anh', nativeName: 'English', direction: 'ltr', fontFamily: 'Inter', ttsLocale: 'en-US' },
 };
-const maths: MistakeCourse = { id: 'c-2', title: 'Toán', language: null, total: 1, dueCount: 1 };
+const maths: MistakeCourse = { id: 'c-2', title: 'Toán', language: null, total: 1, dueCount: 1, nextDueAt: null };
 
 const item = (questionId: string, extra: Partial<MistakeItem> = {}): MistakeItem => ({
   questionId, courseId: 'c-1', lessonId: 'l-1', assignmentId: null, sourceTitle: 'Bài 1', type: 'SingleChoice', prompt: `Đề ${questionId}`,
@@ -28,11 +31,12 @@ const waiting = (id: string, retryAt: string, extra: Partial<MistakeItem> = {}) 
 
 const book = (items: MistakeItem[], extra: Partial<Mistakes> = {}): Mistakes => {
   const isDue = ({ retryAt }: MistakeItem) => retryAt === null || Date.parse(retryAt) <= Date.parse(NOW);
+  const nextDueAt = (of: MistakeItem[]) => of.filter((one) => !isDue(one)).map(({ retryAt }) => retryAt!).sort()[0] ?? null;
   return {
-    total: items.length, dueCount: items.filter(isDue).length, rememberedCount: 0, serverNow: NOW, passages: [], items,
+    total: items.length, dueCount: items.filter(isDue).length, nextDueAt: nextDueAt(items), rememberedCount: 0, serverNow: NOW, passages: [], items,
     courses: [english, maths].filter(({ id }) => items.some(({ courseId }) => courseId === id)).map((course) => {
       const own = items.filter(({ courseId }) => courseId === course.id);
-      return { ...course, total: own.length, dueCount: own.filter(isDue).length };
+      return { ...course, total: own.length, dueCount: own.filter(isDue).length, nextDueAt: nextDueAt(own) };
     }),
     ...extra,
   };
@@ -128,19 +132,33 @@ describe('The book', () => {
     expect(screen.queryByRole('link', { name: 'Làm lại' })).not.toBeInTheDocument();
   });
 
-  it('says when the next question comes, by the clock of the device, and lets it come', async () => {
+  it('says when the next question comes, by the clock of the device, and loads it then', async () => {
     // Three hours ahead of the server.
-    at('2026-12-31T08:00:00Z');
-    open('/mistakes', { [BOOK]: book([waiting('q1', '2026-12-31T06:00:00Z'), waiting('q2', '2026-12-31T07:00:00Z')]) });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true, now: new Date('2026-12-31T08:00:00Z') });
+    const pass = (minutes: number) => act(async () => void (await vi.advanceTimersByTimeAsync(minutes * 60_000)));
+    const { routes, sent } = open('/mistakes', { [BOOK]: book([waiting('q1', '2026-12-31T06:00:00Z'), waiting('q2', '2026-12-31T07:00:00Z')]) });
     const time = clockText('2026-12-31T09:00:00Z');
     expect(await screen.findByText(new RegExp(`Câu tiếp theo lúc ${time}`))).toBeInTheDocument();
     expect(screen.getByText(`Đúng 1 lần, làm lại sau ${time}`)).toBeInTheDocument();
     expect(screen.queryByText(/Cần làm lại/)).not.toBeInTheDocument();
 
-    vi.setSystemTime(new Date('2026-12-31T09:00:01Z'));
-    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    routes[BOOK] = book([item('q1', { rightCount: 1 }), waiting('q2', '2026-12-31T07:00:00Z')], { serverNow: '2026-12-31T06:00:01Z' });
+    await pass(59);
+    expect(sent(BOOK)).toHaveLength(1);
+    await pass(2);
     expect(await screen.findByText('1 câu cần làm lại')).toBeInTheDocument();
     expect(screen.getByText('Cần làm lại, đã đúng 1 lần')).toBeInTheDocument();
+    expect(sent(BOOK)).toHaveLength(2);
+  });
+
+  it('takes the next time from the whole book, not from the questions in the list', async () => {
+    at(NOW);
+    const all = book([waiting('q1', '2026-12-31T09:00:00Z'), waiting('q2', '2026-12-31T10:00:00Z', { courseId: 'c-2' })], { total: 320, nextDueAt: '2026-12-31T06:00:00Z' });
+    all.courses[1].nextDueAt = '2026-12-31T08:00:00Z';
+    const { actor } = open('/mistakes', { [BOOK]: all });
+    expect(await screen.findByText(new RegExp(`Câu tiếp theo lúc ${clockText('2026-12-31T06:00:00Z')}`))).toBeInTheDocument();
+    await actor.click(button('Toán (1)'));
+    expect(screen.getByText(new RegExp(`Câu tiếp theo lúc ${clockText('2026-12-31T08:00:00Z')}`))).toBeInTheDocument();
   });
 
   it('explains itself with an older API, whose menu then has no such item', async () => {
@@ -242,6 +260,58 @@ describe('Practising', () => {
     expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
   });
 
+  it('sends and counts a double click once, and cannot skip what is being sent', async () => {
+    const { actor, sent } = practise([item('q1'), item('q2')], { [answersOf('q1')]: graded(true) });
+    await actor.click(await screen.findByRole('radio', { name: /Hai/ }));
+    const [check, skip] = [button('Kiểm tra'), button('Bỏ qua')];
+    // All before the page shows that something is being sent.
+    act(() => { check.click(); check.click(); skip.click(); });
+    expect(await screen.findByText('Đúng.')).toBeInTheDocument();
+    expect(sent(answersOf('q1'))).toHaveLength(1);
+    await actor.click(button('Câu tiếp'));
+    await actor.click(button('Bỏ qua'));
+    expect(await screen.findByText('Đúng 1/1 câu đã kiểm tra.')).toBeInTheDocument();
+  });
+
+  it('shows a new passage first on a low screen, then the question or its result', async () => {
+    const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const passage = (id: string) => ({ id, title: null, content: `Bài đọc ${id}`, source: null });
+    const { actor } = practise([item('q1', { passageId: 'p-1' }), item('q2', { passageId: 'p-1' }), item('q3', { passageId: 'p-2' })], {
+      [answersOf('q1')]: graded(true),
+    }, { passages: [passage('p-1'), passage('p-2')] });
+    const field = () => screen.getByRole('radio', { name: /Hai/ }).closest('fieldset');
+
+    await actor.click(await screen.findByRole('radio', { name: /Hai/ }));
+    expect(scrolledTo).not.toHaveBeenCalled();
+    await actor.click(button('Kiểm tra'));
+    const outcome = (await screen.findByText('Đúng.')).closest('[role=status]');
+    expect(outcome).toHaveFocus();
+    expect(scrolledTo.mock.contexts).toEqual([outcome]);
+    await actor.click(button('Câu tiếp'));
+    expect(field()).toHaveFocus();
+    expect(scrolledTo.mock.contexts).toEqual([outcome, field()]);
+    await actor.click(button('Bỏ qua'));
+    expect(screen.getByText('Bài đọc p-2')).toBeInTheDocument();
+    expect(field()).toHaveFocus();
+    expect(scrolledTo).toHaveBeenCalledTimes(2);
+    // Focus alone would scroll as well.
+    const own = focus.mock.calls.filter((_, i) => (focus.mock.contexts[i] as Element).matches('fieldset, [role=status]'));
+    expect(own).toEqual(Array(4).fill([{ preventScroll: true }]));
+  });
+
+  it('does not take the first passage for an old one when React runs effects twice', () => {
+    const scrolledTo = vi.spyOn(Element.prototype, 'scrollIntoView');
+    function Page() {
+      const ref = useRef<HTMLDivElement>(null);
+      const showQuestion = useShowQuestion();
+      useEffect(() => showQuestion(ref.current!, 'p-1'), []);
+      return <div ref={ref} tabIndex={-1} />;
+    }
+    render(<StrictMode><Page /></StrictMode>);
+    expect(scrolledTo).not.toHaveBeenCalled();
+  });
+
   it('lets a question that cannot be sent be skipped, and never sends it again', async () => {
     const { actor, sent } = practise([item('q1'), item('q2')], { [answersOf('q1')]: failure(500), [answersOf('q2')]: graded(true) });
     await actor.click(await screen.findByRole('radio', { name: /Hai/ }));
@@ -261,10 +331,11 @@ describe('Practising', () => {
   });
 
   it.each([
-    [409, 'Câu này vừa được sửa, lần này không tính.'],
-    [404, 'Câu này không còn trong sổ.'],
-  ])('goes on after a %s', async (status, text) => {
-    const { actor } = practise([item('q1'), item('q2')], { [answersOf('q1')]: failure(status) });
+    // Still to do, unlike one that is gone.
+    [409, 'Câu này vừa được người dạy sửa. Bạn làm lại ở phiên sau nhé.', 24],
+    [404, 'Câu này không còn trong sổ.', 23],
+  ])('goes on after a %s', async (status, text, remaining) => {
+    const { actor } = practise([item('q1'), item('q2')], { [answersOf('q1')]: failure(status), [answersOf('q2')]: graded(true) }, { dueCount: 25 });
     await actor.click(await screen.findByRole('radio', { name: /Hai/ }));
     await actor.click(button('Kiểm tra'));
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -272,6 +343,11 @@ describe('Practising', () => {
     expect(screen.queryByRole('button', { name: 'Bỏ qua' })).not.toBeInTheDocument();
     await actor.click(button('Câu tiếp'));
     expect(screen.getByText('Đề q2')).toBeInTheDocument();
+    await actor.click(screen.getByRole('radio', { name: /Hai/ }));
+    await actor.click(button('Kiểm tra'));
+    await actor.click(await screen.findByRole('button', { name: 'Xem kết quả' }));
+    expect(await screen.findByText('Đúng 1/1 câu đã kiểm tra.')).toBeInTheDocument();
+    expect(screen.getByText(`Còn ${remaining} câu cần làm lại.`)).toBeInTheDocument();
   });
 
   it('holds back an answer that is no number once', async () => {
@@ -372,14 +448,16 @@ describe('Elsewhere', () => {
     expect(screen.queryAllByRole('link', { name: 'Sổ câu sai' })).toHaveLength(isShown ? 1 : 0);
   });
 
-  it.each([[null, 1], ['2027-01-02T00:00:00Z', 0]])('the result of homework leads to the book unless its answers open at %s', async (answersOpenAt, links) => {
+  it.each([
+    [1, null, 1], [1, '2027-01-02T00:00:00Z', 0], [3, null, 0],
+  ])('the result of homework with %i of 3 right whose answers open at %s has %i links to the book', async (correctCount, answersOpenAt, links) => {
     open('/assignments/a-1/result', {
       'GET /api/assignments/a-1/result': {
         language: null, answersOpenAt, serverNow: NOW, answers: [], passages: [],
-        attempt: { id: 'x', lessonId: null, lessonTitle: 'Tuần 1', submittedAt: NOW, correctCount: 1, totalCount: 3, scorePercent: 33, passed: false, isLatest: true },
+        attempt: { id: 'x', lessonId: null, lessonTitle: 'Tuần 1', submittedAt: NOW, correctCount, totalCount: 3, scorePercent: 33, passed: false, isLatest: true },
       },
     });
-    await screen.findByText(/Đúng 1\/3 câu/);
+    await screen.findByText(new RegExp(`Đúng ${correctCount}/3 câu`));
     expect(screen.queryAllByRole('link', { name: 'Sổ câu sai' })).toHaveLength(links);
   });
 });

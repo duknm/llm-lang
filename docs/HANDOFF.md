@@ -1,6 +1,6 @@
 # Handoff: LLMoon (Last-minute Language Moon)
 
-Cập nhật: 31/12/2026. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
+Cập nhật: 01/01/2027. Đọc file này trước khi bắt đầu một phiên làm việc mới, dù là người hay AI agent.
 
 1. [Mục tiêu](#1-mục-tiêu) · 2. [Tình trạng](#2-tình-trạng) · 3. [File liên quan](#3-file-liên-quan) · 4. [Đã thay đổi](#4-đã-thay-đổi) · 5. [Đã hỏng và lý do](#5-đã-hỏng-và-lý-do) · 6. [Bước tiếp theo](#6-bước-tiếp-theo) · 7. [Đã chốt và chưa chốt](#7-đã-chốt-và-chưa-chốt) · 8. [Quy tắc và quy trình](#8-quy-tắc-và-quy-trình) · 9. [Nợ](#9-nợ)
 
@@ -13,7 +13,7 @@ Cập nhật: 31/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 2. Tình trạng
 
-- **Đang ở:** giai đoạn 10C1 (Sổ câu sai), nhánh `feat/mistake-book`. Đã làm xong, **chưa commit**. Có migration `AddMistakeAnswers` (thêm một bảng), không thêm package.
+- **Đang ở:** giai đoạn 10C1 (Sổ câu sai), nhánh `feat/mistake-book`. Đã commit `37f46c7`; đợt sửa sau review đã làm xong, **chưa commit**. Có migration `AddMistakeAnswers` (thêm một bảng), không thêm package.
 - **`main`:** tới hết giai đoạn 10H2 (PR #25, merge 30/12/2026), đã chạy trên web thật. Merge vào `main` là web thật tự deploy.
 - **Web thật** (chạy từ 24/12/2026): https://llmoon.pages.dev · API: https://llm-lang-api.onrender.com. Người dùng đã nghiệm thu tới giai đoạn 8D; 9A và 9B đã merge 28/12/2026, chưa ghi kết quả nghiệm thu.
 - **Đang có:** khóa học, chương, bài Markdown; khóa Riêng tư và mã mời; quiz (soạn tay, sinh từ danh sách từ, nhập từ Word / Excel, bài đọc, tính giờ); từ của bài; ôn tập FSRS với HSK 3.0 cấp 1; trang gia sư; nhập chương từ file JSON; chọn dạng chữ; đặt lại, đổi mật khẩu và xóa tài khoản; bài về nhà có hạn nộp; khóa không gắn ngôn ngữ, công thức và câu trả lời bằng số; hình trong bài giảng và quiz; sổ câu sai. Chi tiết: [FEATURES.md](FEATURES.md).
@@ -22,12 +22,12 @@ Cập nhật: 31/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 | Lệnh | Kết quả | Chạy lúc |
 | --- | --- | --- |
-| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10C1 |
-| `dotnet test backend/App.sln` | 796 passed, 0 failed | 10C1 |
+| `dotnet build backend/App.sln -warnaserror` | 0 lỗi, 0 warning | 10C1, đợt sửa |
+| `dotnet test backend/App.sln` | 804 passed, 0 failed | 10C1, đợt sửa |
 | `node --test scripts/*.test.mjs` | 30 passed, 0 failed | 9B |
-| `npm run lint` (frontend) | Không lỗi | 10C1 |
-| `npx vitest run --maxWorkers=10` (frontend) | 44 file, 1847 passed, 0 failed | 10C1 |
-| `npm run build` (frontend) | Thành công | 10C1 |
+| `npm run lint` (frontend) | Không lỗi | 10C1, đợt sửa |
+| `npx vitest run --maxWorkers=10` (frontend) | 44 file, 1852 passed, 0 failed | 10C1, đợt sửa |
+| `npm run build` (frontend) | Thành công | 10C1, đợt sửa |
 | `npm audit` (frontend) | 4 low ([mục 9](#9-nợ)) | 23/12/2026 |
 | `dotnet list backend/App.sln package --vulnerable --include-transitive` | Không có | 23/12/2026 |
 
@@ -141,7 +141,7 @@ Cập nhật: 31/12/2026. Đọc file này trước khi bắt đầu một phiê
 
 ## 6. Bước tiếp theo
 
-**Ngay bây giờ:** người dùng xem 10C1 (báo cáo: `.ai/claude/10C1-report.md`), **sao lưu Neon** vì có migration, commit rồi merge; sau đó thử theo `DEPLOY.md` mục 5, bước 8 và 9. Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
+**Ngay bây giờ:** người dùng xem đợt sửa 10C1 (báo cáo: `.ai/claude/10C1-fix-report.md`), commit, **sao lưu Neon** vì có migration, rồi merge; sau đó thử theo `DEPLOY.md` mục 5, bước 8 và 9. Có câu số rồi thì không lùi riêng giao diện (`DEPLOY.md` mục 9). Đề thi thật (khóa ôn tiếng Anh thi vào 10) đã soạn và kiểm tra xong, **người dùng đang tự nhập trên web**: để khóa **Riêng tư**, ghi nguồn, không đưa đề vào repo. Thử 10W với vài đề Word thật của người dạy.
 
 Thứ tự làm, chốt ngày 30/12/2026: làm hết 10C trước. **Nội dung Toán, 10H3 và 10B để đó tới khi người dùng gọi.** Từ 10D trở đi làm sau kỳ thi vào 10:
 

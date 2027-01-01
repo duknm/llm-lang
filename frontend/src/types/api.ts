@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: thêm nextDueAt cho Mistakes và MistakeCourse
 // 2026-12-31: thêm type của Sổ câu sai
 // 2026-12-30: thêm StoredPicture, PictureDeletion (của functions/images, không phải của API)
 // 2026-12-30: thêm loại câu NumberAnswer; languageCode rỗng là khóa không gắn ngôn ngữ
@@ -679,12 +680,15 @@ export interface MistakeCourse {
   /** Like in `Mistakes`, of the whole book. */
   total: number;
   dueCount: number;
+  nextDueAt: string | null;
 }
 
 export interface Mistakes {
   /** The counts are of the whole book; `items` has at most 300 of it, or 20 to practise. */
   total: number;
   dueCount: number;
+  /** See `MistakesSummary`. */
+  nextDueAt: string | null;
   /** Questions that have left the book. */
   rememberedCount: number;
   /** See `MyAssignment`. */

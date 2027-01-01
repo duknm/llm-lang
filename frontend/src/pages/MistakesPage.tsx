@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: giờ của câu tiếp theo lấy từ API (tính trên cả sổ); tới giờ thì tải lại
 // 2026-12-31: tạo file, Sổ câu sai của người học
 
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,7 +11,7 @@ import { MarkedText } from '@/components/MarkedText';
 import { QueryStatus, shownData } from '@/components/QueryStatus';
 import { QuestionWindow, numbered, useOpenQuestion } from '@/components/QuestionWindow';
 import { buttonClass } from '@/components/ui/primitives';
-import { formatDue, useNow } from '@/lib/assignments';
+import { deviceTime, formatDue, useReloadAt } from '@/lib/assignments';
 import { FROM_QUIZ_LINK } from '@/lib/lessonQuiz';
 import { timeText, useMistakes, waitsUntil } from '@/lib/mistakes';
 import { namePictures } from '@/lib/pictures';
@@ -111,7 +112,6 @@ function EmptyBook({ rememberedCount }: { rememberedCount: number }) {
 }
 
 function Book({ book, loadedAt }: { book: Mistakes; loadedAt: number }) {
-  const now = useNow();
   const [params, setParams] = useSearchParams();
   // The one in the address may have no mistakes any more.
   const course = book.courses.find(({ id }) => id === params.get('course'));
@@ -119,7 +119,7 @@ function Book({ book, loadedAt }: { book: Mistakes; loadedAt: number }) {
   const questions = book.items.map((mistake): ShownMistake => ({
     id: mistake.questionId,
     mistake,
-    waitAt: waitsUntil(mistake, book, loadedAt, now),
+    waitAt: waitsUntil(mistake, book, loadedAt),
     prompt: mistake.prompt,
     audioText: mistake.audioText,
     wordText: mistake.wordText,
@@ -131,10 +131,8 @@ function Book({ book, loadedAt }: { book: Mistakes; loadedAt: number }) {
     passage: book.passages.find(({ id }) => id === mistake.passageId),
   }));
   const shown = course ? questions.filter(({ mistake }) => mistake.courseId === course.id) : questions;
-  const waits = shown.flatMap(({ waitAt }) => waitAt ?? []);
-  // The API has counted the whole book, but at the time it was asked.
-  const cameDue = shown.filter(({ mistake, waitAt }) => waitAt === null && waitsUntil(mistake, book, loadedAt, loadedAt) !== null);
-  const dueCount = (course ?? book).dueCount + cameDue.length;
+  // Of the whole book, unlike the questions in the list.
+  const { dueCount, nextDueAt } = course ?? book;
 
   return (
     <>
@@ -171,7 +169,7 @@ function Book({ book, loadedAt }: { book: Mistakes; loadedAt: number }) {
       ) : (
         <EmptyCard pose="happy">
           Bạn đã làm hết các câu tới lượt.
-          {waits.length > 0 && ` Câu tiếp theo lúc ${timeText(Math.min(...waits))}.`}
+          {nextDueAt && ` Câu tiếp theo lúc ${timeText(deviceTime(nextDueAt, book, loadedAt))}.`}
         </EmptyCard>
       )}
 
@@ -191,6 +189,7 @@ function Book({ book, loadedAt }: { book: Mistakes; loadedAt: number }) {
 export function MistakesPage() {
   const query = useMistakes();
   const book = shownData(query);
+  useReloadAt(query, book?.nextDueAt ? [deviceTime(book.nextDueAt, book, query.dataUpdatedAt)] : []);
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <div className="space-y-1">

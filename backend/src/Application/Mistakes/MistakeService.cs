@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: gửi lại sau khi câu đã sửa thì 409; revision có tiêu đề bài đọc; bản chép của một bài đọc là một; trả nextDueAt của cả sổ và từng khóa
 // 2026-12-31: tạo file, sổ câu sai tính từ các lần làm quiz, bài về nhà và lượt làm lại
 
 using System.Security.Cryptography;
@@ -43,7 +44,11 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         public GivenRow Wrong => Entry.Given[State.LastWrongIndex];
     }
 
-    private record Book(DateTime Now, IReadOnlyList<Mistake> Mistakes, int RememberedCount, IReadOnlyDictionary<Guid, QuizPassageResponse> Passages);
+    /// <param name="Passages">By the id of every copy. Copies of a passage are one object, with the id of one of them.</param>
+    private record Book(DateTime Now, IReadOnlyList<Mistake> Mistakes, int RememberedCount, IReadOnlyDictionary<Guid, QuizPassageResponse> Passages)
+    {
+        public QuizPassageResponse? PassageOf(Mistake m) => m.Question.PassageId is { } id ? Passages[id] : null;
+    }
 
     /// <summary>The latest mistakes first.</summary>
     public async Task<MistakesResponse> GetAsync(CancellationToken ct)
@@ -64,8 +69,8 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         return ToResponse(book, book.Mistakes
             .Where(m => m.State.IsDue(book.Now))
             .OrderBy(m => m.Entry.Given[^1].At).ThenBy(m => m.Question.QuizId).ThenBy(m => m.Question.OrderIndex)
-            // Copies of a quiz have copies of the passage. Groups keep the order of their first question.
-            .GroupBy(m => m.Question.PassageId is { } id ? book.Passages[id].Content : m.Question.Id.ToString())
+            // Groups keep the order of their first question.
+            .GroupBy(m => book.PassageOf(m)?.Id ?? m.Question.Id)
             .SelectMany(g => g)
             .Take(PracticeSize));
     }
@@ -74,9 +79,11 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
     {
         var (now, mistakes, _, _) = await ReadBookAsync(null, ct);
         return new MistakeSummaryResponse(
-            mistakes.Count, mistakes.Count(m => m.State.IsDue(now)),
-            mistakes.Where(m => !m.State.IsDue(now)).Min(m => m.State.RetryAt), now);
+            mistakes.Count, mistakes.Count(m => m.State.IsDue(now)), NextDueAt(mistakes, now), now);
     }
+
+    private static DateTime? NextDueAt(IEnumerable<Mistake> mistakes, DateTime now) =>
+        mistakes.Where(m => !m.State.IsDue(now)).Min(m => m.State.RetryAt);
 
     /// <summary>
     /// Grades and stores one answer to a question in the book, or gives back the one that has this Id already. Reads only
@@ -93,21 +100,21 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
                 ?? throw new NotFoundException(ErrorMessages.MistakeNotFound);
             var question = entry.Questions.Single(q => q.Id == questionId);
 
-            // Before every other check: the first try may have taken the question out of the book.
             var stored = await db.MistakeAnswers.AsNoTracking().SingleOrDefaultAsync(a => a.Id == request.Id, ct);
+            // The same for the code of someone else as for one of another question.
+            if (stored is not null && (stored.UserId != userId || stored.QuestionId != questionId))
+                throw new BadRequestException(ErrorMessages.MistakeAnswerIdInvalid);
+            // Also when it is stored: the learner still sees the old question, which the answers of today do not belong to.
+            if (request.Revision != entry.Revision)
+                throw new ConflictException(ErrorMessages.MistakeChanged, ErrorCodes.QuizChanged);
+            // Before looking whether it is in the book: the first try may have taken it out.
             if (stored is not null)
-            {
-                return stored.UserId == userId && stored.QuestionId == questionId
-                    ? ToCheckResponse(question, stored, entry.State, now)
-                    // The same for the code of someone else as for one of another question.
-                    : throw new BadRequestException(ErrorMessages.MistakeAnswerIdInvalid);
-            }
+                return ToCheckResponse(question, stored, entry.State, now);
 
             if (entry.State is null or { HasLeft: true })
                 throw new NotFoundException(ErrorMessages.MistakeNotFound);
             var given = request.Answer!;
-            if (request.Revision != entry.Revision
-                || (question.Type == QuizQuestionType.SingleChoice && !question.Options.Contains(given)))
+            if (question.Type == QuizQuestionType.SingleChoice && !question.Options.Contains(given))
                 throw new ConflictException(ErrorMessages.MistakeChanged, ErrorCodes.QuizChanged);
 
             var answer = new MistakeAnswer
@@ -144,17 +151,19 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
     {
         var items = shown.ToList();
         return new MistakesResponse(
-            book.Mistakes.Count, book.Mistakes.Count(m => m.State.IsDue(book.Now)), book.RememberedCount, book.Now,
+            book.Mistakes.Count, book.Mistakes.Count(m => m.State.IsDue(book.Now)), NextDueAt(book.Mistakes, book.Now),
+            book.RememberedCount, book.Now,
             book.Mistakes.GroupBy(m => m.Source.CourseId)
                 .Select(g => new MistakeCourseItem(
-                    g.Key, g.First().Source.CourseTitle, g.First().Source.Language, g.Count(), g.Count(m => m.State.IsDue(book.Now))))
+                    g.Key, g.First().Source.CourseTitle, g.First().Source.Language, g.Count(), g.Count(m => m.State.IsDue(book.Now)),
+                    NextDueAt(g, book.Now)))
                 .OrderBy(c => c.Title, StringComparer.Ordinal).ThenBy(c => c.Id)
                 .ToList(),
-            items.Select(m => m.Question.PassageId).OfType<Guid>().Distinct().Select(id => book.Passages[id]).ToList(),
+            items.Select(book.PassageOf).OfType<QuizPassageResponse>().Distinct().ToList(),
             items.Select(m => new MistakeItem(
                 m.Question.Id, m.Source.CourseId, m.Source.LessonId, m.Source.AssignmentId, m.Source.Title,
                 m.Question.Type, m.Question.Prompt, m.Question.AudioText, m.Question.WordText, m.Question.Options,
-                m.Question.Answers, m.Question.Explanation, m.Question.PassageId,
+                m.Question.Answers, m.Question.Explanation, book.PassageOf(m)?.Id,
                 m.Wrong.GivenAnswer, m.Wrong.At, m.State.RightCount, m.State.RetryAt, m.Entry.Revision)).ToList());
     }
 
@@ -170,7 +179,11 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
                 return new Mistake(e, e.State!, sources[question.QuizId], question);
             })
             .ToList();
-        return new Book(now, mistakes, entries.Count(e => e.State is { HasLeft: true }), passages);
+        var shared = passages.Values
+            .GroupBy(p => (p.Title, p.Content))
+            .SelectMany(copies => copies, (copies, p) => (p.Id, Shown: copies.MinBy(c => c.Id)!))
+            .ToDictionary(x => x.Id, x => x.Shown);
+        return new Book(now, mistakes, entries.Count(e => e.State is { HasLeft: true }), shared);
     }
 
     /// <summary>
@@ -245,7 +258,7 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
         var groups = candidates
             // Its passage was deleted between the two queries: the question is just being edited.
             .Where(q => q.PassageId is null || passages.ContainsKey(q.PassageId.Value))
-            .GroupBy(q => (sources[q.QuizId].CourseId, Revision: RevisionOf(q, q.PassageId is { } id ? passages[id].Content : null)))
+            .GroupBy(q => (sources[q.QuizId].CourseId, Revision: RevisionOf(q, q.PassageId is { } id ? passages[id] : null)))
             .Where(g => questionId is null || g.Any(q => q.Id == questionId))
             .ToList();
 
@@ -274,9 +287,9 @@ public class MistakeService(IAppDbContext db, ICurrentUser user, TimeProvider cl
     }
 
     /// <summary>The same for questions that count as one, and another one after every edit that changes what is asked or right.</summary>
-    private static string RevisionOf(QuizQuestion q, string? passage) =>
+    private static string RevisionOf(QuizQuestion q, QuizPassageResponse? passage) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new object?[] { q.Type, q.Prompt, q.Options, q.Answers, q.AudioText, passage })))[..32];
+            new object?[] { q.Type, q.Prompt, q.Options, q.Answers, q.AudioText, passage?.Title, passage?.Content })))[..32];
 
     private Guid UserId() => user.Id ?? throw new UnauthorizedException(ErrorMessages.NotLoggedIn);
 

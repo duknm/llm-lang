@@ -1,4 +1,5 @@
 // LỊCH SỬ THAY ĐỔI
+// 2027-01-01: đổi câu báo khi câu trong sổ câu sai vừa được sửa
 // 2026-12-31: thêm thông báo của sổ câu sai
 // 2026-12-30: thêm CourseLanguageInUse; sửa câu của khóa không gắn ngôn ngữ
 // 2026-12-29: thêm thông báo bài tập về nhà
@@ -85,7 +86,7 @@ public static class ErrorMessages
     public const string AssignmentNeedsLearner = "Vui lòng chọn ít nhất một học viên.";
 
     public const string MistakeNotFound = "Câu này không còn trong sổ câu sai của bạn.";
-    public const string MistakeChanged = "Câu này vừa được người dạy sửa nên lần trả lời này không được tính.";
+    public const string MistakeChanged = "Câu này vừa được người dạy sửa. Bạn làm lại ở phiên sau nhé.";
     public const string MistakeAnswerIdInvalid = "Mã của lượt trả lời không hợp lệ.";
 
     public const string WordListNotFound = "Không tìm thấy bộ từ.";
